@@ -52,7 +52,7 @@ See the [glossary](../GLOSSARY.md).
 ## Where we test
 
 1. **Actions, in a test Home Assistant with a real local to-do list and a fake AI.** Sort, add, correct a section, link two names. Also after a reload. Catches most behaviour. Misses how good a real AI is.
-2. **Setup screens.** Adding and editing a list, stores and sections, including mistakes and recovery. Misses how the screens look.
+2. **Setup screens.** Adding and editing stores and sections, including mistakes and recovery. Misses how the screens look.
 3. **Name matching on its own.** Many spelling pairs, quickly. Misses whether the rest of the integration uses it correctly.
 4. **The card's connection to the integration,** when we get to the card. The card needs its own browser tests and a try on a real phone.
 

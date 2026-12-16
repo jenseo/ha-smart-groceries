@@ -257,14 +257,29 @@ async def test_a_sorted_list_is_not_saved_again(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
-async def test_checked_off_items_stay_where_they_are(hass: HomeAssistant) -> None:
-    """Only what is left to buy is sorted."""
-    await add(hass, "milk", "apples", "bread")
-    await check_off(hass, "milk")
+@pytest.mark.parametrize(
+    ("before", "checked_off", "after"),
+    [
+        (["milk", "apples", "bread"], ["milk"], ["milk", "apples", "bread"]),
+        (["milk", "bread", "apples"], ["milk"], ["milk", "apples", "bread"]),
+        (
+            ["milk", "cheese", "bread", "candles", "apples"],
+            ["cheese", "candles"],
+            ["apples", "cheese", "bread", "candles", "milk"],
+        ),
+    ],
+)
+async def test_checked_off_items_stay_where_they_are(
+    hass: HomeAssistant, before: list[str], checked_off: list[str], after: list[str]
+) -> None:
+    """Only what is left to buy is sorted, around what is checked off."""
+    await add(hass, *before)
+    for item in checked_off:
+        await check_off(hass, item)
 
     await sort(hass)
 
-    assert await items(hass, "needs_action", "completed") == ["milk", "apples", "bread"]
+    assert await items(hass, "needs_action", "completed") == after
 
 
 @pytest.mark.usefixtures("stores")

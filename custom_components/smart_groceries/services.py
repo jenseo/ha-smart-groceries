@@ -50,15 +50,21 @@ async def _async_sort(call: ServiceCall) -> None:
     knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
     corrections = knowledge["corrections"] if knowledge else {}
 
-    def place(item: TodoItem) -> tuple[int, Any]:
-        """Order by section, with unknown items last, and then alphabetically."""
+    def sort_key(item: TodoItem) -> tuple[int, Any]:
+        """Sort by section, with unknown items last, and then alphabetically."""
         section = position.get(corrections.get(item.summary), len(position))
         return section, alphabetical_key(item.summary or "", hass.config.language)
 
-    left_to_buy = [
-        item for item in entity.todo_items if item.status == TodoItemStatus.NEEDS_ACTION
-    ]
-    await _async_reorder(entity, left_to_buy, sorted(left_to_buy, key=place))
+    current = list(entity.todo_items)
+    left_to_buy = sorted(filter(_is_left_to_buy, current), key=sort_key)
+    next_to_buy = iter(left_to_buy)
+    wanted = [next(next_to_buy) if _is_left_to_buy(item) else item for item in current]
+    await _async_reorder(entity, current, wanted)
+
+
+def _is_left_to_buy(item: TodoItem) -> bool:
+    """Return whether an item is not checked off."""
+    return item.status == TodoItemStatus.NEEDS_ACTION
 
 
 def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:
@@ -98,13 +104,16 @@ async def _async_reorder(
     """
     Move items from the current order to the wanted order.
 
-    Items that are already in place are left alone.
+    Checked-off items have the same place in both, and are never moved. Items that
+    already come after the right item are left alone.
     """
     uids = [item.uid for item in current]
     previous = None
-    for index, item in enumerate(wanted):
-        if uids[index] != item.uid:
-            await entity.async_move_todo_item(item.uid, previous)
-            uids.remove(item.uid)
-            uids.insert(index, item.uid)
+    for item in wanted:
+        if _is_left_to_buy(item):
+            index = uids.index(item.uid)
+            if previous != (uids[index - 1] if index else None):
+                await entity.async_move_todo_item(item.uid, previous)
+                uids.remove(item.uid)
+                uids.insert(uids.index(previous) + 1 if previous else 0, item.uid)
         previous = item.uid
