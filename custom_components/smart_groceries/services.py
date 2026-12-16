@@ -40,7 +40,7 @@ from .storage import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
 
-PRODUCT = probatio.All(cv.string, str.strip, probatio.Length(min=1))
+NOT_EMPTY = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
 SERVICE_SORT = "sort"
 SORT_SCHEMA = probatio.Schema(
@@ -53,7 +53,7 @@ SORT_SCHEMA = probatio.Schema(
 SERVICE_CORRECT_SECTION = "correct_section"
 CORRECT_SECTION_SCHEMA = probatio.Schema(
     {
-        probatio.Required(ATTR_PRODUCT): PRODUCT,
+        probatio.Required(ATTR_PRODUCT): NOT_EMPTY,
         probatio.Required(ATTR_SECTION): cv.string,
         probatio.Required(ATTR_STORE): cv.string,
     }
@@ -62,13 +62,13 @@ CORRECT_SECTION_SCHEMA = probatio.Schema(
 SERVICE_LINK_SPELLING = "link_spelling"
 LINK_SPELLING_SCHEMA = probatio.Schema(
     {
-        probatio.Required(ATTR_SPELLING): PRODUCT,
-        probatio.Required(ATTR_PRODUCT): PRODUCT,
+        probatio.Required(ATTR_SPELLING): NOT_EMPTY,
+        probatio.Required(ATTR_PRODUCT): NOT_EMPTY,
     }
 )
 
 SERVICE_UNLINK_SPELLING = "unlink_spelling"
-UNLINK_SPELLING_SCHEMA = probatio.Schema({probatio.Required(ATTR_SPELLING): PRODUCT})
+UNLINK_SPELLING_SCHEMA = probatio.Schema({probatio.Required(ATTR_SPELLING): NOT_EMPTY})
 
 
 @callback

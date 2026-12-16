@@ -117,7 +117,7 @@
         },
         "product": {
           "name": "Produkt",
-          "description": "Produkten den betyder. Om båda har en avdelning i en butik används den här produktens."
+          "description": "Produkten som stavningen betyder. Om båda har en avdelning i en butik används den här produktens."
         }
       }
     },
@@ -136,7 +136,7 @@
       }
     },
     "unlink_spelling": {
-      "name": "Ta bort länk",
+      "name": "Ångra länk",
       "description": "Gör en länkad stavning till en egen produkt igen, i alla butiker. Avdelningar som valdes medan de var länkade behålls för båda.",
       "fields": {
         "spelling": {

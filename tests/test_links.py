@@ -72,6 +72,32 @@ async def test_a_section_only_the_linked_spelling_had_is_used_for_both(
 
 
 @pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    "links",
+    [
+        # The section comes from further away than the new link
+        [("tomatos", "tomatoes"), ("tomatoes", "tomato")],
+        # The new link replaces one that is older than the others
+        [("love apple", "pomodoro"), ("tomatos", "tomato")],
+    ],
+)
+async def test_a_new_link_does_not_move_the_product_linked_to(
+    hass: HomeAssistant, links: list[tuple[str, str]]
+) -> None:
+    """Also when the product only has a section through an earlier link."""
+    await correct(hass, "tomatos", "Fruit and vegetables")
+    await correct(hass, "love apple", "Dairy")
+    await add(hass, "bread", "love apple", "tomatos", "tomato")
+    for spelling, product in links:
+        await link(hass, spelling, product)
+
+    await link(hass, "love apple", "tomato")
+    await sort(hass)
+
+    assert await items(hass) == ["love apple", "tomatos", "tomato", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
 @pytest.mark.parametrize("corrected", ["tomatoes", "tomato"])
 async def test_a_correction_with_either_spelling_applies_to_both(
     hass: HomeAssistant, corrected: str

@@ -16,12 +16,19 @@ def is_circular(links: dict[str, str], spelling: str, product: str) -> bool:
 
 
 def all_spellings(links: dict[str, str], spelling: str) -> list[str]:
-    """Return every spelling of the same product, with the one linked to first."""
-    spellings = [linked_product(links, spelling)]
-    # The list grows on the way, to also find what is linked to linked spellings.
-    for product in spellings:
-        spellings.extend(linked for linked, to in links.items() if to == product)
-    return spellings
+    """
+    Return every spelling of the same product, in the order their sections count.
+
+    The links are followed in the order they were made. What is linked goes after all
+    that already meant the product, so a new link never changes the product's section.
+    """
+    groups: dict[str, list[str]] = {}
+    for linked, product in links.items():
+        group = groups.setdefault(product, [product])
+        added = groups.get(linked, [linked])
+        group.extend(added)
+        groups.update(dict.fromkeys(added, group))
+    return groups.get(spelling, [spelling])
 
 
 def section_of(

@@ -41,8 +41,8 @@ class Knowledge(TypedDict):
     """
     Product key of a spelling to the product key it was linked to, for all stores.
 
-    That one can be linked in turn. Kept as the user made them, so that each link can
-    be undone on its own.
+    That one can be linked in turn. Kept as the user made them, with the newest last,
+    so that each link can be undone on its own.
     """
 
 
@@ -96,6 +96,8 @@ async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) 
     """Remember that a spelling means a product, instead of any earlier one."""
     knowledge = hass.data[DATA_KNOWLEDGE]
     if knowledge["links"].get(spelling) != product:
+        # The newest link has to be last, also when it replaces an earlier one.
+        knowledge["links"].pop(spelling, None)
         knowledge["links"][spelling] = product
         await _storage(hass).async_save(knowledge)
 

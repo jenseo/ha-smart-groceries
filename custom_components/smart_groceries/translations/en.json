@@ -117,7 +117,7 @@
         },
         "product": {
           "name": "Product",
-          "description": "The product it means. If both have a section in a store, the section of this one is used."
+          "description": "The product the spelling means. If both have a section in a store, the section of this one is used."
         }
       }
     },
