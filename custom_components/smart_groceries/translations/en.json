@@ -11,6 +11,7 @@
       "entry_type": "Store",
       "error": {
         "section_name_empty": "Every section needs a name. Name or remove the empty ones.",
+        "section_name_other": "\"Other\" is always last in every store. Remove it or choose another name.",
         "section_name_repeated": "Two sections have the same name. Rename or remove one of them.",
         "store_name_empty": "The store needs a name.",
         "store_name_in_use": "There is already a store with that name. Choose another one."
@@ -42,14 +43,7 @@
     }
   },
   "selector": {
-    "sections": {
-      "fields": {
-        "name": {
-          "name": "Name"
-        }
-      }
-    },
-    "suggested_sections": {
+    "section_names": {
       "options": {
         "produce": "Fruit and vegetables",
         "bread": "Bread",
@@ -58,7 +52,15 @@
         "pantry": "Pantry",
         "frozen": "Frozen",
         "snacks_drinks": "Snacks and drinks",
-        "household_hygiene": "Household and hygiene"
+        "household_hygiene": "Household and hygiene",
+        "other": "Other"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        }
       }
     }
   },

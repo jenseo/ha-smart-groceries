@@ -37,6 +37,9 @@ SUGGESTED_SECTIONS = (
 )
 """Common sections in a common order. Their names are in the translations."""
 
+SECTION_OTHER = "other"
+"""Every store ends with this one, so it cannot be added."""
+
 STORE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_NAME): TextSelector(),
@@ -86,15 +89,20 @@ class StoreFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Ask for a name and the sections in order."""
         errors: dict[str, str] = {}
+        section_names = await self._async_section_names()
         if user_input is None:
-            filled_in = {CONF_SECTIONS: await self._async_suggested_sections()}
+            filled_in = {
+                CONF_SECTIONS: [
+                    {CONF_NAME: section_names[key]} for key in SUGGESTED_SECTIONS
+                ]
+            }
         else:
             filled_in = user_input
             name = user_input[CONF_NAME].strip()
             sections = [
                 section[CONF_NAME].strip() for section in user_input[CONF_SECTIONS]
             ]
-            errors = self._find_mistakes(name, sections)
+            errors = self._find_mistakes(name, sections, section_names[SECTION_OTHER])
             if not errors:
                 # The ids let sections be renamed without losing corrections.
                 data = [
@@ -107,7 +115,9 @@ class StoreFlow(ConfigSubentryFlow):
             errors=errors,
         )
 
-    def _find_mistakes(self, name: str, sections: list[str]) -> dict[str, str]:
+    def _find_mistakes(
+        self, name: str, sections: list[str], other: str
+    ) -> dict[str, str]:
         """Return what has to be corrected, by field."""
         errors = {}
         stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
@@ -119,12 +129,17 @@ class StoreFlow(ConfigSubentryFlow):
             errors[CONF_SECTIONS] = "section_name_empty"
         elif len({section.casefold() for section in sections}) < len(sections):
             errors[CONF_SECTIONS] = "section_name_repeated"
+        elif other.casefold() in (section.casefold() for section in sections):
+            errors[CONF_SECTIONS] = "section_name_other"
         return errors
 
-    async def _async_suggested_sections(self) -> list[dict[str, str]]:
-        """Return common sections in the user's language."""
+    async def _async_section_names(self) -> dict[str, str]:
+        """Return the names of common sections and "Other" in the user's language."""
         names = await async_get_translations(
             self.hass, self.hass.config.language, "selector", [DOMAIN]
         )
-        prefix = f"component.{DOMAIN}.selector.suggested_sections.options"
-        return [{CONF_NAME: names[f"{prefix}.{key}"]} for key in SUGGESTED_SECTIONS]
+        prefix = f"component.{DOMAIN}.selector.section_names.options"
+        return {
+            key: names[f"{prefix}.{key}"]
+            for key in (*SUGGESTED_SECTIONS, SECTION_OTHER)
+        }

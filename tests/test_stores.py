@@ -178,3 +178,21 @@ async def test_empty_and_repeated_names_can_be_corrected(
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert saved_stores(entry) == {"Corner Shop": ["Dairy", "Bakery"]}
+
+
+@pytest.mark.parametrize(("language", "other"), [("en", "other"), ("sv", "Övrigt ")])
+async def test_other_cannot_be_added_as_a_section(
+    hass: HomeAssistant, entry: ConfigEntry, language: str, other: str
+) -> None:
+    """Every store already ends with it."""
+    hass.config.language = language
+    screen = await open_add_store(hass, entry)
+
+    screen = await submit(hass, screen, "Corner Shop", "Dairy", other, "Bakery")
+
+    assert screen["type"] is FlowResultType.FORM
+    assert screen["errors"] == {"sections": "section_name_other"}
+
+    result = await submit(hass, screen, "Corner Shop", "Dairy", "Bakery")
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
