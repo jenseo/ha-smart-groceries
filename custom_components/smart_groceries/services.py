@@ -1,6 +1,6 @@
 """Actions."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
+from .alphabet import alphabetical_key
 from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .storage import DATA_KNOWLEDGE
 
@@ -49,10 +50,10 @@ async def _async_sort(call: ServiceCall) -> None:
     knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
     corrections = knowledge["corrections"] if knowledge else {}
 
-    def place(item: TodoItem) -> tuple[int, str]:
+    def place(item: TodoItem) -> tuple[int, Any]:
         """Order by section, with unknown items last, and then alphabetically."""
         section = position.get(corrections.get(item.summary), len(position))
-        return section, (item.summary or "").casefold()
+        return section, alphabetical_key(item.summary or "", hass.config.language)
 
     left_to_buy = [
         item for item in entity.todo_items if item.status == TodoItemStatus.NEEDS_ACTION

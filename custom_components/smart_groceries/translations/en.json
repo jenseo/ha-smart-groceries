@@ -13,7 +13,7 @@
   "services": {
     "sort": {
       "name": "Sort list",
-      "description": "Sorts a to-do list in the order you walk through a store. Items without a known section go last.",
+      "description": "Sorts a to-do list in the order you walk through a store. Items in the same section are in alphabetical order, and items without a known section go last.",
       "fields": {
         "entity_id": {
           "name": "List",

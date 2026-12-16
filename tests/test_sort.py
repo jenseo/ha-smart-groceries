@@ -216,6 +216,26 @@ async def test_capitals_do_not_affect_the_order(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("sv", ["crème fraiche", "curry", "zucchini", "Ål", "ägg", "öl"]),
+        ("en", ["ägg", "Ål", "crème fraiche", "curry", "öl", "zucchini"]),
+    ],
+)
+async def test_accented_letters_follow_the_language(
+    hass: HomeAssistant, language: str, expected: list[str]
+) -> None:
+    """In Swedish å, ä and ö come after z. Other accents do not matter."""
+    hass.config.language = language
+    await add(hass, "öl", "curry", "ägg", "zucchini", "crème fraiche", "Ål")
+
+    await sort(hass)
+
+    assert await items(hass) == expected
+
+
+@pytest.mark.usefixtures("stores")
 async def test_a_new_store_sorts_alphabetically(hass: HomeAssistant) -> None:
     """Nothing is known about a new store, so everything is under "Other"."""
     await add(hass, "milk", "bread", "apples")

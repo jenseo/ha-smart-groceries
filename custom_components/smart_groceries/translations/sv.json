@@ -13,7 +13,7 @@
   "services": {
     "sort": {
       "name": "Sortera lista",
-      "description": "Sorterar en att göra-lista i den ordning du går genom butiken. Varor utan känd avdelning hamnar sist.",
+      "description": "Sorterar en att göra-lista i den ordning du går genom butiken. Varor på samma avdelning står i bokstavsordning, och varor utan känd avdelning hamnar sist.",
       "fields": {
         "entity_id": {
           "name": "Lista",
