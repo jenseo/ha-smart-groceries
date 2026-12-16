@@ -120,6 +120,19 @@ async def test_the_current_store_survives_a_restart(
     assert await items(hass) == ["milk", "candles"]
 
 
+async def test_files_without_current_stores_can_be_loaded(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """Corrections were saved before current stores were."""
+    await add(hass, "candles", "milk")
+    del hass_storage[DOMAIN]["data"]["current_stores"]
+
+    await restart(hass, stores)
+    await sort(hass, store="Corner Shop")
+
+    assert await items(hass) == ["milk", "candles"]
+
+
 async def test_the_current_store_survives_new_names(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:

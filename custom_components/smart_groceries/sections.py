@@ -1,4 +1,4 @@
-"""Sections that are the same in every store, and their names."""
+"""Suggested sections, "Other", and their names."""
 
 from typing import TYPE_CHECKING
 

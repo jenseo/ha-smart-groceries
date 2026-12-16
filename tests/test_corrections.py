@@ -32,14 +32,15 @@ async def test_a_product_is_sorted_into_the_chosen_section(
 @pytest.mark.usefixtures("stores")
 async def test_a_correction_only_applies_to_its_store(hass: HomeAssistant) -> None:
     """Stores keep the same product in different places."""
-    await add(hass, "apples", "candles")
+    await add(hass, "apples", "candles", "oat milk")
+    await correct(hass, "oat milk", "Dairy", store="Corner Shop")
 
-    await correct(hass, "candles", "Stalls", store="Market")
+    await correct(hass, "oat milk", "Stalls", store="Market")
 
     await sort(hass, store="Market")
-    assert await items(hass) == ["candles", "apples"]
+    assert await items(hass) == ["oat milk", "apples", "candles"]
     await sort(hass, store="Corner Shop")
-    assert await items(hass) == ["apples", "candles"]
+    assert await items(hass) == ["apples", "oat milk", "candles"]
 
 
 @pytest.mark.usefixtures("stores")
