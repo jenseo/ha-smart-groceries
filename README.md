@@ -1,4 +1,4 @@
-# Shopping List Sorter
+# Smart Groceries
 
 A Home Assistant integration that sorts the to-do list you already have in the
 order you walk through a store.

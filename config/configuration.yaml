@@ -9,4 +9,4 @@ homeassistant:
 logger:
   default: info
   logs:
-    custom_components.shopping_list_sorter: debug
+    custom_components.smart_groceries: debug

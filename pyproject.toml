@@ -7,5 +7,5 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.coverage.run]
-source = ["custom_components/shopping_list_sorter"]
+source = ["custom_components/smart_groceries"]
 branch = true

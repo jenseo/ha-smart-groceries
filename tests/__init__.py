@@ -1,1 +1,1 @@
-"""Tests for Shopping List Sorter."""
+"""Tests for Smart Groceries."""
