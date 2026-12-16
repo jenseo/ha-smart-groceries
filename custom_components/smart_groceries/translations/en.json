@@ -1,0 +1,32 @@
+{
+  "exceptions": {
+    "list_cannot_be_sorted": {
+      "message": "{list} does not support changing the order of its items, so it cannot be sorted."
+    },
+    "list_not_available": {
+      "message": "{list} is not available right now."
+    },
+    "list_not_set_up": {
+      "message": "{list} is not set up in Smart Groceries."
+    },
+    "store_not_found": {
+      "message": "{list} has no store named {store}."
+    }
+  },
+  "services": {
+    "sort": {
+      "name": "Sort list",
+      "description": "Sorts a to-do list in the order you walk through a store. Items without a known section go last.",
+      "fields": {
+        "entity_id": {
+          "name": "List",
+          "description": "The to-do list to sort."
+        },
+        "store": {
+          "name": "Store",
+          "description": "The name of the store to sort for."
+        }
+      }
+    }
+  }
+}

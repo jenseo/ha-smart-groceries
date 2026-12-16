@@ -1,0 +1,13 @@
+sort:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: todo
+          supported_features:
+            - todo.TodoListEntityFeature.MOVE_TODO_ITEM
+    store:
+      required: true
+      selector:
+        text:

@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.components.local_todo.todo import LocalTodoListEntity
+from homeassistant.components.todo import TodoListEntityFeature
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -81,6 +85,7 @@ async def stores(
     entry.add_to_hass(hass)
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def add(hass: HomeAssistant, *items: str) -> None:
@@ -190,3 +195,45 @@ async def test_checked_off_items_stay_where_they_are(hass: HomeAssistant) -> Non
     await sort(hass)
 
     assert await items(hass, "needs_action", "completed") == ["milk", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_unknown_store_is_explained(hass: HomeAssistant) -> None:
+    """A misspelled store gives a message that names it."""
+    with pytest.raises(ServiceValidationError, match="Corner Shpo"):
+        await sort(hass, store="Corner Shpo")
+
+
+@pytest.mark.usefixtures("stores")
+async def test_list_that_is_not_set_up_is_explained(hass: HomeAssistant) -> None:
+    """A list that Smart Groceries does not know gives a message that names it."""
+    with pytest.raises(ServiceValidationError, match=r"todo\.chores is not set up"):
+        await sort(hass, entity_id="todo.chores")
+
+
+@pytest.mark.usefixtures("stores")
+async def test_list_that_is_not_available_is_explained(hass: HomeAssistant) -> None:
+    """The list itself can be gone, for example while its integration reloads."""
+    [entry] = hass.config_entries.async_entries("local_todo")
+    await hass.config_entries.async_unload(entry.entry_id)
+
+    with pytest.raises(HomeAssistantError, match=r"todo\.groceries is not available"):
+        await sort(hass)
+
+
+@pytest.mark.usefixtures("stores")
+async def test_list_that_cannot_be_reordered_is_explained(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Some to-do integrations cannot move items."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(lambda _: TodoListEntityFeature.CREATE_TODO_ITEM),
+    )
+    await add(hass, "milk", "bread")
+
+    with pytest.raises(ServiceValidationError, match="does not support"):
+        await sort(hass)
+
+    assert await items(hass) == ["milk", "bread"]

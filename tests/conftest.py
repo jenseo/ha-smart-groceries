@@ -4,13 +4,16 @@ from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.config_entries import ConfigFlow
-from pytest_homeassistant.common import mock_config_flow
+from homeassistant.loader import async_get_integration
+from pytest_homeassistant.common import mock_config_flow, mock_platform
 
 from custom_components.smart_groceries.const import DOMAIN
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import AsyncGenerator
     from pathlib import Path
+
+    from homeassistant.core import HomeAssistant
 
 
 @pytest.fixture
@@ -21,16 +24,20 @@ def hass_config_dir(tmp_path: Path) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _custom_integrations(enable_custom_integrations: None) -> None:
-    """Let Home Assistant find this integration."""
+async def _integration(
+    hass: HomeAssistant,
+    enable_custom_integrations: None,  # noqa: ARG001
+) -> AsyncGenerator[None]:
+    """
+    Load this integration with a stand-in for the setup screens.
 
-
-@pytest.fixture(autouse=True)
-def _config_flow() -> Generator[None]:
-    """Stand in for the setup screens, which do not exist yet."""
+    The stand-in can be removed when the real setup screens exist.
+    """
 
     class Flow(ConfigFlow):
         """Minimal flow so that entries can be loaded."""
 
+    await async_get_integration(hass, DOMAIN)
+    mock_platform(hass, f"{DOMAIN}.config_flow")
     with mock_config_flow(DOMAIN, Flow):
         yield

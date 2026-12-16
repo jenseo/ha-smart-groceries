@@ -4,13 +4,19 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
-from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity
+from homeassistant.components.todo import (
+    TodoItem,
+    TodoItemStatus,
+    TodoListEntity,
+    TodoListEntityFeature,
+)
 from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN
+from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .storage import DATA_KNOWLEDGE
 
 if TYPE_CHECKING:
@@ -36,7 +42,7 @@ async def _async_sort(call: ServiceCall) -> None:
     hass = call.hass
     entity_id = call.data[CONF_ENTITY_ID]
     store = _find_store(hass, entity_id, call.data[ATTR_STORE])
-    entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
+    entity = _find_list(hass, entity_id)
 
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
@@ -56,13 +62,44 @@ async def _async_sort(call: ServiceCall) -> None:
 
 def _find_store(hass: HomeAssistant, entity_id: str, name: str) -> ConfigSubentry:
     """Find a store by name among the stores of a list."""
-    return next(
-        store
-        for entry in hass.config_entries.async_entries(DOMAIN)
+    entries = [
+        entry
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
         if entry.data[CONF_ENTITY_ID] == entity_id
-        for store in entry.subentries.values()
-        if store.title == name
+    ]
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_not_set_up",
+            translation_placeholders={"list": entity_id},
+        )
+    for entry in entries:
+        for store in entry.get_subentries_of_type(SUBENTRY_STORE):
+            if store.title == name:
+                return store
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="store_not_found",
+        translation_placeholders={"list": entity_id, "store": name},
     )
+
+
+def _find_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity:
+    """Find a to-do list that can be sorted right now."""
+    entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
+    if entity is None or not entity.available or entity.todo_items is None:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="list_not_available",
+            translation_placeholders={"list": entity_id},
+        )
+    if not (entity.supported_features or 0) & TodoListEntityFeature.MOVE_TODO_ITEM:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_cannot_be_sorted",
+            translation_placeholders={"list": entity_id},
+        )
+    return entity
 
 
 async def _async_reorder(
