@@ -50,8 +50,8 @@ def test_similar_spellings_are_different_products(item: str, other: str) -> None
         ("3-grain bread", "3-grain bread"),
     ],
 )
-def test_examples_in_the_issue(item: str, product: str) -> None:
-    """The examples that were agreed on."""
+def test_typical_items(item: str, product: str) -> None:
+    """The difference between an amount and a number in a name."""
     assert product_key(item) == product_key(product)
 
 
@@ -74,6 +74,16 @@ def test_examples_in_the_issue(item: str, product: str) -> None:
         # Words that only look like units. "Glass" is Swedish for ice cream.
         ("2 large eggs", "large eggs"),
         ("2 glass", "glass"),
+        ("1 can opener", "can opener"),
+        ("1 bottle opener", "bottle opener"),
+        ("2 pack choi", "pack choi"),
+        ("2 cup noodles", "cup noodles"),
+        ("1 can of tomatoes", "tomatoes"),
+        ("tomatoes 1 can", "tomatoes"),
+        # Two amounts next to each other
+        ("2 cans 400 g tomatoes", "tomatoes"),
+        ("grädde 2 st 5 dl", "grädde"),
+        ("flour 1 000 g", "flour"),
         # English units
         ("500g flour", "flour"),
         ("flour 2 kg", "flour"),
@@ -82,7 +92,16 @@ def test_examples_in_the_issue(item: str, product: str) -> None:
         ("2 cans of tomatoes", "tomatoes"),
         ("1 dozen eggs", "eggs"),
         ("gum 3 packs", "gum"),
+        ("2 lb. beef", "beef"),
+        ("sugar 2 tablespoons", "sugar"),
+        ("2 cloves garlic", "garlic"),
+        ("2 loaves of bread", "bread"),
         # Swedish units
+        ("2 st. gurka", "gurka"),
+        ("2 ltr mjölk", "mjölk"),
+        ("500 gr mjöl", "mjöl"),
+        ("jord 2 säckar", "jord"),
+        ("3 backar läsk", "läsk"),
         ("ost 3 hg", "ost"),
         ("ägg 12 st", "ägg"),
         ("2 förp smör", "smör"),
@@ -109,6 +128,7 @@ def test_clear_amounts_are_ignored(item: str, product: str) -> None:
         ("2 l", "l"),
         ("2 cans", "cans"),
         ("2 x 5 dl", "x"),
+        ("2 l 5 dl", "5 dl"),
     ],
 )
 def test_other_numbers_are_kept(item: str, other: str) -> None:

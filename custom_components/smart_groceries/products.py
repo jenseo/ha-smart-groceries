@@ -5,20 +5,19 @@ import unicodedata
 
 HYPHENS = "-\N{HYPHEN}\N{NON-BREAKING HYPHEN}\N{EN DASH}"
 
-# Without words that a product can start with, such as "back" (crate) in "back bacon".
 UNITS = (
     # Used in both languages
-    *("g", "gram", "hg", "kg", "kilo", "ml", "cl", "dl", "l", "liter", "pack"),
+    *("mg", "g", "gr", "gram", "hg", "kg", "kilo"),
+    *("ml", "cl", "dl", "l", "ltr", "liter"),
     # English
     *("grams", "kilos", "kilogram", "kilograms", "litre", "litres", "liters"),
     *("oz", "fl oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds"),
-    *("pint", "pints", "quart", "quarts", "gallon", "gallons"),
-    *("cup", "cups", "tsp", "tbsp"),
+    *("pint", "pints", "quart", "quarts", "gallon", "gallons", "cups"),
+    *("tsp", "teaspoon", "teaspoons", "tbsp", "tablespoon", "tablespoons"),
     *("pc", "pcs", "piece", "pieces", "slice", "slices", "dozen"),
     *("packs", "packet", "packets", "package", "packages", "pkg"),
-    *("bag", "bags", "box", "boxes", "bottle", "bottles", "can", "cans"),
-    *("carton", "cartons", "jar", "jars", "tin", "tins", "tube", "tubes"),
-    *("bunch", "bunches", "roll", "rolls"),
+    *("bags", "boxes", "bottles", "cans", "cartons", "jars", "tins", "tubes"),
+    *("bunch", "bunches", "rolls", "loaves", "clove", "cloves"),
     # Swedish
     *("hekto", "deciliter", "centiliter", "milliliter", "krm", "tsk", "msk"),
     *("st", "styck", "stycken", "bit", "bitar", "skiva", "skivor", "dussin"),
@@ -26,17 +25,37 @@ UNITS = (
     *("påse", "påsar", "ask", "askar", "låda", "lådor", "flaska", "flaskor"),
     *("burk", "burkar", "kartong", "kartonger", "tub", "tuber", "nät"),
     *("bunt", "buntar", "knippe", "knippen", "rulle", "rullar"),
+    *("backar", "säck", "säckar", "klyfta", "klyftor"),
+)
+
+# Before a product these need an "of", since they can also be the start of its name:
+# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate.
+UNITS_THAT_START_NAMES = (
+    *("back", "bag", "bottle", "box", "can", "carton", "cup", "jar", "loaf"),
+    *("pack", "roll", "tin", "tube"),
 )
 
 _NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?:[.,]\d+)?)"
-_QUANTITY = rf"{_NUMBER}(?: ?(?:{'|'.join(UNITS)})(?: of)?)?"
 _TIMES = "[x\N{MULTIPLICATION SIGN}]"
-_AMOUNT = rf"(?:{_TIMES} ?)?{_QUANTITY}(?: ?{_TIMES} ?{_QUANTITY})?(?: ?{_TIMES})?"
 
-ONLY_AMOUNT = re.compile(_AMOUNT)
+
+def _amount(unit: str) -> str:
+    """Return a pattern for one or two amounts, such as "2 x 5 dl" or "2 st 5 dl"."""
+    part = rf"{_NUMBER}(?: ?{unit})?"
+    amount = rf"(?:{_TIMES} ?)?{part}(?: ?{_TIMES} ?{part})?(?: ?{_TIMES})?"
+    return rf"{amount}(?: {amount})?"
+
+
+_UNIT = rf"(?:{'|'.join(UNITS)})\.?"
+_NAME_UNIT = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
+_ANY_AMOUNT = _amount(rf"(?:{_UNIT}|{_NAME_UNIT})")
+
+ONLY_AMOUNT = re.compile(_ANY_AMOUNT)
 # In "3 % milk", the number is not an amount.
-AMOUNT_FIRST = re.compile(rf"{_AMOUNT} (?!%)(?P<product>.+)")
-AMOUNT_LAST = re.compile(rf"(?P<product>.+?) {_AMOUNT}")
+AMOUNT_FIRST = re.compile(
+    rf"{_amount(rf'(?:{_UNIT}(?: of)?|{_NAME_UNIT} of)')} (?!%)(?P<product>.+)"
+)
+AMOUNT_LAST = re.compile(rf"(?P<product>.+?) {_ANY_AMOUNT}")
 
 
 def product_key(item: str) -> str:

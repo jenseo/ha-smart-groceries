@@ -29,7 +29,7 @@ What an item is, whatever the spelling or amount.
 _Avoid_: Item, article
 
 **Amount**:
-A separate number first or last in an item, with or without a unit, such as "2 l" in "milk 2 l". It is not part of the product. Digits inside a name, as in "7up", are not an amount.
+A separate number first or last in an item, with or without a unit, such as "2 l" in "milk 2 l". It is not part of the product. Digits inside a name, as in "7up", are not an amount, and neither is a percentage.
 _Avoid_: Quantity
 
 **Alias**:

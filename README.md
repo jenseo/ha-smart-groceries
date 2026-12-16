@@ -32,7 +32,7 @@ then on.
 | --- | --- | --- |
 | Items you have placed before | Sorted automatically | Sorted automatically |
 | New items | You place them once | AI suggests a section |
-| Capitals, spaces and hyphens | Handled | Handled |
+| Capitals, spaces, hyphens and amounts | Handled | Handled |
 | Different spellings, such as tomato and tomatoes | You link them once | AI suggests the link |
 
 With AI, you use a provider you have connected to Home Assistant through
