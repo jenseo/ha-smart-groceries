@@ -28,7 +28,7 @@ Sort the to-do list you already have in the order you walk through a store.
 | Alias | A spelling that means a product |
 | Correction | A section the user chose for a product in a store |
 
-## Where we test (proposed, not yet agreed)
+## Where we test
 
 1. **Actions, in a test Home Assistant with a real local to-do list and a fake AI.** Sort, add, correct a section, link two names. Also after a reload. Catches most behaviour. Misses how good a real AI is.
 2. **Setup screens.** Adding and editing a list, stores and sections, including mistakes and recovery. Misses how the screens look.
@@ -41,7 +41,7 @@ Real AI answers are checked separately with a set of real item names, not in the
 
 Everything up to step 6 works without AI.
 
-1. Sort with known sections, unknown items last
+1. Sort with known sections, unknown items last (done)
 2. Stores and sections in the setup screens
 3. Name matching
 4. Corrections, remembered per store
