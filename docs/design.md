@@ -28,8 +28,8 @@ Sort the to-do list you already have in the order you walk through a store.
 **Sorting**
 
 - Items are in section order, then alphabetical by product, also under "Other". The same product always ends up together.
-- Each list remembers its current store. Without a store given, sorting uses that one.
-- A list is sorted when asked to, when its store is switched, and when an item is added through Smart Groceries. Never because of other changes, so it does not move while someone is arranging it.
+- Each list remembers its current store. Without a store given, sorting uses that one. If there are several stores and none has been used for the list, actions ask for one.
+- A list is sorted when asked to, when its store is switched, when an item is added through Smart Groceries, and when an item is moved in the card. Never because of other changes. Correcting a section with an action does not sort.
 
 **Names and corrections**
 
@@ -44,10 +44,24 @@ Sort the to-do list you already have in the order you walk through a store.
 - Amounts are the same if only their form differs: "milk 2 l" and "2L milk", or "2 milk" and "milk x2". Units are not converted or translated, so "1 l" and "10 dl" are different. When in doubt, the item is added.
 - The answer says whether the item was added, and lists what was already left to buy of the same product, whatever the amount.
 - Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
-- The same product with a different amount is added beside the first. The card can ask: Replace, Keep or Add both.
+- The same product with a different amount is added beside the first. The card asks first, see below.
 - An item is only ever replaced after the user said yes in the card. Actions cannot replace.
 - Checked-off items do not count as duplicates.
 - Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for step 9.
+
+**The card**
+
+- Replaces Home Assistant's own to-do card for shopping. Shows one list, chosen in the card's settings, without due dates and descriptions. Designed first for one hand on a phone in the store.
+- Uses Home Assistant's own components, icons and theme colours, and none of its own, so that it works with any theme. Those components may change, so a Home Assistant update can require a fix.
+- Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ until the next sort.
+- Empty sections are only shown while dragging. They are always in the "Move to" menu.
+- A large area at the checkbox checks an item off, not the whole row, so that scrolling does not do it by accident. Checked-off items go to a collapsed group at the bottom. Clearing that group asks first.
+- Each item has a menu with Move to, Rename and Delete. Delete does not ask.
+- Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
+- A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
+- Moving an item to another section is always remembered for that store, by anyone who may change the list. Undo restores exactly what was known before. There is no "just this time", since the item would have no section to stay in.
+- Dragging only changes the section. There is no order by hand within a section.
+- Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
 
 ## Words we use
 
@@ -58,7 +72,7 @@ See the [glossary](../GLOSSARY.md).
 1. **Actions, in a test Home Assistant with a real local to-do list and a fake AI.** Sort, add, correct a section, link two names. Also after a reload. Catches most behaviour. Misses how good a real AI is.
 2. **Setup screens.** Adding and editing stores and sections, including mistakes and recovery. Misses how the screens look.
 3. **Name matching on its own.** Many spelling pairs, quickly. Misses whether the rest of the integration uses it correctly.
-4. **The card's connection to the integration,** when we get to the card. The card needs its own browser tests and a try on a real phone.
+4. **The card's connection to the integration,** when we get to the card. The card has its own tests in a real browser with a pretend Home Assistant, and is tried on a real phone. Those miss mismatches between the card and the integration.
 
 Real AI answers are checked separately with a set of real item names, not in the automatic tests.
 
@@ -71,12 +85,16 @@ Everything up to step 6 works without AI.
 3. Name matching (done)
 4. Corrections, remembered per store (done)
 5. Adding without duplicates (done)
-6. Card: sections, sorting, a menu for switching store, asking about duplicates, dragging between sections with "always put it here for this store?", and a "Move to" menu
+6. Card, written in TypeScript with Lit, installed with the integration and built for each release
+   1. Show by section, check off, switch store and sort
+   2. Add, with the question about duplicates, and rename and delete
+   3. "Move to" menu with Undo
+   4. Dragging between sections
 7. AI for unknown items and spellings, with remembered answers
 8. Frequently bought items, counted from history
 9. Duplicate cleanup
 10. Optional: choose the store from the zone you are in
 
-Later ideas: copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.

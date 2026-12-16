@@ -15,8 +15,8 @@ Choose your store, tap sort, and your list follows your route through the shop.
   Remove the integration and your list is still there.
 - **One order per store.** You decide which sections a store has and in which
   order you pass them.
-- **Learns from you.** Drag an item to the right section and choose whether to
-  remember it for that store.
+- **Learns from you.** Drag an item to the right section and it is remembered for
+  that store.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **English and Swedish** from the start.
 
@@ -25,8 +25,7 @@ Choose your store, tap sort, and your list follows your route through the shop.
 No. AI is optional and only saves you some work in the beginning.
 
 Without AI, new items start under "Other". Move an item to the right section
-once, choose to remember it, and it is sorted automatically in that store from
-then on.
+once, and it is sorted automatically in that store from then on.
 
 | | Without AI | With AI |
 | --- | --- | --- |
