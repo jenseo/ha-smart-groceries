@@ -47,6 +47,12 @@
     "list_not_available": {
       "message": "{list} är inte tillgänglig just nu."
     },
+    "no_current_store": {
+      "message": "Välj vilken butik {list} ska sorteras för: {stores}."
+    },
+    "no_stores": {
+      "message": "Det finns ingen butik att sortera för. Lägg först till en butik i Smart Groceries."
+    },
     "store_not_found": {
       "message": "Det finns ingen butik som heter {store}."
     }

@@ -81,9 +81,24 @@ def _get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
 
 
 def _find_current_store(hass: HomeAssistant, entity_id: str) -> ConfigSubentry:
-    """Find the store a list was last sorted for."""
+    """Find the store a list was last sorted for, or the only one there is."""
+    stores = _get_stores(hass)
     current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(entity_id)
-    return next(store for store in _get_stores(hass) if store.subentry_id == current)
+    for store in stores:
+        if store.subentry_id == current or len(stores) == 1:
+            return store
+    if not stores:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_stores"
+        )
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="no_current_store",
+        translation_placeholders={
+            "list": entity_id,
+            "stores": ", ".join(store.title for store in stores),
+        },
+    )
 
 
 def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:

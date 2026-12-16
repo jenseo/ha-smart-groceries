@@ -47,6 +47,12 @@
     "list_not_available": {
       "message": "{list} is not available right now."
     },
+    "no_current_store": {
+      "message": "Choose which store to sort {list} for: {stores}."
+    },
+    "no_stores": {
+      "message": "There is no store to sort for. Add a store to Smart Groceries first."
+    },
     "store_not_found": {
       "message": "There is no store named {store}."
     }
