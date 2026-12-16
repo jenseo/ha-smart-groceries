@@ -65,9 +65,11 @@ _ONLY = _one_or_two(rf"(?:{_clear_amount(_UNIT_LAST)}|{_NUMBER})")
 
 ONLY_AMOUNT = re.compile(_ONLY)
 # In "3 % milk", the number is not an amount.
-AMOUNT_FIRST = re.compile(rf"{_FIRST} (?!%)(?P<product>.+)")
+AMOUNT_FIRST = re.compile(rf"(?P<amount>{_FIRST}) (?!%)(?P<product>.+)")
 # A number alone can be part of the name here, as in "omega 3".
-AMOUNT_LAST = re.compile(rf"(?P<product>.+?) {_LAST}")
+AMOUNT_LAST = re.compile(rf"(?P<product>.+?) (?P<amount>{_LAST})")
+
+AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
 
 
 def product_key(item: str) -> str:
@@ -77,20 +79,52 @@ def product_key(item: str) -> str:
     It is only for comparing and sorting, and is never shown. Spellings that merely
     look alike have different keys.
     """
-    text = unicodedata.normalize("NFC", item).casefold()
+    text = _normalized(item)
+    product, _ = _split(text)
+    # An item with nothing but stray characters is left as it is.
+    return re.sub(rf"[ {re.escape(HYPHENS)}]", "", product) or text
+
+
+def amount_key(item: str) -> tuple[str, ...]:
+    """
+    Return a key that is the same for all forms of an amount, empty if there is none.
+
+    Units are compared as they are written, so "1 l" and "10 dl" are different.
+    """
+    _, amounts = _split(_normalized(item))
+    key: list[str] = []
+    for amount in amounts:
+        parts = [
+            part.replace(" 000", "000")
+            .replace(",", ".")
+            .replace("\N{MULTIPLICATION SIGN}", "x")
+            for part in AMOUNT_PART.findall(amount)
+            if part != "of"
+        ]
+        # "x2", "2x" and "2" are the same. In "2 x 5 dl", the "x" matters.
+        if parts[0] == "x":
+            del parts[0]
+        if parts[-1] == "x":
+            del parts[-1]
+        key += parts
+    return tuple(key)
+
+
+def _normalized(item: str) -> str:
+    """Return the text of an item, regardless of capitals and how it is encoded."""
+    return unicodedata.normalize("NFC", item).casefold()
+
+
+def _split(text: str) -> tuple[str, list[str]]:
+    """Return the product and the clear amounts, unless there is only an amount."""
     words = text.replace("?", " ").split()
     # A hyphen on its own is stray. Others matter for what is an amount: "3-grain".
-    phrase = " ".join(word for word in words if word.strip(HYPHENS))
-    product = re.sub(rf"[ {re.escape(HYPHENS)}]", "", _without_amount(phrase))
-    # An item with nothing but stray characters is left as it is.
-    return product or text
-
-
-def _without_amount(phrase: str) -> str:
-    """Return a phrase without clear amounts, unless there is nothing else in it."""
+    product = " ".join(word for word in words if word.strip(HYPHENS))
+    amounts = []
     for amount in (AMOUNT_FIRST, AMOUNT_LAST):
-        if ONLY_AMOUNT.fullmatch(phrase):
+        if ONLY_AMOUNT.fullmatch(product):
             break
-        if match := amount.fullmatch(phrase):
-            phrase = match["product"]
-    return phrase
+        if match := amount.fullmatch(product):
+            product = match["product"]
+            amounts.append(match["amount"])
+    return product, amounts

@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.smart_groceries.products import product_key
+from custom_components.smart_groceries.products import amount_key, product_key
 
 
 @pytest.mark.parametrize(
@@ -144,3 +144,49 @@ def test_clear_amounts_are_ignored(item: str, product: str) -> None:
 def test_other_numbers_are_kept(item: str, other: str) -> None:
     """Numbers inside names, and items that are only an amount, are left alone."""
     assert product_key(item) != product_key(other)
+
+
+@pytest.mark.parametrize(
+    ("item", "other"),
+    [
+        ("milk", "Milk?"),
+        ("milk 2 l", "2 L milk"),
+        ("milk 2 l", "Milk - 2l"),
+        ("mjölk 1,5 l", "mjölk 1.5 l"),
+        ("flour 1 000 g", "flour 1000 g"),
+        ("2 milk", "milk x2"),
+        ("2x milk", "milk x 2"),
+        ("cream 2 x 5 dl", "2\N{MULTIPLICATION SIGN}5dl cream"),
+        ("2 cans of tomatoes", "tomatoes 2 cans"),
+        ("2 lb. beef", "beef 2 lb"),
+        ("2 milk 5 dl", "2 5 dl milk"),
+        # Neither has an amount
+        ("omega 3", "omega 6"),
+        ("milk 3%", "milk"),
+        ("2", "milk"),
+    ],
+)
+def test_form_of_an_amount_does_not_matter(item: str, other: str) -> None:
+    """The same amount can be first or last, and written in different ways."""
+    assert amount_key(item) == amount_key(other)
+
+
+@pytest.mark.parametrize(
+    ("item", "other"),
+    [
+        ("milk", "1 milk"),
+        ("milk 1 l", "milk 2 l"),
+        ("milk 2 l", "milk 2 dl"),
+        ("milk 2 l", "2 milk"),
+        ("cream 2 x 5 dl", "cream 5 dl"),
+        # These would look the same without spaces
+        ("2 500 g flour", "2500 g flour"),
+        ("1 1/2 cucumber", "11/2 cucumber"),
+        # Units are not converted or translated
+        ("milk 10 dl", "milk 1 l"),
+        ("milk 2 l", "milk 2 litres"),
+    ],
+)
+def test_different_amounts(item: str, other: str) -> None:
+    """When in doubt amounts are different, so that nothing is left out."""
+    assert amount_key(item) != amount_key(other)
