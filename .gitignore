@@ -20,3 +20,9 @@ config/*
 # Local tools
 .venv
 .DS_Store
+
+# The card, which is built for each release
+node_modules
+custom_components/smart_groceries/www
+card/test-results
+card/playwright-report

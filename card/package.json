@@ -1,0 +1,20 @@
+{
+  "name": "smart-groceries-card",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/smart-groceries-card.ts --bundle --minify --format=esm --target=es2022 --outfile=../custom_components/smart_groceries/www/smart-groceries-card.js",
+    "check": "tsc",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@mdi/js": "7.4.47",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

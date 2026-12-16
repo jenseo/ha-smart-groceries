@@ -1,0 +1,53 @@
+/** The parts of Home Assistant that the card uses. */
+
+export interface Connection {
+  addEventListener(type: "ready", listener: () => void): void;
+  removeEventListener(type: "ready", listener: () => void): void;
+  subscribeMessage<T>(
+    callback: (message: T) => void,
+    message: { type: string; [key: string]: unknown },
+    options?: { resubscribe?: boolean },
+  ): Promise<() => Promise<void>>;
+}
+
+export interface HomeAssistant {
+  language: string;
+  user?: { is_admin: boolean };
+  connection: Connection;
+  states: Record<
+    string,
+    { state: string; attributes: { supported_features?: number } } | undefined
+  >;
+  callWS(message: { type: string; [key: string]: unknown }): Promise<unknown>;
+  callService(
+    domain: string,
+    service: string,
+    data?: object,
+    target?: { entity_id: string },
+  ): Promise<unknown>;
+}
+
+/** From TodoListEntityFeature in Home Assistant. */
+export const CAN_DELETE_ITEMS = 2;
+export const CAN_UPDATE_ITEMS = 4;
+
+interface CardHelpers {
+  createCardElement(config: { type: string; entity: string }): HTMLElement;
+  showConfirmationDialog(
+    element: HTMLElement,
+    dialog: {
+      title: string;
+      text: string;
+      confirmText: string;
+      dismissText: string;
+      destructive: boolean;
+    },
+  ): Promise<boolean>;
+}
+
+declare global {
+  interface Window {
+    /** Available on all dashboards. */
+    loadCardHelpers(): Promise<CardHelpers>;
+  }
+}
