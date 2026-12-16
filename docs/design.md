@@ -16,17 +16,38 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Automatic removal of duplicates is off by default.** Count purchase history before removing anything.
 - **Code, comments and docs are in English.** English and Swedish translations ship from the start.
 
+## How it behaves
+
+**Stores**
+
+- Stores are [shared by all lists](adr/0001-stores-are-shared-by-all-lists.md). Any to-do list works without being set up.
+- A new store starts with common sections, in the user's language, to rename, reorder and remove.
+- Two stores cannot have the same name.
+- Removing a section forgets its corrections, so its products go to "Other". Removing a store forgets all its corrections.
+
+**Sorting**
+
+- Items are in section order, then alphabetical by product, also under "Other". The same product always ends up together.
+- Each list remembers its current store. Without a store given, sorting uses that one.
+- A list is sorted when asked to, when its store is switched, and when an item is added through Smart Groceries. Never because of other changes, so it does not move while someone is arranging it.
+
+**Names and corrections**
+
+- Clear amounts are ignored: a separate number first or last, with or without a unit. "milk 2 l", "2 milk" and "cream 2 x 5 dl" have one. "7up" and "3-grain bread" do not.
+- Links between spellings apply in all stores and can be undone. The product linked to keeps its sections.
+- A correction to "Other" is remembered like any other, so AI is not asked about it.
+
+**Adding**
+
+- The same product with the same amount, or both without one, is not added again.
+- The same product with a different amount is added beside the first. The card can ask: Replace, Keep or Add both.
+- An item is only ever replaced after the user said yes in the card. Actions cannot replace.
+- Checked-off items do not count as duplicates.
+- Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for step 9.
+
 ## Words we use
 
-| Word | Meaning |
-| --- | --- |
-| List | The existing Home Assistant to-do list being sorted |
-| Store | A shop with its own ordered sections |
-| Section | A part of a store, such as Dairy. "Other" is always last |
-| Item | One entry on the list, exactly as the user wrote it |
-| Product | What an item is, whatever the spelling |
-| Alias | A spelling that means a product |
-| Correction | A section the user chose for a product in a store |
+See the [glossary](../GLOSSARY.md).
 
 ## Where we test
 
@@ -41,17 +62,17 @@ Real AI answers are checked separately with a set of real item names, not in the
 
 Everything up to step 6 works without AI.
 
-1. Sort with known sections, unknown items last (done)
+1. Sort with known sections, unknown items last (done, but stores must become shared and sections alphabetical)
 2. Stores and sections in the setup screens
 3. Name matching
 4. Corrections, remembered per store
 5. Adding without duplicates
-6. Card: sections, sorting, dragging between sections with "always put it here for this store?", and a "Move to" menu
+6. Card: sections, sorting, a menu for switching store, asking about duplicates, dragging between sections with "always put it here for this store?", and a "Move to" menu
 7. AI for unknown items and spellings, with remembered answers
 8. Frequently bought items, counted from history
 9. Duplicate cleanup
 10. Optional: choose the store from the zone you are in
 
-Later ideas: copy what a store has learned to a new store, and a built-in word list for common groceries.
+Later ideas: copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.

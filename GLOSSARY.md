@@ -1,0 +1,41 @@
+# Smart Groceries
+
+Sorting the shopping list you already have in the order you walk through a store.
+
+## Language
+
+**List**:
+An existing Home Assistant to-do list that is used for shopping.
+_Avoid_: Shopping list entity, cart
+
+**Store**:
+A shop with its own ordered sections. Shared by all lists.
+_Avoid_: Shop, market
+
+**Current store**:
+The store a list was last sorted for. With only one store, that one is always current.
+_Avoid_: Active store, default store, selected store
+
+**Section**:
+A part of a store, such as Dairy. Every store ends with "Other", for items whose section is not known.
+_Avoid_: Category, aisle, department
+
+**Item**:
+One entry on a list, exactly as the user wrote it.
+_Avoid_: Product, entry
+
+**Product**:
+What an item is, whatever the spelling or amount.
+_Avoid_: Item, article
+
+**Amount**:
+A separate number first or last in an item, with or without a unit, such as "2 l" in "milk 2 l". It is not part of the product. Digits inside a name, as in "7up", are not an amount.
+_Avoid_: Quantity
+
+**Alias**:
+A spelling that means a product.
+_Avoid_: Synonym
+
+**Correction**:
+A section the user chose for a product in a store. "Other" can be chosen too.
+_Avoid_: Override, rule
