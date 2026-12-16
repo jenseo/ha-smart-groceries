@@ -63,7 +63,7 @@ Real AI answers are checked separately with a set of real item names, not in the
 Everything up to step 6 works without AI.
 
 1. Sort with known sections, unknown items last (done)
-2. Stores and sections in the setup screens
+2. Stores and sections in the setup screens (done)
 3. Name matching
 4. Corrections, remembered per store
 5. Adding without duplicates

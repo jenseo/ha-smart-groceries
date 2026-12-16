@@ -333,3 +333,57 @@ async def test_removing_smart_groceries_forgets_all_stores(
     await hass.async_block_till_done()
 
     assert DOMAIN not in hass_storage
+
+
+@pytest.mark.usefixtures("todo_list")
+@pytest.mark.parametrize(
+    ("name", "first_section", "errors"),
+    [
+        (" ", "Produce", {"name": "store_name_empty"}),
+        ("market", "Produce", {"name": "store_name_in_use"}),
+        ("Corner Shop", " ", {"sections": "section_name_empty"}),
+        ("Corner Shop", "dairy", {"sections": "section_name_repeated"}),
+        ("Corner Shop", "Other", {"sections": "section_name_other"}),
+    ],
+)
+async def test_mistakes_when_editing_can_be_corrected(
+    hass: HomeAssistant,
+    stores: ConfigEntry,
+    name: str,
+    first_section: str,
+    errors: dict[str, str],
+) -> None:
+    """Nothing is saved until it is right, and then nothing has been forgotten."""
+    await add(hass, "milk", "bread", "apples")
+    before = saved_stores(stores)
+    screen = await open_edit_store(hass, stores)
+    produce, bakery, dairy = filled_in(screen)["sections"]
+    rows = [produce | {"name": first_section}, bakery, dairy]
+
+    screen = await save(hass, screen, name, rows)
+
+    assert screen["type"] is FlowResultType.FORM
+    assert screen["errors"] == errors
+    assert filled_in(screen) == {"name": name, "sections": rows}
+    assert saved_stores(stores) == before
+
+    produce, bakery, dairy = filled_in(screen)["sections"]
+    result = await save(
+        hass, screen, "Corner Shop", [produce | {"name": "Produce"}, bakery, dairy]
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    await sort(hass)
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+
+async def test_capitals_in_the_name_of_a_store_can_be_changed(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """The store's own name does not count as in use."""
+    screen = await open_edit_store(hass, stores)
+
+    result = await save(hass, screen, "CORNER SHOP", filled_in(screen)["sections"])
+
+    assert result["type"] is FlowResultType.ABORT
+    assert list(saved_stores(stores)) == ["CORNER SHOP", "Market"]
