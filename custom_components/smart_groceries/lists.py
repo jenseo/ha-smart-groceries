@@ -9,15 +9,19 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.components.todo.const import DATA_COMPONENT
+from homeassistant.const import CONF_ID
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .alphabet import alphabetical_key
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import linked_product, section_of
 from .products import product_key
+from .sections import SECTION_OTHER
 from .storage import DATA_KNOWLEDGE, async_remember_current_store
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.config_entries import ConfigSubentry
     from homeassistant.core import HomeAssistant
 
@@ -26,26 +30,51 @@ async def async_sort_for(
     hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry
 ) -> None:
     """Sort a list for a store, which becomes its current store."""
-    position = {
-        section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
-    }
-    knowledge = hass.data[DATA_KNOWLEDGE]
-    links = knowledge["links"]
-    store_knowledge = knowledge["stores"].get(store.subentry_id)
-    corrections = store_knowledge["corrections"] if store_knowledge else {}
-
-    def sort_key(item: TodoItem) -> tuple[int, Any]:
-        """Sort by section, with unknown items last, and then by product."""
-        key = product_of(hass, item.summary)
-        section = position.get(section_of(corrections, links, key), len(position))
-        return section, alphabetical_key(key, hass.config.language)
-
     current = list(entity.todo_items)
-    left_to_buy = sorted(filter(is_left_to_buy, current), key=sort_key)
-    next_to_buy = iter(left_to_buy)
+    next_to_buy = iter(in_store_order(hass, store, filter(is_left_to_buy, current)))
     wanted = [next(next_to_buy) if is_left_to_buy(item) else item for item in current]
     await _async_reorder(entity, current, wanted)
     await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+
+
+def in_store_order(
+    hass: HomeAssistant, store: ConfigSubentry, items: Iterable[TodoItem]
+) -> list[TodoItem]:
+    """Return items by section, with unknown ones last, and then by product."""
+    position = {
+        section[CONF_ID]: index
+        for index, section in enumerate(store.data[CONF_SECTIONS])
+    }
+
+    def sort_key(item: TodoItem) -> tuple[int, Any]:
+        """Return the place of the section, and then that of the product in it."""
+        return (
+            position.get(section_of_item(hass, store, item), len(position)),
+            alphabetical_key(product_of(hass, item.summary), hass.config.language),
+        )
+
+    return sorted(items, key=sort_key)
+
+
+def is_in_store_order(
+    hass: HomeAssistant, store: ConfigSubentry, entity: TodoListEntity
+) -> bool:
+    """Return whether sorting would leave what is left to buy as it is."""
+    left_to_buy = list(filter(is_left_to_buy, entity.todo_items))
+    return in_store_order(hass, store, left_to_buy) == left_to_buy
+
+
+def section_of_item(hass: HomeAssistant, store: ConfigSubentry, item: TodoItem) -> str:
+    """Return the id of the section an item is in, which is "Other" if not known."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    store_knowledge = knowledge["stores"].get(store.subentry_id)
+    corrections = store_knowledge["corrections"] if store_knowledge else {}
+    section_id = section_of(
+        corrections, knowledge["links"], product_of(hass, item.summary)
+    )
+    if any(section[CONF_ID] == section_id for section in store.data[CONF_SECTIONS]):
+        return section_id
+    return SECTION_OTHER
 
 
 def product_of(hass: HomeAssistant, text: str | None) -> str:
@@ -115,14 +144,21 @@ def find_current_store(hass: HomeAssistant, entity: TodoListEntity) -> ConfigSub
 
 
 def find_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity:
-    """Find a to-do list that is available right now."""
+    """Find a to-do list that is available right now, or explain that it is not."""
+    if entity := get_list(hass, entity_id):
+        return entity
+    raise HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="list_not_available",
+        translation_placeholders={"list": entity_id},
+    )
+
+
+def get_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity | None:
+    """Return a to-do list if it is available right now."""
     entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
     if entity is None or not entity.available or entity.todo_items is None:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="list_not_available",
-            translation_placeholders={"list": entity_id},
-        )
+        return None
     return entity
 
 

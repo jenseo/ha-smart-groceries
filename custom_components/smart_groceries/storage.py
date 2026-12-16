@@ -2,9 +2,11 @@
 
 from typing import TYPE_CHECKING, TypedDict
 
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.singleton import singleton
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.signal_type import SignalType
 
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, section_of
@@ -47,6 +49,7 @@ class Knowledge(TypedDict):
 
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
+SIGNAL_KNOWLEDGE_CHANGED: SignalType[()] = SignalType(f"{DOMAIN}_knowledge_changed")
 
 
 @singleton(f"{DOMAIN}_storage")
@@ -61,6 +64,12 @@ async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
     return _nothing() | (await _storage(hass).async_load() or {})
 
 
+async def _async_save(hass: HomeAssistant) -> None:
+    """Save what is remembered, after telling those who show it that it changed."""
+    async_dispatcher_send(hass, SIGNAL_KNOWLEDGE_CHANGED)
+    await _storage(hass).async_save(hass.data[DATA_KNOWLEDGE])
+
+
 def _nothing() -> Knowledge:
     """Return what is remembered before anything is learned."""
     return Knowledge(stores={}, current_stores={}, links={})
@@ -73,7 +82,7 @@ async def async_remember_current_store(
     knowledge = hass.data[DATA_KNOWLEDGE]
     if knowledge["current_stores"].get(list_id) != store_id:
         knowledge["current_stores"][list_id] = store_id
-        await _storage(hass).async_save(knowledge)
+        await _async_save(hass)
 
 
 async def async_remember_correction(
@@ -89,7 +98,7 @@ async def async_remember_correction(
     chosen = dict.fromkeys(all_spellings(knowledge["links"], product), section_id)
     if not chosen.items() <= store["corrections"].items():
         store["corrections"] |= chosen
-        await _storage(hass).async_save(knowledge)
+        await _async_save(hass)
 
 
 async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) -> None:
@@ -99,14 +108,14 @@ async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) 
         # The newest link has to be last, also when it replaces an earlier one.
         knowledge["links"].pop(spelling, None)
         knowledge["links"][spelling] = product
-        await _storage(hass).async_save(knowledge)
+        await _async_save(hass)
 
 
 async def async_forget_link(hass: HomeAssistant, spelling: str) -> None:
     """Forget that a spelling means another product."""
     knowledge = hass.data[DATA_KNOWLEDGE]
     del knowledge["links"][spelling]
-    await _storage(hass).async_save(knowledge)
+    await _async_save(hass)
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -149,7 +158,7 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ):
         knowledge["stores"] = remaining
         knowledge["current_stores"] = current_stores
-        await _storage(hass).async_save(knowledge)
+        await _async_save(hass)
 
 
 async def async_forget_everything(hass: HomeAssistant) -> None:

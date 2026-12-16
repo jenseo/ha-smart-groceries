@@ -64,6 +64,9 @@
     },
     "store_not_found": {
       "message": "There is no store named {store}."
+    },
+    "store_removed": {
+      "message": "That store no longer exists."
     }
   },
   "selector": {

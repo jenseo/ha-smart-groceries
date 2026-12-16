@@ -64,6 +64,9 @@
     },
     "store_not_found": {
       "message": "Det finns ingen butik som heter {store}."
+    },
+    "store_removed": {
+      "message": "Den butiken finns inte längre."
     }
   },
   "selector": {
