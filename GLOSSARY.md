@@ -13,7 +13,7 @@ A shop with its own ordered sections. Shared by all lists.
 _Avoid_: Shop, market
 
 **Current store**:
-The store a list was last sorted for. With only one store, that one is always current.
+The store a list was last sorted for, or that was last chosen in the card if the list cannot be reordered. With only one store, that one is always current.
 _Avoid_: Active store, default store, selected store
 
 **Section**:

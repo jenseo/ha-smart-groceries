@@ -32,3 +32,33 @@ jobs:
 
       - name: Test
         run: python3 -m pytest --cov --cov-report=term-missing
+
+  card:
+    name: "Card"
+    runs-on: "ubuntu-latest"
+    defaults:
+      run:
+        working-directory: card
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: card/package-lock.json
+
+      - name: Install requirements
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+
+      - name: Check types
+        run: npm run check
+
+      - name: Test
+        run: npm test

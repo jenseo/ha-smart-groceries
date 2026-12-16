@@ -1,4 +1,7 @@
 {
     "name": "Smart Groceries",
-    "homeassistant": "2026.12.2"
+    "homeassistant": "2026.12.2",
+    "zip_release": true,
+    "filename": "smart_groceries.zip",
+    "hide_default_branch": true
 }

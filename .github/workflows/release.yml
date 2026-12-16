@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  release:
+    types:
+      - published
+
+permissions: {}
+
+jobs:
+  zip:
+    name: "Build the card and attach the integration"
+    runs-on: "ubuntu-latest"
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      # Without a cache, so that nothing from other runs ends up in a release.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Build the card
+        working-directory: card
+        run: |
+          npm ci
+          npm run build
+
+      - name: Zip the integration
+        working-directory: custom_components/smart_groceries
+        run: zip -r "$GITHUB_WORKSPACE/smart_groceries.zip" .
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" smart_groceries.zip --repo "$GITHUB_REPOSITORY"
