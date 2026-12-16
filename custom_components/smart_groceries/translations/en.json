@@ -9,6 +9,12 @@
   "config_subentries": {
     "store": {
       "entry_type": "Store",
+      "error": {
+        "section_name_empty": "Every section needs a name. Name or remove the empty ones.",
+        "section_name_repeated": "Two sections have the same name. Rename or remove one of them.",
+        "store_name_empty": "The store needs a name.",
+        "store_name_in_use": "There is already a store with that name. Choose another one."
+      },
       "initiate_flow": {
         "user": "Add store"
       },

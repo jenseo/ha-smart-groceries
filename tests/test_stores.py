@@ -116,3 +116,65 @@ async def test_common_sections_are_suggested(
     screen = await open_add_store(hass, entry)
 
     assert [section["name"] for section in filled_in(screen)["sections"]] == expected
+
+
+@pytest.mark.parametrize("taken", ["Corner Shop", "corner shop", " Corner Shop "])
+async def test_a_name_in_use_can_be_corrected(
+    hass: HomeAssistant, entry: ConfigEntry, taken: str
+) -> None:
+    """The user is told, and does not have to enter the sections again."""
+    await submit(hass, await open_add_store(hass, entry), "Corner Shop", "Dairy")
+    screen = await open_add_store(hass, entry)
+
+    screen = await submit(hass, screen, taken, "Stalls", "Bakery")
+
+    assert screen["type"] is FlowResultType.FORM
+    assert screen["errors"] == {"name": "store_name_in_use"}
+    assert filled_in(screen) == {
+        "name": taken,
+        "sections": [{"name": "Stalls"}, {"name": "Bakery"}],
+    }
+
+    result = await submit(hass, screen, "Market", "Stalls", "Bakery")
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert saved_stores(entry) == {
+        "Corner Shop": ["Dairy"],
+        "Market": ["Stalls", "Bakery"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "sections", "errors"),
+    [
+        (" ", ["Dairy"], {"name": "store_name_empty"}),
+        ("Corner Shop", ["Dairy", " "], {"sections": "section_name_empty"}),
+        ("Corner Shop", ["Dairy", "dairy "], {"sections": "section_name_repeated"}),
+        (
+            "",
+            ["Dairy", "Dairy"],
+            {"name": "store_name_empty", "sections": "section_name_repeated"},
+        ),
+    ],
+)
+async def test_empty_and_repeated_names_can_be_corrected(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    name: str,
+    sections: list[str],
+    errors: dict[str, str],
+) -> None:
+    """All mistakes are shown at once, and nothing has to be entered again."""
+    screen = await submit(hass, await open_add_store(hass, entry), name, *sections)
+
+    assert screen["type"] is FlowResultType.FORM
+    assert screen["errors"] == errors
+    assert filled_in(screen) == {
+        "name": name,
+        "sections": [{"name": section} for section in sections],
+    }
+
+    result = await submit(hass, screen, "Corner Shop", "Dairy ", "Bakery")
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert saved_stores(entry) == {"Corner Shop": ["Dairy", "Bakery"]}

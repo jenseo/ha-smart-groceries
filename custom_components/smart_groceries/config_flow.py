@@ -85,21 +85,41 @@ class StoreFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Ask for a name and the sections in order."""
+        errors: dict[str, str] = {}
         if user_input is None:
-            suggested = {CONF_SECTIONS: await self._async_suggested_sections()}
-            return self.async_show_form(
-                step_id="user",
-                data_schema=self.add_suggested_values_to_schema(
-                    STORE_SCHEMA, suggested
-                ),
-            )
-        sections = [
-            {CONF_ID: ulid_now(), CONF_NAME: section[CONF_NAME]}
-            for section in user_input[CONF_SECTIONS]
-        ]
-        return self.async_create_entry(
-            title=user_input[CONF_NAME], data={CONF_SECTIONS: sections}
+            filled_in = {CONF_SECTIONS: await self._async_suggested_sections()}
+        else:
+            filled_in = user_input
+            name = user_input[CONF_NAME].strip()
+            sections = [
+                section[CONF_NAME].strip() for section in user_input[CONF_SECTIONS]
+            ]
+            errors = self._find_mistakes(name, sections)
+            if not errors:
+                # The ids let sections be renamed without losing corrections.
+                data = [
+                    {CONF_ID: ulid_now(), CONF_NAME: section} for section in sections
+                ]
+                return self.async_create_entry(title=name, data={CONF_SECTIONS: data})
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(STORE_SCHEMA, filled_in),
+            errors=errors,
         )
+
+    def _find_mistakes(self, name: str, sections: list[str]) -> dict[str, str]:
+        """Return what has to be corrected, by field."""
+        errors = {}
+        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
+        if not name:
+            errors[CONF_NAME] = "store_name_empty"
+        elif name.casefold() in (store.title.casefold() for store in stores):
+            errors[CONF_NAME] = "store_name_in_use"
+        if not all(sections):
+            errors[CONF_SECTIONS] = "section_name_empty"
+        elif len({section.casefold() for section in sections}) < len(sections):
+            errors[CONF_SECTIONS] = "section_name_repeated"
+        return errors
 
     async def _async_suggested_sections(self) -> list[dict[str, str]]:
         """Return common sections in the user's language."""
