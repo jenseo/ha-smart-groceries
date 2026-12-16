@@ -6,11 +6,8 @@
     "list_not_available": {
       "message": "{list} is not available right now."
     },
-    "list_not_set_up": {
-      "message": "{list} is not set up in Smart Groceries."
-    },
     "store_not_found": {
-      "message": "{list} has no store named {store}."
+      "message": "There is no store named {store}."
     }
   },
   "services": {

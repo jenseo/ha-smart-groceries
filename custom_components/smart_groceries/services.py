@@ -40,9 +40,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 async def _async_sort(call: ServiceCall) -> None:
     """Sort a list in the order you walk through a store."""
     hass = call.hass
-    entity_id = call.data[CONF_ENTITY_ID]
-    store = _find_store(hass, entity_id, call.data[ATTR_STORE])
-    entity = _find_list(hass, entity_id)
+    store = _find_store(hass, call.data[ATTR_STORE])
+    entity = _find_list(hass, call.data[CONF_ENTITY_ID])
 
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
@@ -60,27 +59,16 @@ async def _async_sort(call: ServiceCall) -> None:
     await _async_reorder(entity, left_to_buy, sorted(left_to_buy, key=section_position))
 
 
-def _find_store(hass: HomeAssistant, entity_id: str, name: str) -> ConfigSubentry:
-    """Find a store by name among the stores of a list."""
-    entries = [
-        entry
-        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
-        if entry.data[CONF_ENTITY_ID] == entity_id
-    ]
-    if not entries:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="list_not_set_up",
-            translation_placeholders={"list": entity_id},
-        )
-    for entry in entries:
+def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:
+    """Find a store by name."""
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
         for store in entry.get_subentries_of_type(SUBENTRY_STORE):
             if store.title == name:
                 return store
     raise ServiceValidationError(
         translation_domain=DOMAIN,
         translation_key="store_not_found",
-        translation_placeholders={"list": entity_id, "store": name},
+        translation_placeholders={"store": name},
     )
 
 

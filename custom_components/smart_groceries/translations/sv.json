@@ -6,11 +6,8 @@
     "list_not_available": {
       "message": "{list} är inte tillgänglig just nu."
     },
-    "list_not_set_up": {
-      "message": "{list} är inte tillagd i Smart Groceries."
-    },
     "store_not_found": {
-      "message": "{list} har ingen butik som heter {store}."
+      "message": "Det finns ingen butik som heter {store}."
     }
   },
   "services": {

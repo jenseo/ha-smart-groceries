@@ -24,10 +24,10 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 
 
 async def async_setup_entry(_hass: HomeAssistant, _entry: ConfigEntry) -> bool:
-    """Set up a list."""
+    """Set up Smart Groceries."""
     return True
 
 
 async def async_unload_entry(_hass: HomeAssistant, _entry: ConfigEntry) -> bool:
-    """Unload a list."""
+    """Unload Smart Groceries."""
     return True

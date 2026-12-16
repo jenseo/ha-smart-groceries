@@ -17,25 +17,38 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 LIST = "todo.groceries"
+OTHER_LIST = "todo.summer_house"
 
 
-@pytest.fixture
-async def todo_list(hass: HomeAssistant) -> str:
+async def set_up_list(hass: HomeAssistant, name: str, key: str) -> None:
     """Set up an empty local to-do list."""
     entry = MockConfigEntry(
         domain="local_todo",
-        title="Groceries",
-        data={"todo_list_name": "Groceries", "storage_key": "groceries"},
+        title=name,
+        data={"todo_list_name": name, "storage_key": key},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    return LIST
+
+
+@pytest.fixture
+async def todo_list(hass: HomeAssistant) -> None:
+    """Set up the list that most tests use."""
+    await set_up_list(hass, "Groceries", "groceries")
+
+
+@pytest.fixture
+async def other_list(hass: HomeAssistant) -> None:
+    """Set up a second list."""
+    await set_up_list(hass, "Summer house", "summer_house")
 
 
 @pytest.fixture
 async def stores(
-    hass: HomeAssistant, hass_storage: dict[str, Any], todo_list: str
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    todo_list: None,  # noqa: ARG001
 ) -> None:
     """Set up a store with some known products, and a new one without."""
     hass_storage[DOMAIN] = {
@@ -57,8 +70,7 @@ async def stores(
     }
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Groceries",
-        data={"entity_id": todo_list},
+        title="Smart Groceries",
         subentries_data=[
             {
                 "subentry_id": "corner-shop",
@@ -88,11 +100,11 @@ async def stores(
     assert entry.state is ConfigEntryState.LOADED
 
 
-async def add(hass: HomeAssistant, *items: str) -> None:
+async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
     """Add items to the end of the list."""
     for item in items:
         await hass.services.async_call(
-            "todo", "add_item", {"entity_id": LIST, "item": item}, blocking=True
+            "todo", "add_item", {"entity_id": entity_id, "item": item}, blocking=True
         )
 
 
@@ -106,16 +118,16 @@ async def check_off(hass: HomeAssistant, item: str) -> None:
     )
 
 
-async def items(hass: HomeAssistant, *status: str) -> list[str]:
+async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> list[str]:
     """Return the items as the user sees them, in order."""
     response = await hass.services.async_call(
         "todo",
         "get_items",
-        {"entity_id": LIST, "status": list(status) or "needs_action"},
+        {"entity_id": entity_id, "status": list(status) or "needs_action"},
         blocking=True,
         return_response=True,
     )
-    return [item["summary"] for item in response[LIST]["items"]]
+    return [item["summary"] for item in response[entity_id]["items"]]
 
 
 def last_saved(hass: HomeAssistant) -> int:
@@ -141,6 +153,19 @@ async def test_items_follow_the_order_of_the_sections(hass: HomeAssistant) -> No
     await sort(hass)
 
     assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.usefixtures("stores", "other_list")
+async def test_a_store_can_sort_any_list(hass: HomeAssistant) -> None:
+    """Stores are shared, and lists do not have to be set up first."""
+    await add(hass, "milk", "bread", "apples")
+    await add(hass, "bread", "bananas", entity_id=OTHER_LIST)
+
+    await sort(hass)
+    await sort(hass, entity_id=OTHER_LIST)
+
+    assert await items(hass) == ["apples", "bread", "milk"]
+    assert await items(hass, entity_id=OTHER_LIST) == ["bananas", "bread"]
 
 
 @pytest.mark.usefixtures("stores")
@@ -200,15 +225,8 @@ async def test_checked_off_items_stay_where_they_are(hass: HomeAssistant) -> Non
 @pytest.mark.usefixtures("stores")
 async def test_unknown_store_is_explained(hass: HomeAssistant) -> None:
     """A misspelled store gives a message that names it."""
-    with pytest.raises(ServiceValidationError, match="Corner Shpo"):
+    with pytest.raises(ServiceValidationError, match="no store named Corner Shpo"):
         await sort(hass, store="Corner Shpo")
-
-
-@pytest.mark.usefixtures("stores")
-async def test_list_that_is_not_set_up_is_explained(hass: HomeAssistant) -> None:
-    """A list that Smart Groceries does not know gives a message that names it."""
-    with pytest.raises(ServiceValidationError, match=r"todo\.chores is not set up"):
-        await sort(hass, entity_id="todo.chores")
 
 
 @pytest.mark.usefixtures("stores")
