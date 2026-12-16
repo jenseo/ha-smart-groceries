@@ -64,8 +64,16 @@ def _find_store(hass: HomeAssistant, entity_id: str, name: str) -> ConfigSubentr
 
 
 async def _async_reorder(entity: TodoListEntity, uids: list[str]) -> None:
-    """Move items so that they come in the given order."""
+    """
+    Move items so that they come in the given order.
+
+    Items that are already in place are left alone.
+    """
+    current = [item.uid for item in entity.todo_items]
     previous = None
-    for uid in uids:
-        await entity.async_move_todo_item(uid, previous)
+    for index, uid in enumerate(uids):
+        if current[index] != uid:
+            await entity.async_move_todo_item(uid, previous)
+            current.remove(uid)
+            current.insert(index, uid)
         previous = uid

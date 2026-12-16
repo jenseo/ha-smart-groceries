@@ -1,5 +1,6 @@
 """Sorting a real local to-do list with the sort action."""
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -102,6 +103,12 @@ async def items(hass: HomeAssistant, status: str = "needs_action") -> list[str]:
     return [item["summary"] for item in response[LIST]["items"]]
 
 
+def last_saved(hass: HomeAssistant) -> int:
+    """Return when the list was last saved."""
+    path = Path(hass.config.path(".storage/local_todo.groceries.ics"))
+    return path.stat().st_mtime_ns
+
+
 async def sort(
     hass: HomeAssistant, store: str = "Corner Shop", entity_id: str = LIST
 ) -> None:
@@ -151,3 +158,14 @@ async def test_a_new_store_leaves_the_order_alone(hass: HomeAssistant) -> None:
     await sort(hass, store="Market")
 
     assert await items(hass) == ["milk", "bread", "apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_sorted_list_is_not_saved_again(hass: HomeAssistant) -> None:
+    """Every move is saved, and on an online list that is a slow request."""
+    await add(hass, "apples", "bread", "milk")
+    saved = last_saved(hass)
+
+    await sort(hass)
+
+    assert last_saved(hass) == saved
