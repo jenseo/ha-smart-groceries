@@ -47,6 +47,7 @@ def test_similar_spellings_are_different_products(item: str, other: str) -> None
         ("2 milk", "milk"),
         ("cream 2 x 5 dl", "cream"),
         ("7up", "7up"),
+        ("nappies 1 - 2", "nappies 1-2"),
         ("3-grain bread", "3-grain bread"),
     ],
 )
@@ -139,6 +140,9 @@ def test_clear_amounts_are_ignored(item: str, product: str) -> None:
         ("2 cans", "cans"),
         ("2 x 5 dl", "x"),
         ("2 l 5 dl", "5 dl"),
+        # These would look the same without spaces and hyphens
+        ("nappies 1-2", "nappies 12"),
+        ("eggs 1 2", "eggs 12"),
     ],
 )
 def test_other_numbers_are_kept(item: str, other: str) -> None:
@@ -160,6 +164,9 @@ def test_other_numbers_are_kept(item: str, other: str) -> None:
         ("2 cans of tomatoes", "tomatoes 2 cans"),
         ("2 lb. beef", "beef 2 lb"),
         ("2 milk 5 dl", "2 5 dl milk"),
+        ("\N{VULGAR FRACTION ONE HALF} cucumber", "1/2 cucumber"),
+        ("milk 1\N{VULGAR FRACTION ONE HALF} l", "milk 1 1/2 l"),
+        ("milk 1 \N{VULGAR FRACTION ONE HALF} l", "milk 1 1/2 l"),
         # Neither has an amount
         ("omega 3", "omega 6"),
         ("milk 3%", "milk"),

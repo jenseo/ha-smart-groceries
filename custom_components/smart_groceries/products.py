@@ -5,6 +5,8 @@ import unicodedata
 
 HYPHENS = "-\N{HYPHEN}\N{NON-BREAKING HYPHEN}\N{EN DASH}"
 
+FRACTIONS = {"¼": "1/4", "½": "1/2", "¾": "3/4"}
+
 UNITS = (
     # Used in both languages
     *("mg", "g", "gr", "gram", "hg", "kg", "kilo"),
@@ -69,6 +71,10 @@ AMOUNT_FIRST = re.compile(rf"(?P<amount>{_FIRST}) (?!%)(?P<product>.+)")
 # A number alone can be part of the name here, as in "omega 3".
 AMOUNT_LAST = re.compile(rf"(?P<product>.+?) (?P<amount>{_LAST})")
 
+_SEPARATOR = rf"[ {re.escape(HYPHENS)}]"
+SEPARATORS_IN_NUMBERS = re.compile(rf"(?<=\d){_SEPARATOR}+(?=\d)")
+OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
+
 AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
 
 
@@ -81,8 +87,10 @@ def product_key(item: str) -> str:
     """
     text = _normalized(item)
     product, _ = _split(text)
+    # Between numbers something has to be left, since "1-2" is not "12".
+    product = SEPARATORS_IN_NUMBERS.sub(" ", product)
     # An item with nothing but stray characters is left as it is.
-    return re.sub(rf"[ {re.escape(HYPHENS)}]", "", product) or text
+    return OTHER_SEPARATORS.sub("", product) or text
 
 
 def amount_key(item: str) -> tuple[str, ...]:
@@ -95,9 +103,7 @@ def amount_key(item: str) -> tuple[str, ...]:
     key: list[str] = []
     for amount in amounts:
         parts = [
-            part.replace(" 000", "000")
-            .replace(",", ".")
-            .replace("\N{MULTIPLICATION SIGN}", "x")
+            _normalized_part(part)
             for part in AMOUNT_PART.findall(amount)
             if part != "of"
         ]
@@ -108,6 +114,14 @@ def amount_key(item: str) -> tuple[str, ...]:
             del parts[-1]
         key += parts
     return tuple(key)
+
+
+def _normalized_part(part: str) -> str:
+    """Return a number, a unit or an "x" in the form used for comparing."""
+    for character, fraction in FRACTIONS.items():
+        part = part.replace(character, f" {fraction}")
+    part = part.replace(" 000", "000").replace(",", ".")
+    return " ".join(part.replace("\N{MULTIPLICATION SIGN}", "x").split())
 
 
 def _normalized(item: str) -> str:
@@ -121,10 +135,10 @@ def _split(text: str) -> tuple[str, list[str]]:
     # A hyphen on its own is stray. Others matter for what is an amount: "3-grain".
     product = " ".join(word for word in words if word.strip(HYPHENS))
     amounts = []
-    for amount in (AMOUNT_FIRST, AMOUNT_LAST):
+    for pattern in (AMOUNT_FIRST, AMOUNT_LAST):
         if ONLY_AMOUNT.fullmatch(product):
             break
-        if match := amount.fullmatch(product):
+        if match := pattern.fullmatch(product):
             product = match["product"]
             amounts.append(match["amount"])
     return product, amounts
