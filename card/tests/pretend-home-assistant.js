@@ -71,18 +71,40 @@ define("ha-dropdown", function () {
     .addEventListener("click", () => (menu.hidden = !menu.hidden));
   menu.addEventListener("click", (event) => {
     const item = event.target.closest("ha-dropdown-item");
+    if (item.querySelector("[slot=submenu]")) {
+      item.shadowRoot.querySelector("div").hidden = false;
+      return;
+    }
     menu.hidden = true;
     this.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
   });
 });
+// Those in a submenu are shown when the item they are in is clicked.
 define("ha-dropdown-item", function () {
   this.setAttribute("role", "menuitem");
+  this.tabIndex = -1;
+  if (this.shadowRoot) return;
+  this.attachShadow({ mode: "open" }).innerHTML =
+    `<slot></slot><div hidden><slot name="submenu"></slot></div>`;
+});
+define("ha-icon-button", function () {
+  if (this.shadowRoot) return;
+  const button = document.createElement("button");
+  button.setAttribute("aria-label", this.label ?? "");
+  button.style.cssText = "height: 48px; width: 48px";
+  this.attachShadow({ mode: "open", delegatesFocus: true }).append(button);
+});
+property("ha-icon-button", "label", function (value) {
+  this.shadowRoot?.querySelector("button").setAttribute("aria-label", value);
 });
 
 window.asked = [];
 window.messages = [];
 window.answer = true;
 window.failing = new Map();
+window.answers = {};
+// What changes in the list because the card asked for something.
+window.changes = {};
 window.loadCardHelpers = async () => ({
   createCardElement: (config) => {
     window.loaded = config.type;
@@ -93,15 +115,18 @@ window.loadCardHelpers = async () => ({
     return window.answer;
   },
 });
-document.addEventListener("hass-notification", (event) =>
-  window.messages.push(event.detail.message),
-);
+document.addEventListener("hass-notification", (event) => {
+  window.messages.push(event.detail.message);
+  window.notification = event.detail;
+});
 
 const listeners = new Set();
 let subscriptions = [];
 const ask = async (name, data) => {
   window.asked.push([name, data]);
   if (window.failing.has(name)) throw window.failing.get(name);
+  if (window.changes[name]) window.send(window.changes[name]);
+  return window.answers[name];
 };
 const connection = {
   addEventListener: (_type, listener) => listeners.add(listener),

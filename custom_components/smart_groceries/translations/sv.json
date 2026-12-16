@@ -62,6 +62,9 @@
     "section_not_found": {
       "message": "{store} har ingen avdelning som heter {section}. Välj någon av dessa: {sections}."
     },
+    "section_removed": {
+      "message": "Den avdelningen finns inte längre."
+    },
     "store_not_found": {
       "message": "Det finns ingen butik som heter {store}."
     },

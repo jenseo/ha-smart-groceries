@@ -91,8 +91,8 @@ Everything up to step 6 works without AI.
 6. Card, written in TypeScript with Lit, installed with the integration and built for each release
    1. Show by section, check off, switch store and sort (done)
    2. Add, with the question about duplicates, and rename and delete
-   3. "Move to" menu with Undo
-   4. Dragging between sections
+   3. "Move to" menu with Undo (done)
+   4. Dragging between sections (done)
 7. AI for unknown items and spellings, with remembered answers
 8. Frequently bought items, counted from history
 9. Duplicate cleanup

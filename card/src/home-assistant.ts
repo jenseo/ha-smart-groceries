@@ -22,7 +22,7 @@ export interface HomeAssistant {
     category: string,
     integration: string,
   ): Promise<(key: string, values?: Record<string, string>) => string>;
-  callWS(message: { type: string; [key: string]: unknown }): Promise<unknown>;
+  callWS<T>(message: { type: string; [key: string]: unknown }): Promise<T>;
   callService(
     domain: string,
     service: string,
@@ -41,6 +41,16 @@ export interface HomeAssistantError {
   translation_domain?: string;
   translation_key?: string;
   translation_placeholders?: Record<string, string>;
+}
+
+/** A short message at the bottom of the screen. */
+export interface Notification {
+  /** Replaces an earlier one with the same id. */
+  id?: string;
+  message: string;
+  /** In milliseconds. */
+  duration?: number;
+  action?: { text: string; action: () => void };
 }
 
 interface CardHelpers {
