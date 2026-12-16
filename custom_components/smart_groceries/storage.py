@@ -1,4 +1,4 @@
-"""What has been learned about each store, kept between restarts."""
+"""What is remembered about stores and lists, kept between restarts."""
 
 from typing import TYPE_CHECKING, TypedDict
 
@@ -23,7 +23,7 @@ class StoreKnowledge(TypedDict):
 
 
 class Knowledge(TypedDict):
-    """Everything that has been learned."""
+    """Everything that is remembered."""
 
     stores: dict[str, StoreKnowledge]
     """By subentry id, so that stores can be renamed."""
@@ -46,7 +46,7 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
 
 
 async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
-    """Load what has been learned so far."""
+    """Load what is remembered so far."""
     # Files from before current stores were remembered do not have them.
     return Knowledge(stores={}, current_stores={}) | (
         await _storage(hass).async_load() or {}
@@ -96,7 +96,7 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_forget_everything(hass: HomeAssistant) -> None:
-    """Forget everything that has been learned, also on disk."""
+    """Forget everything, also on disk."""
     # Not loaded if the integration was disabled when Home Assistant started.
     if DATA_KNOWLEDGE in hass.data:
         hass.data[DATA_KNOWLEDGE] = Knowledge(stores={}, current_stores={})

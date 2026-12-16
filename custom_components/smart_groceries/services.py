@@ -88,9 +88,11 @@ def _list_id(entity: TodoListEntity) -> str:
 def _find_current_store(hass: HomeAssistant, entity: TodoListEntity) -> ConfigSubentry:
     """Find the store a list was last sorted for, or the only one there is."""
     stores = _get_stores(hass)
+    if len(stores) == 1:
+        return stores[0]
     current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(_list_id(entity))
     for store in stores:
-        if store.subentry_id == current or len(stores) == 1:
+        if store.subentry_id == current:
             return store
     if not stores:
         raise ServiceValidationError(
