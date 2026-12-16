@@ -49,14 +49,15 @@ async def _async_sort(call: ServiceCall) -> None:
     knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
     corrections = knowledge["corrections"] if knowledge else {}
 
-    def section_position(item: TodoItem) -> int:
-        """Return where in the store an item is. Unknown items come last."""
-        return position.get(corrections.get(item.summary), len(position))
+    def place(item: TodoItem) -> tuple[int, str]:
+        """Order by section, with unknown items last, and then alphabetically."""
+        section = position.get(corrections.get(item.summary), len(position))
+        return section, (item.summary or "").casefold()
 
     left_to_buy = [
         item for item in entity.todo_items if item.status == TodoItemStatus.NEEDS_ACTION
     ]
-    await _async_reorder(entity, left_to_buy, sorted(left_to_buy, key=section_position))
+    await _async_reorder(entity, left_to_buy, sorted(left_to_buy, key=place))
 
 
 def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:

@@ -170,12 +170,22 @@ async def test_a_store_can_sort_any_list(hass: HomeAssistant) -> None:
 
 @pytest.mark.usefixtures("stores")
 async def test_unknown_items_go_last(hass: HomeAssistant) -> None:
-    """Items without a section end up last, in the order they were added."""
+    """Items without a section end up last, in alphabetical order."""
     await add(hass, "light bulbs", "milk", "candles", "apples")
 
     await sort(hass)
 
-    assert await items(hass) == ["apples", "milk", "light bulbs", "candles"]
+    assert await items(hass) == ["apples", "milk", "candles", "light bulbs"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_items_in_a_section_are_alphabetical(hass: HomeAssistant) -> None:
+    """Items in the same section are in alphabetical order."""
+    await add(hass, "bread", "bananas", "apples")
+
+    await sort(hass)
+
+    assert await items(hass) == ["apples", "bananas", "bread"]
 
 
 @pytest.mark.usefixtures("stores")
@@ -191,13 +201,28 @@ async def test_items_from_a_removed_section_count_as_unknown(
 
 
 @pytest.mark.usefixtures("stores")
-async def test_a_new_store_leaves_the_order_alone(hass: HomeAssistant) -> None:
-    """Nothing is known about a new store, so nothing moves."""
+async def test_capitals_do_not_affect_the_order(hass: HomeAssistant) -> None:
+    """Phones often start the first word with a capital."""
+    await add(hass, "Batteries", "candles", "Light bulbs", "aluminium foil")
+
+    await sort(hass)
+
+    assert await items(hass) == [
+        "aluminium foil",
+        "Batteries",
+        "candles",
+        "Light bulbs",
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_new_store_sorts_alphabetically(hass: HomeAssistant) -> None:
+    """Nothing is known about a new store, so everything is under "Other"."""
     await add(hass, "milk", "bread", "apples")
 
     await sort(hass, store="Market")
 
-    assert await items(hass) == ["milk", "bread", "apples"]
+    assert await items(hass) == ["apples", "bread", "milk"]
 
 
 @pytest.mark.usefixtures("stores")
