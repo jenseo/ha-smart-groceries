@@ -26,7 +26,7 @@ from .const import (
     DOMAIN,
     SUBENTRY_STORE,
 )
-from .links import linked_product
+from .links import linked_product, section_of
 from .products import product_key
 from .sections import SECTION_OTHER, async_section_names
 from .storage import (
@@ -95,13 +95,14 @@ async def _async_sort(call: ServiceCall) -> None:
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
     }
     knowledge = hass.data[DATA_KNOWLEDGE]
+    links = knowledge["links"]
     store_knowledge = knowledge["stores"].get(store.subentry_id)
     corrections = store_knowledge["corrections"] if store_knowledge else {}
 
     def sort_key(item: TodoItem) -> tuple[int, Any]:
         """Sort by section, with unknown items last, and then by product."""
-        key = linked_product(knowledge["links"], product_key(item.summary or ""))
-        section = position.get(corrections.get(key), len(position))
+        key = linked_product(links, product_key(item.summary or ""))
+        section = position.get(section_of(corrections, links, key), len(position))
         return section, alphabetical_key(key, hass.config.language)
 
     current = list(entity.todo_items)

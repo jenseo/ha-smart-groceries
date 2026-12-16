@@ -36,3 +36,49 @@ async def test_linked_spellings_end_up_together(hass: HomeAssistant) -> None:
     await sort(hass)
 
     assert await items(hass) == ["candles", "aubergine", "eggplant", "fennel"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_section_of_the_product_linked_to_counts(
+    hass: HomeAssistant,
+) -> None:
+    """Also when the other spelling was given its section later."""
+    await correct(hass, "tomato", "Fruit and vegetables")
+    await correct(hass, "tomatoes", "Dairy")
+    await add(hass, "bread", "tomatoes", "tomato")
+
+    await link(hass, "tomatoes", "tomato")
+    await sort(hass)
+
+    assert await items(hass) == ["tomatoes", "tomato", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_section_only_the_linked_spelling_had_is_used_for_both(
+    hass: HomeAssistant,
+) -> None:
+    """What was learned is not lost by linking."""
+    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await add(hass, "bread", "tomatoes", "tomato")
+
+    await link(hass, "tomatoes", "tomato")
+    await sort(hass)
+
+    assert await items(hass) == ["tomatoes", "tomato", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize("corrected", ["tomatoes", "tomato"])
+async def test_a_correction_with_either_spelling_applies_to_both(
+    hass: HomeAssistant, corrected: str
+) -> None:
+    """It replaces what either of them had before."""
+    await correct(hass, "tomatoes", "Dairy")
+    await correct(hass, "tomato", "Dairy")
+    await link(hass, "tomatoes", "tomato")
+    await add(hass, "bread", "tomatoes", "tomato")
+
+    await correct(hass, corrected, "Fruit and vegetables")
+    await sort(hass)
+
+    assert await items(hass) == ["tomatoes", "tomato", "bread"]

@@ -7,6 +7,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .links import all_spellings
 from .sections import SECTION_OTHER
 
 if TYPE_CHECKING:
@@ -78,11 +79,16 @@ async def async_remember_current_store(
 async def async_remember_correction(
     hass: HomeAssistant, store_id: str, product: str, section_id: str
 ) -> None:
-    """Remember the section the user chose for a product in a store."""
+    """
+    Remember the section the user chose for a product in a store.
+
+    It is remembered for each spelling, so that all keep it if a link is undone.
+    """
     knowledge = hass.data[DATA_KNOWLEDGE]
     store = knowledge["stores"].setdefault(store_id, StoreKnowledge(corrections={}))
-    if store["corrections"].get(product) != section_id:
-        store["corrections"][product] = section_id
+    chosen = dict.fromkeys(all_spellings(knowledge["links"], product), section_id)
+    if not chosen.items() <= store["corrections"].items():
+        store["corrections"] |= chosen
         await _storage(hass).async_save(knowledge)
 
 
