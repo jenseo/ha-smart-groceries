@@ -31,6 +31,7 @@ from .products import product_key
 from .sections import SECTION_OTHER, async_section_names
 from .storage import (
     DATA_KNOWLEDGE,
+    async_forget_link,
     async_remember_correction,
     async_remember_current_store,
     async_remember_link,
@@ -66,6 +67,9 @@ LINK_SPELLING_SCHEMA = probatio.Schema(
     }
 )
 
+SERVICE_UNLINK_SPELLING = "unlink_spelling"
+UNLINK_SPELLING_SCHEMA = probatio.Schema({probatio.Required(ATTR_SPELLING): PRODUCT})
+
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
@@ -79,6 +83,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_LINK_SPELLING, _async_link_spelling, LINK_SPELLING_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UNLINK_SPELLING,
+        _async_unlink_spelling,
+        UNLINK_SPELLING_SCHEMA,
     )
 
 
@@ -138,6 +148,19 @@ async def _async_link_spelling(call: ServiceCall) -> None:
             },
         )
     await async_remember_link(hass, spelling, product)
+
+
+async def _async_unlink_spelling(call: ServiceCall) -> None:
+    """Make a spelling a product of its own again."""
+    hass = call.hass
+    spelling = product_key(call.data[ATTR_SPELLING])
+    if spelling not in hass.data[DATA_KNOWLEDGE]["links"]:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="not_linked",
+            translation_placeholders={"spelling": call.data[ATTR_SPELLING]},
+        )
+    await async_forget_link(hass, spelling)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:

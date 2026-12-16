@@ -56,6 +56,9 @@
     "no_stores": {
       "message": "Det finns ingen butik att sortera för. Lägg först till en butik i Smart Groceries."
     },
+    "not_linked": {
+      "message": "{spelling} är inte länkad till någon annan produkt."
+    },
     "section_not_found": {
       "message": "{store} har ingen avdelning som heter {section}. Välj någon av dessa: {sections}."
     },
@@ -129,6 +132,16 @@
         "store": {
           "name": "Butik",
           "description": "Namnet på butiken du vill sortera för. Lämna tomt för att använda den som listan senast sorterades för."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Ta bort länk",
+      "description": "Gör en länkad stavning till en egen produkt igen, i alla butiker. Avdelningar som valdes medan de var länkade behålls för båda.",
+      "fields": {
+        "spelling": {
+          "name": "Stavning",
+          "description": "Stavningen som länkades, inte produkten den länkades till."
         }
       }
     }

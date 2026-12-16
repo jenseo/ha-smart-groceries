@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 
-from .helpers import add, correct, items, link, message, sort
+from .helpers import add, correct, items, link, message, sort, unlink
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -145,3 +145,84 @@ async def test_links_cannot_go_in_a_circle(
     assert (await message(hass, error.value, language)).startswith(expected)
     await sort(hass)
     assert await items(hass) == ["tomatos", "tomato", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_link_makes_two_products_again(hass: HomeAssistant) -> None:
+    """Each gets back the section it had, also if the link hid it."""
+    await correct(hass, "cream", "Dairy")
+    await correct(hass, "ice cream", "Fruit and vegetables")
+    await add(hass, "cream", "bread", "ice cream")
+    await link(hass, "ice cream", "cream")
+
+    await unlink(hass, "Ice-cream 1 l")
+    await sort(hass)
+    assert await items(hass) == ["ice cream", "bread", "cream"]
+
+    await correct(hass, "ice cream", "Other")
+    await sort(hass)
+    assert await items(hass) == ["bread", "cream", "ice cream"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_link_takes_back_a_shared_section(hass: HomeAssistant) -> None:
+    """A product without a section of its own only had one through the link."""
+    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await add(hass, "tomato", "bread", "tomatoes")
+    await link(hass, "tomatoes", "tomato")
+
+    await unlink(hass, "tomatoes")
+    await sort(hass)
+
+    assert await items(hass) == ["tomatoes", "bread", "tomato"]
+
+
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize("corrected", ["tomatoes", "tomato"])
+async def test_both_keep_a_correction_made_while_linked(
+    hass: HomeAssistant, corrected: str
+) -> None:
+    """It applied to both when it was made."""
+    await add(hass, "bread", "tomato", "tomatoes")
+    await link(hass, "tomatoes", "tomato")
+    await correct(hass, corrected, "Fruit and vegetables")
+
+    await unlink(hass, "tomatoes")
+    await sort(hass)
+
+    assert await items(hass) == ["tomato", "tomatoes", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_the_link_of_the_spelling_is_undone(hass: HomeAssistant) -> None:
+    """Spellings linked to it stay with it."""
+    await correct(hass, "tomato", "Fruit and vegetables")
+    await link(hass, "tomatos", "tomatoes")
+    await link(hass, "tomatoes", "tomato")
+    await add(hass, "tomatos", "tomatoes", "bread", "tomato")
+
+    await unlink(hass, "tomatoes")
+    await correct(hass, "tomatoes", "Dairy")
+    await sort(hass)
+
+    assert await items(hass) == ["tomato", "bread", "tomatos", "tomatoes"]
+
+
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("en", "tomato is not linked to another product."),
+        ("sv", "tomato är inte länkad till någon annan produkt."),
+    ],
+)
+async def test_undoing_a_link_that_does_not_exist_is_explained(
+    hass: HomeAssistant, language: str, expected: str
+) -> None:
+    """The link belongs to the other spelling here."""
+    await link(hass, "tomatoes", "tomato")
+
+    with pytest.raises(ServiceValidationError) as error:
+        await unlink(hass, "tomato")
+
+    assert await message(hass, error.value, language) == expected

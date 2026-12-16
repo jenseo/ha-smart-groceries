@@ -8,6 +8,9 @@
     },
     "sort": {
       "service": "mdi:sort"
+    },
+    "unlink_spelling": {
+      "service": "mdi:link-variant-off"
     }
   }
 }

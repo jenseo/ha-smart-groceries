@@ -82,6 +82,13 @@ async def link(hass: HomeAssistant, spelling: str, product: str) -> None:
     )
 
 
+async def unlink(hass: HomeAssistant, spelling: str) -> None:
+    """Undo the link of a spelling."""
+    await hass.services.async_call(
+        DOMAIN, "unlink_spelling", {"spelling": spelling}, blocking=True
+    )
+
+
 async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Start Smart Groceries again with only what is on disk."""
     await hass.config_entries.async_unload(entry.entry_id)

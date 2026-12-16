@@ -100,6 +100,13 @@ async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) 
         await _storage(hass).async_save(knowledge)
 
 
+async def async_forget_link(hass: HomeAssistant, spelling: str) -> None:
+    """Forget that a spelling means another product."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    del knowledge["links"][spelling]
+    await _storage(hass).async_save(knowledge)
+
+
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget what refers to stores and sections that no longer exist."""
     section_ids = {

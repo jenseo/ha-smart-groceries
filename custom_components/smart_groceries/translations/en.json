@@ -56,6 +56,9 @@
     "no_stores": {
       "message": "There is no store to sort for. Add a store to Smart Groceries first."
     },
+    "not_linked": {
+      "message": "{spelling} is not linked to another product."
+    },
     "section_not_found": {
       "message": "{store} has no section named {section}. Choose one of these: {sections}."
     },
@@ -129,6 +132,16 @@
         "store": {
           "name": "Store",
           "description": "The name of the store to sort for. Leave empty to use the one the list was last sorted for."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Undo link",
+      "description": "Makes a linked spelling a product of its own again, in all stores. Sections chosen while they were linked are kept for both.",
+      "fields": {
+        "spelling": {
+          "name": "Spelling",
+          "description": "The spelling that was linked, not the product it was linked to."
         }
       }
     }

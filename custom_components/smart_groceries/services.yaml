@@ -36,3 +36,9 @@ sort:
       required: false
       selector:
         text:
+unlink_spelling:
+  fields:
+    spelling:
+      required: true
+      selector:
+        text:
