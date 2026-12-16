@@ -364,18 +364,18 @@ test.describe("in a long list", () => {
       await page.addStyleTag({ content: `html { overflow-anchor: ${anchor}; }` });
       await dashboard.show(long);
       await page.evaluate(() => window.scrollTo(0, 1700));
-      const milk = row(page, "cheese 18");
-      const before = (await milk.boundingBox())!.y;
+      const neighbour = row(page, "cheese 18");
+      const before = (await neighbour.boundingBox())!.y;
       const finger = new Finger(page);
 
       await finger.press(row(page, "cheese 16"));
       await finger.hold();
-      expect((await milk.boundingBox())!.y).toBeCloseTo(before, 0);
+      expect((await neighbour.boundingBox())!.y).toBeCloseTo(before, 0);
       await finger.release();
 
       await expect(page.getByRole("heading")).toHaveCount(2);
       await expect
-        .poll(async () => Math.round((await milk.boundingBox())!.y - before))
+        .poll(async () => Math.round((await neighbour.boundingBox())!.y - before))
         .toBe(0);
     });
   }
@@ -424,4 +424,44 @@ test.describe("in a long list", () => {
       await expect(page.getByRole("heading")).toHaveCount(2);
     });
   });
+});
+
+test("holding and letting go without moving changes nothing", async ({
+  dashboard,
+  page,
+}) => {
+  // The page is too short to scroll, so the empty sections push the row away.
+  await dashboard.show(view([items[2]]));
+  const finger = new Finger(page);
+
+  await finger.press(row(page, "milk"));
+  await finger.hold();
+  await expect(page.getByRole("heading")).toHaveCount(4);
+  await finger.moveBy(-12);
+  await finger.release();
+
+  await expect(page.getByRole("heading")).toHaveCount(1);
+  expect(await dashboard.asked()).toEqual([]);
+});
+
+test("letting go of the mouse long after Escape does not check the item off", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const box = (await row(page, "apples").boundingBox())!;
+  await page.mouse.move(box.x + 3, box.y + 3);
+  await page.mouse.down();
+  await page.clock.runFor(600);
+  await expect(page.getByRole("heading")).toHaveCount(4);
+
+  await page.keyboard.press("Escape");
+  await page.clock.runFor(1000);
+  await page.mouse.up();
+  expect(await dashboard.asked()).toEqual([]);
+
+  // The next click counts.
+  await page.clock.runFor(1000);
+  await page.mouse.click(box.x + 3, box.y + 3);
+  await expect.poll(() => dashboard.asked()).toHaveLength(1);
 });

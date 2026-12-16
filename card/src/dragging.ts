@@ -4,6 +4,8 @@ import type { Item } from "./list-view";
 const HOLD_MILLISECONDS = 500;
 /** How far a finger can move and still be holding. More than that is scrolling. */
 const STEADY_PIXELS = 8;
+/** How far a lifted row is moved before it counts, about half of its height. */
+const MEANT_PIXELS = 24;
 /** How close to the top or bottom of the screen the card starts to scroll. */
 const EDGE_PIXELS = 100;
 const FASTEST_PIXELS_PER_MILLISECOND = 0.9;
@@ -22,7 +24,10 @@ interface Lift extends Press {
   grip: number;
   /** How far the row is shown from its place in the list. */
   offset: number;
-  /** So that lifting a row near an edge does not scroll by itself. */
+  /**
+   * Until then the row belongs where it was. Showing the empty sections can put another
+   * section under a finger that is still, and an edge can be near without meaning to.
+   */
   hasMoved: boolean;
 }
 
@@ -101,8 +106,8 @@ export class Dragging implements ReactiveController {
       window.addEventListener(type, handle, { capture: true, signal });
 
     listen("pointermove", byThisPointer((event) => this._move(event)));
-    listen("pointerup", byThisPointer(() => this._end(true)));
-    listen("pointercancel", byThisPointer(() => this._end(false)));
+    listen("pointerup", byThisPointer(() => this._end(true, true)));
+    listen("pointercancel", byThisPointer(() => this._end(false, true)));
     listen("scroll", () => {
       if (!this._lifted) this._end(false);
     });
@@ -121,7 +126,7 @@ export class Dragging implements ReactiveController {
     const pressed = this._pressed!;
     const distance = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
     if (this._lifted) {
-      this._lifted.hasMoved ||= distance > STEADY_PIXELS;
+      this._lifted.hasMoved ||= distance > MEANT_PIXELS;
       this._lifted.y = event.clientY;
       this._place();
     } else if (distance > STEADY_PIXELS) {
@@ -155,15 +160,16 @@ export class Dragging implements ReactiveController {
 
   /** Show the row under the finger, and find the section that is there. */
   private _place(): void {
-    const { row, y, grip, offset } = this._lifted!;
+    const { item, row, y, grip, offset, hasMoved } = this._lifted!;
     const place = row.getBoundingClientRect().top - offset;
     this._lifted!.offset = y - grip - place;
     row.style.transform = `translateY(${this._lifted!.offset}px)`;
     // Only up and down matters, since a finger easily slips off the side of the card.
-    const over = this._sections().find((section) => {
+    const under = this._sections().find((section) => {
       const { top, bottom } = section.getBoundingClientRect();
       return top <= y && y < bottom;
-    })?.dataset.id;
+    });
+    const over = hasMoved ? under?.dataset.id : (item.section ?? undefined);
     if (over !== this._over) {
       this._over = over;
       this._card.requestUpdate();
@@ -184,7 +190,7 @@ export class Dragging implements ReactiveController {
     this._frame = requestAnimationFrame((next) => this._scrollNearEdges(next, now));
   }
 
-  private _end(dropped: boolean): void {
+  private _end(dropped: boolean, letGo = false): void {
     clearTimeout(this._holding);
     cancelAnimationFrame(this._frame ?? 0);
     this._stopListening?.();
@@ -194,7 +200,7 @@ export class Dragging implements ReactiveController {
     if (!lifted) return;
 
     lifted.row.style.transform = "";
-    swallowClick();
+    swallowClick(letGo);
     const kept =
       this._sections().find(({ dataset }) => dataset.id === section) ??
       lifted.row.closest("section")!;
@@ -221,14 +227,23 @@ export class Dragging implements ReactiveController {
   };
 }
 
-/** Letting go of a row can count as a click on what is under it, like the checkbox. */
-function swallowClick(): void {
+/**
+ * Letting go of a row can count as a click on what is under it, like the checkbox. The
+ * button can still be down, if the drag was stopped in another way.
+ */
+function swallowClick(letGo: boolean): void {
   const swallow = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
   };
+  const stopSoon = () =>
+    setTimeout(
+      () => window.removeEventListener("click", swallow, { capture: true }),
+      50,
+    );
   window.addEventListener("click", swallow, { capture: true });
-  setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 50);
+  if (letGo) stopSoon();
+  else window.addEventListener("pointerup", stopSoon, { capture: true, once: true });
 }
 
 /** The closest element around another one that can scroll, also outside the card. */

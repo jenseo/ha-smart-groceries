@@ -32,6 +32,13 @@ interface CardConfig {
   entity: string;
 }
 
+interface Undo {
+  entity_id: string;
+  store: string;
+  /** Section ids by spelling, as the integration told when the item was moved. */
+  before: Record<string, string | null>;
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -360,8 +367,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private async _moveFromMenu(item: Item, section: string, store: Store) {
-    await this._move(item, section, store);
-    await this._focusMenu(item);
+    await this._keepFocus(item, this._move(item, section, store));
   }
 
   /** Put an item's product in another section of a store, from now on. */
@@ -369,7 +375,7 @@ export class SmartGroceriesCard extends LitElement {
     const request = { entity_id: this._config!.entity, store: store.id };
     this._showInSection(item, section, store);
     try {
-      const { before } = await this.hass!.callWS<{ before: object }>({
+      const { before } = await this.hass!.callWS<Pick<Undo, "before">>({
         type: "smart_groceries/list/move_item",
         ...request,
         item: item.summary,
@@ -383,10 +389,7 @@ export class SmartGroceriesCard extends LitElement {
         duration: 8000,
         action: {
           text: this._texts.undo,
-          action: async () => {
-            await this._undoMove({ ...request, before });
-            await this._focusMenu(item);
-          },
+          action: () => this._keepFocus(item, this._undoMove({ ...request, before })),
         },
       });
     } catch (error) {
@@ -408,7 +411,7 @@ export class SmartGroceriesCard extends LitElement {
     };
   }
 
-  private async _undoMove(request: object): Promise<void> {
+  private async _undoMove(request: Undo): Promise<void> {
     try {
       await this.hass!.callWS({ type: "smart_groceries/list/undo_move", ...request });
     } catch (error) {
@@ -416,7 +419,17 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  /** The row is in a new place, so those who use a keyboard would lose theirs. */
+  /**
+   * Keep the focus at an item that gets a new place, for those who use a keyboard. If
+   * the list is slow, they can have gone on to something else before it is done.
+   */
+  private async _keepFocus(item: Item, change: Promise<void>): Promise<void> {
+    await this._focusMenu(item);
+    await change;
+    await this.updateComplete;
+    if (document.activeElement === document.body) await this._focusMenu(item);
+  }
+
   private async _focusMenu(item: Item): Promise<void> {
     await this.updateComplete;
     this.renderRoot
@@ -555,7 +568,7 @@ export class SmartGroceriesCard extends LitElement {
     .lifted {
       background: var(--card-background-color);
       border-radius: var(--ha-border-radius-md, 8px);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      box-shadow: var(--ha-box-shadow-l, 0 4px 16px);
       position: relative;
       z-index: 1;
     }

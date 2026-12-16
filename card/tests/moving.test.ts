@@ -105,3 +105,28 @@ test("keyboard users stay at the item they moved", async ({ dashboard, page }) =
   await expect.poll(() => dashboard.sections()).toContainEqual(["Bakery", ["milk 2 l"]]);
   await expect(page.getByRole("button", { name: "Menu for milk 2 l" })).toBeFocused();
 });
+
+test("focus is not taken back when a slow list has been sorted", async ({
+  dashboard,
+  page,
+}) => {
+  await canMove(dashboard);
+  await dashboard.show(view(items));
+  await page.evaluate(() => {
+    const { hass } = window as any;
+    const { callWS } = hass;
+    hass.callWS = async (message: object) => {
+      await new Promise((done) => ((window as any).finish = done));
+      return callWS(message);
+    };
+  });
+  await moveInMenu(dashboard, "milk 2 l", "Bakery");
+  await expect(page.getByRole("button", { name: "Menu for milk 2 l" })).toBeFocused();
+
+  const apples = page.getByRole("button", { name: "Menu for apples" });
+  await apples.focus();
+  await page.evaluate(() => (window as any).finish());
+
+  await expect.poll(() => dashboard.get("messages")).toHaveLength(1);
+  await expect(apples).toBeFocused();
+});
