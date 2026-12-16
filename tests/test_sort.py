@@ -111,3 +111,13 @@ async def test_items_follow_the_order_of_the_sections(hass: HomeAssistant) -> No
     await sort(hass)
 
     assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.usefixtures("corner_shop")
+async def test_unknown_items_go_last(hass: HomeAssistant) -> None:
+    """Items without a section end up last, in the order they were added."""
+    await add(hass, "light bulbs", "milk", "candles", "apples")
+
+    await sort(hass)
+
+    assert await items(hass) == ["apples", "milk", "light bulbs", "candles"]

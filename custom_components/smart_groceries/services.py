@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
-from homeassistant.components.todo import TodoListEntity
+from homeassistant.components.todo import TodoItem, TodoListEntity
 from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
@@ -42,9 +42,14 @@ async def _async_sort(call: ServiceCall) -> None:
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
     }
     corrections = hass.data[DATA_KNOWLEDGE]["stores"][store.subentry_id]["corrections"]
-    ordered = sorted(
-        entity.todo_items, key=lambda item: position[corrections[item.summary]]
-    )
+
+    def section_position(item: TodoItem) -> int:
+        """Return where in the store an item is. Unknown items come last."""
+        if (section := corrections.get(item.summary)) is None:
+            return len(position)
+        return position[section]
+
+    ordered = sorted(entity.todo_items, key=section_position)
     await _async_reorder(entity, [item.uid for item in ordered])
 
 
