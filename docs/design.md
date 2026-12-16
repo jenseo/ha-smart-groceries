@@ -39,13 +39,19 @@ Real AI answers are checked separately with a set of real item names, not in the
 
 ## Order of work
 
+Everything up to step 6 works without AI.
+
 1. Sort with known sections, unknown items last
 2. Stores and sections in the setup screens
 3. Name matching
-4. AI for unknown items, with remembered answers
-5. Corrections
-6. Adding without duplicates
-7. Card: sections, sorting, dragging between sections with "always put it here for this store?", and a "Move to" menu
+4. Corrections, remembered per store
+5. Adding without duplicates
+6. Card: sections, sorting, dragging between sections with "always put it here for this store?", and a "Move to" menu
+7. AI for unknown items and spellings, with remembered answers
 8. Frequently bought items, counted from history
 9. Duplicate cleanup
 10. Optional: choose the store from the zone you are in
+
+Later ideas: copy what a store has learned to a new store, and a built-in word list for common groceries.
+
+Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.
