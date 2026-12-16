@@ -41,13 +41,12 @@ async def _async_sort(call: ServiceCall) -> None:
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
     }
-    corrections = hass.data[DATA_KNOWLEDGE]["stores"][store.subentry_id]["corrections"]
+    knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
+    corrections = knowledge["corrections"] if knowledge else {}
 
     def section_position(item: TodoItem) -> int:
         """Return where in the store an item is. Unknown items come last."""
-        if (section := corrections.get(item.summary)) is None:
-            return len(position)
-        return position[section]
+        return position.get(corrections.get(item.summary), len(position))
 
     ordered = sorted(entity.todo_items, key=section_position)
     await _async_reorder(entity, [item.uid for item in ordered])

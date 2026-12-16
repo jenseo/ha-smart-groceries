@@ -29,10 +29,10 @@ async def todo_list(hass: HomeAssistant) -> str:
 
 
 @pytest.fixture
-async def corner_shop(
+async def stores(
     hass: HomeAssistant, hass_storage: dict[str, Any], todo_list: str
 ) -> None:
-    """Set up a store where some products already have a section."""
+    """Set up a store with some known products, and a new one without."""
     hass_storage[DOMAIN] = {
         "version": 1,
         "key": DOMAIN,
@@ -43,6 +43,7 @@ async def corner_shop(
                         "apples": "produce",
                         "bananas": "produce",
                         "bread": "bakery",
+                        "cheese": "a-section-since-removed",
                         "milk": "dairy",
                     }
                 }
@@ -66,7 +67,14 @@ async def corner_shop(
                         {"id": "dairy", "name": "Dairy"},
                     ]
                 },
-            }
+            },
+            {
+                "subentry_id": "market",
+                "subentry_type": "store",
+                "title": "Market",
+                "unique_id": None,
+                "data": {"sections": [{"id": "stalls", "name": "Stalls"}]},
+            },
         ],
     )
     entry.add_to_hass(hass)
@@ -103,7 +111,7 @@ async def sort(
     )
 
 
-@pytest.mark.usefixtures("corner_shop")
+@pytest.mark.usefixtures("stores")
 async def test_items_follow_the_order_of_the_sections(hass: HomeAssistant) -> None:
     """Items end up in the order you walk through the store."""
     await add(hass, "milk", "bread", "apples")
@@ -113,7 +121,7 @@ async def test_items_follow_the_order_of_the_sections(hass: HomeAssistant) -> No
     assert await items(hass) == ["apples", "bread", "milk"]
 
 
-@pytest.mark.usefixtures("corner_shop")
+@pytest.mark.usefixtures("stores")
 async def test_unknown_items_go_last(hass: HomeAssistant) -> None:
     """Items without a section end up last, in the order they were added."""
     await add(hass, "light bulbs", "milk", "candles", "apples")
@@ -121,3 +129,25 @@ async def test_unknown_items_go_last(hass: HomeAssistant) -> None:
     await sort(hass)
 
     assert await items(hass) == ["apples", "milk", "light bulbs", "candles"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_items_from_a_removed_section_count_as_unknown(
+    hass: HomeAssistant,
+) -> None:
+    """Removing a section from a store does not break sorting."""
+    await add(hass, "cheese", "milk", "bread")
+
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "milk", "cheese"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_new_store_leaves_the_order_alone(hass: HomeAssistant) -> None:
+    """Nothing is known about a new store, so nothing moves."""
+    await add(hass, "milk", "bread", "apples")
+
+    await sort(hass, store="Market")
+
+    assert await items(hass) == ["milk", "bread", "apples"]
