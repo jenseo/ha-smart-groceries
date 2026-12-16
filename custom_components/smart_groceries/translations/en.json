@@ -89,6 +89,20 @@
     }
   },
   "services": {
+    "add_item": {
+      "name": "Add item",
+      "description": "Adds an item to a to-do list, unless the same product with the same amount is already left to buy. The list is then sorted for the store it was last sorted for. The response tells whether the item was added, and which items of the same product were already there.",
+      "fields": {
+        "entity_id": {
+          "name": "List",
+          "description": "The to-do list to add to."
+        },
+        "item": {
+          "name": "Item",
+          "description": "What to add, with or without an amount, such as \"milk 2 l\"."
+        }
+      }
+    },
     "correct_section": {
       "name": "Choose section",
       "description": "Chooses which section a product belongs to in a store. It is remembered, and used every time you sort for that store.",

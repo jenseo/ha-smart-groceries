@@ -1,5 +1,8 @@
 {
   "services": {
+    "add_item": {
+      "service": "mdi:cart-plus"
+    },
     "correct_section": {
       "service": "mdi:shape"
     },

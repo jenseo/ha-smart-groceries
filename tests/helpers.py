@@ -38,6 +38,30 @@ async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
         )
 
 
+async def check_off(hass: HomeAssistant, item: str) -> None:
+    """Mark an item as bought."""
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": LIST, "item": item, "status": "completed"},
+        blocking=True,
+    )
+
+
+async def add_once(
+    hass: HomeAssistant, item: str, entity_id: str = LIST
+) -> tuple[bool, list[str]]:
+    """Add an item with Smart Groceries. Return if it was added, and similar items."""
+    response = await hass.services.async_call(
+        DOMAIN,
+        "add_item",
+        {"entity_id": entity_id, "item": item},
+        blocking=True,
+        return_response=True,
+    )
+    return response["added"], [similar["summary"] for similar in response["similar"]]
+
+
 async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> list[str]:
     """Return the items as the user sees them, in order."""
     response = await hass.services.async_call(

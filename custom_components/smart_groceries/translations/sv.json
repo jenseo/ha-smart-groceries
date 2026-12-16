@@ -89,6 +89,20 @@
     }
   },
   "services": {
+    "add_item": {
+      "name": "Lägg till vara",
+      "description": "Lägger till en vara på en att göra-lista, om inte samma produkt med samma mängd redan finns kvar att köpa. Sedan sorteras listan för butiken den senast sorterades för. Svaret berättar om varan lades till och vilka varor av samma produkt som redan fanns.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "Att göra-listan du vill lägga till på."
+        },
+        "item": {
+          "name": "Vara",
+          "description": "Det du vill lägga till, med eller utan mängd, till exempel \"mjölk 2 l\"."
+        }
+      }
+    },
     "correct_section": {
       "name": "Välj avdelning",
       "description": "Väljer vilken avdelning en produkt hör till i en butik. Det sparas och används varje gång du sorterar för den butiken.",

@@ -1,3 +1,17 @@
+add_item:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: todo
+            supported_features:
+              - todo.TodoListEntityFeature.CREATE_TODO_ITEM
+    item:
+      required: true
+      selector:
+        text:
 correct_section:
   fields:
     product:

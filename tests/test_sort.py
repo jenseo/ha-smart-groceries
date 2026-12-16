@@ -8,20 +8,10 @@ from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .helpers import LIST, OTHER_LIST, add, items, sort
+from .helpers import OTHER_LIST, add, check_off, items, sort
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-
-
-async def check_off(hass: HomeAssistant, item: str) -> None:
-    """Mark an item as bought."""
-    await hass.services.async_call(
-        "todo",
-        "update_item",
-        {"entity_id": LIST, "item": item, "status": "completed"},
-        blocking=True,
-    )
 
 
 def last_saved(hass: HomeAssistant) -> int:
