@@ -35,27 +35,39 @@ UNITS_THAT_START_NAMES = (
     *("pack", "roll", "tin", "tube"),
 )
 
-_NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?:[.,]\d+)?)"
+_NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?: 000)+|\d+(?:[.,]\d+)?)"
 _TIMES = "[x\N{MULTIPLICATION SIGN}]"
 
 
-def _amount(unit: str) -> str:
-    """Return a pattern for one or two amounts, such as "2 x 5 dl" or "2 st 5 dl"."""
+def _clear_amount(unit: str) -> str:
+    """Return a pattern for a number with a unit or an "x", such as "2 x 5 dl"."""
     part = rf"{_NUMBER}(?: ?{unit})?"
-    amount = rf"(?:{_TIMES} ?)?{part}(?: ?{_TIMES} ?{part})?(?: ?{_TIMES})?"
+    return (
+        rf"(?:{part} ?{_TIMES}(?: ?{part})?"
+        rf"|{_TIMES} ?{part}(?: ?{_TIMES})?"
+        rf"|{_NUMBER} ?{unit})"
+    )
+
+
+def _one_or_two(amount: str) -> str:
+    """Return a pattern that also matches two in a row, such as "2 st 5 dl"."""
     return rf"{amount}(?: {amount})?"
 
 
 _UNIT = rf"(?:{'|'.join(UNITS)})\.?"
 _NAME_UNIT = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
-_ANY_AMOUNT = _amount(rf"(?:{_UNIT}|{_NAME_UNIT})")
+_UNIT_FIRST = rf"(?:{_UNIT}(?: of)?|{_NAME_UNIT} of)"
+_UNIT_LAST = rf"(?:{_UNIT}|{_NAME_UNIT})"
 
-ONLY_AMOUNT = re.compile(_ANY_AMOUNT)
+_FIRST = _one_or_two(rf"(?:{_clear_amount(_UNIT_FIRST)}|{_NUMBER})")
+_LAST = _one_or_two(_clear_amount(_UNIT_LAST))
+_ONLY = _one_or_two(rf"(?:{_clear_amount(_UNIT_LAST)}|{_NUMBER})")
+
+ONLY_AMOUNT = re.compile(_ONLY)
 # In "3 % milk", the number is not an amount.
-AMOUNT_FIRST = re.compile(
-    rf"{_amount(rf'(?:{_UNIT}(?: of)?|{_NAME_UNIT} of)')} (?!%)(?P<product>.+)"
-)
-AMOUNT_LAST = re.compile(rf"(?P<product>.+?) {_ANY_AMOUNT}")
+AMOUNT_FIRST = re.compile(rf"{_FIRST} (?!%)(?P<product>.+)")
+# A number alone can be part of the name here, as in "omega 3".
+AMOUNT_LAST = re.compile(rf"(?P<product>.+?) {_LAST}")
 
 
 def product_key(item: str) -> str:

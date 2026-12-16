@@ -66,6 +66,10 @@ def test_typical_items(item: str, product: str) -> None:
         ("milk x2", "milk"),
         ("2x milk", "milk"),
         ("2 x 500g flour", "flour"),
+        ("milk 2x", "milk"),
+        ("milk 6 x 2", "milk"),
+        ("2 omega 3", "omega 3"),
+        ("omega 3 500 mg", "omega 3"),
         # Together with other stray characters
         ("milk 2 l?", "milk"),
         ("Milk - 2 L", "milk"),
@@ -111,7 +115,7 @@ def test_typical_items(item: str, product: str) -> None:
     ],
 )
 def test_clear_amounts_are_ignored(item: str, product: str) -> None:
-    """A separate number first or last is an amount, with or without a unit."""
+    """A separate number is an amount first, and last if it has a unit or an "x"."""
     assert product_key(item) == product_key(product)
 
 
@@ -123,6 +127,12 @@ def test_clear_amounts_are_ignored(item: str, product: str) -> None:
         ("milk 3%", "milk"),
         ("3 % milk", "milk"),
         ("omega3", "omega"),
+        # A last number without a unit can be part of the name
+        ("omega 3", "omega 6"),
+        ("2 omega 3", "omega"),
+        ("omega 3 500 mg", "omega 6 500 mg"),
+        ("vitamin B 12", "vitamin B 6"),
+        ("milk 2", "milk"),
         ("2", "3"),
         ("2", "2 l"),
         ("2 l", "l"),

@@ -33,7 +33,7 @@ Sort the to-do list you already have in the order you walk through a store.
 
 **Names and corrections**
 
-- Clear amounts are ignored: a separate number first or last, with or without a unit. "milk 2 l", "2 milk" and "cream 2 x 5 dl" have one. "7up" and "3-grain bread" do not.
+- Clear amounts are ignored: a separate number first, or last with a unit or an "x". "milk 2 l", "milk x2", "2 milk" and "cream 2 x 5 dl" have one. "7up", "3-grain bread" and "omega 3" do not. A last number alone is kept, so that "omega 3" and "omega 6" are different products. The price is that "milk 2" is not recognised as milk.
 - Links between spellings apply in all stores and can be undone. The product linked to keeps its sections.
 - A correction to "Other" is remembered like any other, so AI is not asked about it.
 
