@@ -1,18 +1,25 @@
 """Adding, editing and removing stores in the setup screens."""
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.components.frontend.storage import async_user_store
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.setup import async_setup_component
 
+from custom_components.smart_groceries import sections
 from custom_components.smart_groceries.const import DOMAIN
 
 from .helpers import add, items, sort
 
 if TYPE_CHECKING:
+    from aiohttp.test_utils import TestClient
     from homeassistant.config_entries import ConfigEntry, SubentryFlowResult
     from homeassistant.core import HomeAssistant
+    from pytest_homeassistant.common import MockUser
+    from pytest_homeassistant.typing import ClientSessionGenerator
 
 
 @pytest.fixture
@@ -201,7 +208,10 @@ async def test_empty_and_repeated_names_can_be_corrected(
     assert saved_stores(entry) == {"Corner Shop": ["Dairy", "Bakery"]}
 
 
-@pytest.mark.parametrize(("language", "other"), [("en", "other"), ("sv", "Övrigt ")])
+@pytest.mark.parametrize(
+    ("language", "other"),
+    [("en", "other"), ("sv", "Övrigt "), ("en", "Övrigt"), ("sv", "Other")],
+)
 async def test_other_cannot_be_added_as_a_section(
     hass: HomeAssistant, entry: ConfigEntry, language: str, other: str
 ) -> None:
@@ -400,3 +410,108 @@ async def test_capitals_in_the_name_of_a_store_can_be_changed(
 
     assert result["type"] is FlowResultType.ABORT
     assert list(saved_stores(stores)) == ["CORNER SHOP", "Market"]
+
+
+@pytest.fixture
+async def setup_screens(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator
+) -> TestClient:
+    """Use the setup screens the way a browser does, which says who is asking."""
+    assert await async_setup_component(hass, "config", {})
+    return await hass_client()
+
+
+async def use_language(hass: HomeAssistant, user: MockUser, language: str) -> None:
+    """Choose a language in the profile of a person."""
+    await (await async_user_store(hass, user.id)).async_set_item(
+        "language", {"language": language}
+    )
+
+
+async def add_store_in_browser(
+    client: TestClient, entry: ConfigEntry, *extra_sections: str
+) -> list[str]:
+    """Add a store with the suggested sections and some more. Return the suggested."""
+    url = "/api/config/config_entries/subentries/flow"
+    answer = await client.post(url, json={"handler": [entry.entry_id, "store"]})
+    screen = await answer.json()
+    suggested = next(
+        field["description"]["suggested_value"]
+        for field in screen["data_schema"]
+        if field["name"] == "sections"
+    )
+    added = [{"name": name} for name in extra_sections]
+    answer = await client.post(
+        f"{url}/{screen['flow_id']}",
+        json={"name": "Corner Shop", "sections": [*suggested, *added]},
+    )
+    assert (await answer.json())["type"] == "create_entry"
+    return [section["name"] for section in suggested]
+
+
+@pytest.mark.parametrize(
+    ("system", "person", "first"),
+    [
+        ("en-GB", "sv", "Frukt och grönt"),
+        ("sv", "en", "Fruit and vegetables"),
+        # Not translated, so it is in English whatever the system uses.
+        ("sv", "cy", "Fruit and vegetables"),
+    ],
+)
+async def test_sections_are_suggested_in_the_language_of_the_person(  # noqa: PLR0913
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    setup_screens: TestClient,
+    hass_admin_user: MockUser,
+    system: str,
+    person: str,
+    first: str,
+) -> None:
+    """The system can have another language than the person who adds a store."""
+    hass.config.language = system
+    await use_language(hass, hass_admin_user, person)
+
+    suggested = await add_store_in_browser(setup_screens, entry)
+
+    assert suggested[0] == first
+
+
+async def test_the_system_language_is_used_for_those_who_have_not_chosen_one(
+    hass: HomeAssistant, entry: ConfigEntry, setup_screens: TestClient
+) -> None:
+    """The browser decides for them, and we are not told what it uses."""
+    hass.config.language = "sv"
+
+    assert (await add_store_in_browser(setup_screens, entry))[0] == "Frukt och grönt"
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_items_are_in_alphabetical_order_for_the_language_of_the_store(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    setup_screens: TestClient,
+    hass_admin_user: MockUser,
+) -> None:
+    """Everyone shares the list, so the order is that of who added the store."""
+    hass.config.language = "en-GB"
+    await use_language(hass, hass_admin_user, "sv")
+    await add_store_in_browser(setup_screens, entry)
+    await add(hass, "ägg", "bananer", "zucchini")
+
+    await sort(hass, store="Corner Shop")
+    assert await items(hass) == ["bananer", "zucchini", "ägg"]
+
+    # Someone else can edit the store without changing that.
+    (store,) = entry.get_subentries_of_type("store")
+    screen = await open_edit_store(hass, entry, store.subentry_id)
+    await submit(hass, screen, "Corner Shop", "Skafferi")
+    await add(hass, "äpplen")
+    await sort(hass, store="Corner Shop")
+    assert await items(hass) == ["bananer", "zucchini", "ägg", "äpplen"]
+
+
+def test_other_is_known_in_all_languages() -> None:
+    """A language that is added should not be forgotten."""
+    files = Path(sections.__file__).parent.glob("translations/*.json")
+
+    assert {file.stem for file in files} == set(sections.LANGUAGES)

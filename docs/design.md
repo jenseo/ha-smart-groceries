@@ -21,13 +21,15 @@ Sort the to-do list you already have in the order you walk through a store.
 **Stores**
 
 - Stores are [shared by all lists](adr/0001-stores-are-shared-by-all-lists.md). Any to-do list works without being set up.
-- A new store starts with common sections, in the user's language, to rename, reorder and remove.
+- A new store starts with common sections to rename, reorder and remove. They are in the language of the person who adds it, or in English if there is no translation. Saved names are never translated.
+- "Other" cannot be renamed, so the card shows it in the language of each person.
 - Two stores cannot have the same name.
 - Removing a section forgets its corrections, so its products go to "Other". Removing a store forgets all its corrections.
 
 **Sorting**
 
 - Items are in section order, then alphabetical by product, also under "Other". The same product always ends up together.
+- The alphabetical order is that of the language the store was added in, since everyone shares the list.
 - Each list remembers its current store. Without a store given, sorting uses that one. If there are several stores and none has been used for the list, actions ask for one.
 - A list is sorted when asked to, when its store is switched, when an item is added through Smart Groceries, and when an item is moved in the card. Never because of other changes. Correcting a section with an action does not sort.
 

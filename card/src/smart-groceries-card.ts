@@ -186,7 +186,7 @@ export class SmartGroceriesCard extends LitElement {
       const items = left.filter((item) => item.section === section.id);
       return items.length
         ? html`<section>
-            <h2>${section.name}</h2>
+            <h2>${section.name ?? this._texts.other}</h2>
             ${this._renderItems(items)}
           </section>`
         : nothing;

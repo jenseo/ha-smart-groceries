@@ -16,13 +16,13 @@ const shop = {
     { id: "produce", name: "Fruit and vegetables" },
     { id: "bakery", name: "Bakery" },
     { id: "dairy", name: "Dairy" },
-    { id: "other", name: "Other" },
+    { id: "other" },
   ],
 };
 const market = {
   id: "market",
   name: "Market",
-  sections: [{ id: "other", name: "Other" }],
+  sections: [{ id: "other" }],
 };
 
 /** What the integration tells the card, in the form that its own tests check. */

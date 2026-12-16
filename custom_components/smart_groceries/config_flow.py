@@ -19,8 +19,9 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util.ulid import ulid_now
 
-from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
-from .sections import SECTION_OTHER, SUGGESTED_SECTIONS, async_section_names
+from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .person import async_language_of_person
+from .sections import async_names_of_other, async_suggested_sections
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
@@ -97,18 +98,23 @@ class StoreFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Add a store, starting with common sections."""
-        section_names = await async_section_names(self.hass)
+        language = await async_language_of_person(self.hass)
         if user_input is None:
-            suggested = [{CONF_NAME: section_names[key]} for key in SUGGESTED_SECTIONS]
+            names = await async_suggested_sections(self.hass, language)
+            suggested = [{CONF_NAME: name} for name in names]
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
         stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
         if errors := _find_mistakes(
-            name, sections, stores, section_names[SECTION_OTHER]
+            name, sections, stores, await async_names_of_other(self.hass)
         ):
             return self._show_store("user", user_input, errors)
         return self.async_create_entry(
-            title=name, data={CONF_SECTIONS: _with_ids(sections, known=[])}
+            title=name,
+            data={
+                CONF_LANGUAGE: language,
+                CONF_SECTIONS: _with_ids(sections, known=[]),
+            },
         )
 
     async def async_step_reconfigure(
@@ -122,7 +128,6 @@ class StoreFlow(ConfigSubentryFlow):
                 "reconfigure",
                 {CONF_NAME: store.title, CONF_SECTIONS: store.data[CONF_SECTIONS]},
             )
-        section_names = await async_section_names(self.hass)
         name, sections = _clean_up(user_input)
         other_stores = [
             other_store
@@ -130,14 +135,17 @@ class StoreFlow(ConfigSubentryFlow):
             if other_store.subentry_id != store.subentry_id
         ]
         if errors := _find_mistakes(
-            name, sections, other_stores, section_names[SECTION_OTHER]
+            name, sections, other_stores, await async_names_of_other(self.hass)
         ):
             return self._show_store("reconfigure", user_input, errors)
         return self.async_update_and_abort(
             entry,
             store,
             title=name,
-            data={CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS])},
+            data={
+                **store.data,
+                CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS]),
+            },
         )
 
     def _show_store(
@@ -166,7 +174,7 @@ def _find_mistakes(
     name: str,
     sections: list[dict[str, str]],
     other_stores: list[ConfigSubentry],
-    name_of_other: str,
+    names_of_other: set[str],
 ) -> dict[str, str]:
     """Return what has to be corrected, by field."""
     errors = {}
@@ -179,7 +187,7 @@ def _find_mistakes(
         errors[CONF_SECTIONS] = "section_name_empty"
     elif len(set(names)) < len(names):
         errors[CONF_SECTIONS] = "section_name_repeated"
-    elif name_of_other.casefold() in names:
+    elif {other.casefold() for other in names_of_other} & set(names):
         errors[CONF_SECTIONS] = "section_name_other"
     return errors
 

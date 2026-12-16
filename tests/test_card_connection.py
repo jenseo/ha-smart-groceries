@@ -64,7 +64,8 @@ class Card:
         view = await self.view()
         store = next(store for store in view["stores"] if store["id"] == view["store"])
         shown = {
-            section["name"]: [
+            # The card has its own name for "Other", in the language of each person.
+            section.get("name", "Other"): [
                 item["summary"]
                 for item in view["items"]
                 if item["section"] == section["id"] and not item["completed"]
