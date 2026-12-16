@@ -1,0 +1,10 @@
+-r requirements_lint.txt
+colorlog==6.10.1
+pytest-cov
+# Keep this on the same version as Home Assistant. It installs the matching one.
+pytest-homeassistant==2026.12.2
+# Needed by the ai_task and local_todo integrations, which the tests use.
+gazetteer-matcher==1.1.0
+hassil==3.13.1
+home-assistant-intents==2026.12.1
+ical==14.3.1
