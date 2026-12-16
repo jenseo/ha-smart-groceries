@@ -1,0 +1,12 @@
+{
+  "domain": "shopping_list_sorter",
+  "name": "Shopping List Sorter",
+  "after_dependencies": ["ai_task"],
+  "codeowners": ["@jenseo"],
+  "dependencies": ["todo"],
+  "documentation": "https://github.com/jenseo/shopping-list-sorter",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/jenseo/shopping-list-sorter/issues",
+  "version": "0.1.0"
+}
