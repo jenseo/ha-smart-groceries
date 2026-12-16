@@ -9,7 +9,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import set_up_list
+from .helpers import correct, set_up_list
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -45,27 +45,10 @@ async def other_list(hass: HomeAssistant) -> None:
 @pytest.fixture
 async def stores(
     hass: HomeAssistant,
-    hass_storage: dict[str, Any],
+    hass_storage: dict[str, Any],  # noqa: ARG001
     todo_list: None,  # noqa: ARG001
 ) -> ConfigEntry:
     """Set up a store with some known products, and a new one without."""
-    hass_storage[DOMAIN] = {
-        "version": 1,
-        "key": DOMAIN,
-        "data": {
-            "stores": {
-                "corner-shop": {
-                    "corrections": {
-                        "apples": "produce",
-                        "bananas": "produce",
-                        "bread": "bakery",
-                        "cheese": "a-section-since-removed",
-                        "milk": "dairy",
-                    }
-                }
-            }
-        },
-    }
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Smart Groceries",
@@ -96,4 +79,11 @@ async def stores(
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+    for product, section in (
+        ("apples", "Fruit and vegetables"),
+        ("bananas", "Fruit and vegetables"),
+        ("bread", "Bakery"),
+        ("milk", "Dairy"),
+    ):
+        await correct(hass, product, section)
     return entry

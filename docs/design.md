@@ -65,7 +65,7 @@ Everything up to step 6 works without AI.
 1. Sort with known sections, unknown items last (done)
 2. Stores and sections in the setup screens (done)
 3. Name matching (cleanup and amounts done, links between spellings left)
-4. Corrections, remembered per store
+4. Corrections, remembered per store (done)
 5. Adding without duplicates
 6. Card: sections, sorting, a menu for switching store, asking about duplicates, dragging between sections with "always put it here for this store?", and a "Move to" menu
 7. AI for unknown items and spellings, with remembered answers

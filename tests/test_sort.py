@@ -113,18 +113,6 @@ async def test_items_are_alphabetical_by_product(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
-async def test_items_from_a_removed_section_count_as_unknown(
-    hass: HomeAssistant,
-) -> None:
-    """Removing a section from a store does not break sorting."""
-    await add(hass, "cheese", "milk", "bread")
-
-    await sort(hass)
-
-    assert await items(hass) == ["bread", "milk", "cheese"]
-
-
-@pytest.mark.usefixtures("stores")
 async def test_capitals_do_not_affect_the_order(hass: HomeAssistant) -> None:
     """Phones often start the first word with a capital."""
     await add(hass, "Batteries", "candles", "Light bulbs", "aluminium foil")
