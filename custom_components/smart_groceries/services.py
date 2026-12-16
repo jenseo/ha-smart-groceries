@@ -42,8 +42,8 @@ async def _async_sort(call: ServiceCall) -> None:
     """Sort a list in the order you walk through a store."""
     hass = call.hass
     entity = _find_list(hass, call.data[CONF_ENTITY_ID])
-    if ATTR_STORE in call.data:
-        store = _find_store(hass, call.data[ATTR_STORE])
+    if name := call.data.get(ATTR_STORE):
+        store = _find_store(hass, name)
     else:
         store = _find_current_store(hass, entity)
 

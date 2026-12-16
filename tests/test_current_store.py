@@ -183,3 +183,14 @@ async def test_a_removed_store_is_no_longer_current(
     await sort(hass, store=None, entity_id=OTHER_LIST)
     current_stores = hass_storage[DOMAIN]["data"]["current_stores"]
     assert list(current_stores.values()) == ["market"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_empty_store_counts_as_none(hass: HomeAssistant) -> None:
+    """The field can be cleared instead of removed, and templates can be empty."""
+    await sort(hass, store="Corner Shop")
+    await add(hass, "candles", "milk")
+
+    await sort(hass, store="")
+
+    assert await items(hass) == ["milk", "candles"]
