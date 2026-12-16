@@ -53,3 +53,15 @@ async def sort(
     if store is not None:
         data["store"] = store
     await hass.services.async_call(DOMAIN, "sort", data, blocking=True)
+
+
+async def correct(
+    hass: HomeAssistant, product: str, section: str, store: str = "Corner Shop"
+) -> None:
+    """Choose the section of a product in a store."""
+    await hass.services.async_call(
+        DOMAIN,
+        "correct_section",
+        {"product": product, "section": section, "store": store},
+        blocking=True,
+    )

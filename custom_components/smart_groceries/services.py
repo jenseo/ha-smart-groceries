@@ -11,15 +11,26 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.components.todo.const import DATA_COMPONENT
-from homeassistant.const import CONF_ENTITY_ID
+from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from .alphabet import alphabetical_key
-from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .const import (
+    ATTR_PRODUCT,
+    ATTR_SECTION,
+    ATTR_STORE,
+    CONF_SECTIONS,
+    DOMAIN,
+    SUBENTRY_STORE,
+)
 from .products import product_key
-from .storage import DATA_KNOWLEDGE, async_remember_current_store
+from .storage import (
+    DATA_KNOWLEDGE,
+    async_remember_correction,
+    async_remember_current_store,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
@@ -32,11 +43,26 @@ SORT_SCHEMA = probatio.Schema(
     }
 )
 
+SERVICE_CORRECT_SECTION = "correct_section"
+CORRECT_SECTION_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_PRODUCT): cv.string,
+        probatio.Required(ATTR_SECTION): cv.string,
+        probatio.Required(ATTR_STORE): cv.string,
+    }
+)
+
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
     hass.services.async_register(DOMAIN, SERVICE_SORT, _async_sort, SORT_SCHEMA)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CORRECT_SECTION,
+        _async_correct_section,
+        CORRECT_SECTION_SCHEMA,
+    )
 
 
 async def _async_sort(call: ServiceCall) -> None:
@@ -66,6 +92,15 @@ async def _async_sort(call: ServiceCall) -> None:
     wanted = [next(next_to_buy) if _is_left_to_buy(item) else item for item in current]
     await _async_reorder(entity, current, wanted)
     await async_remember_current_store(hass, _list_id(entity), store.subentry_id)
+
+
+async def _async_correct_section(call: ServiceCall) -> None:
+    """Remember which section a product belongs to in a store."""
+    hass = call.hass
+    store = _find_store(hass, call.data[ATTR_STORE])
+    section_id = _find_section(store, call.data[ATTR_SECTION])
+    product = product_key(call.data[ATTR_PRODUCT])
+    await async_remember_correction(hass, store.subentry_id, product, section_id)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:
@@ -119,6 +154,15 @@ def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:
         translation_domain=DOMAIN,
         translation_key="store_not_found",
         translation_placeholders={"store": name},
+    )
+
+
+def _find_section(store: ConfigSubentry, name: str) -> str:
+    """Find the id of a section in a store by name."""
+    return next(
+        section[CONF_ID]
+        for section in store.data[CONF_SECTIONS]
+        if section[CONF_NAME] == name
     )
 
 

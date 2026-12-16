@@ -80,6 +80,24 @@
     }
   },
   "services": {
+    "correct_section": {
+      "name": "Välj avdelning",
+      "description": "Väljer vilken avdelning en produkt hör till i en butik. Det sparas och används varje gång du sorterar för den butiken.",
+      "fields": {
+        "product": {
+          "name": "Produkt",
+          "description": "Produkten du vill välja avdelning för. Stora bokstäver, bindestreck och mängder spelar ingen roll."
+        },
+        "section": {
+          "name": "Avdelning",
+          "description": "Namnet på avdelningen i butiken, eller \"Övrigt\"."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Namnet på butiken. Andra butiker påverkas inte."
+        }
+      }
+    },
     "sort": {
       "name": "Sortera lista",
       "description": "Sorterar en att göra-lista i den ordning du går genom butiken. Varor på samma avdelning står i bokstavsordning, och varor utan känd avdelning hamnar sist.",

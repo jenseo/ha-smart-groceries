@@ -1,5 +1,8 @@
 {
   "services": {
+    "correct_section": {
+      "service": "mdi:shape"
+    },
     "sort": {
       "service": "mdi:sort"
     }

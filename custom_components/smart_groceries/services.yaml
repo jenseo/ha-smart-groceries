@@ -1,3 +1,17 @@
+correct_section:
+  fields:
+    product:
+      required: true
+      selector:
+        text:
+    section:
+      required: true
+      selector:
+        text:
+    store:
+      required: true
+      selector:
+        text:
 sort:
   fields:
     entity_id:

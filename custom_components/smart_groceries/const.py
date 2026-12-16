@@ -2,6 +2,8 @@
 
 DOMAIN = "smart_groceries"
 
+ATTR_PRODUCT = "product"
+ATTR_SECTION = "section"
 ATTR_STORE = "store"
 CONF_SECTIONS = "sections"
 SUBENTRY_STORE = "store"

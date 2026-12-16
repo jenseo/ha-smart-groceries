@@ -63,6 +63,17 @@ async def async_remember_current_store(
         await _storage(hass).async_save(knowledge)
 
 
+async def async_remember_correction(
+    hass: HomeAssistant, store_id: str, product: str, section_id: str
+) -> None:
+    """Remember the section the user chose for a product in a store."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    store = knowledge["stores"].setdefault(store_id, StoreKnowledge(corrections={}))
+    if store["corrections"].get(product) != section_id:
+        store["corrections"][product] = section_id
+        await _storage(hass).async_save(knowledge)
+
+
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget what refers to stores and sections that no longer exist."""
     section_ids = {

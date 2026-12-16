@@ -80,6 +80,24 @@
     }
   },
   "services": {
+    "correct_section": {
+      "name": "Choose section",
+      "description": "Chooses which section a product belongs to in a store. It is remembered, and used every time you sort for that store.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "The product to choose a section for. Capitals, hyphens and amounts do not matter."
+        },
+        "section": {
+          "name": "Section",
+          "description": "The name of the section in the store, or \"Other\"."
+        },
+        "store": {
+          "name": "Store",
+          "description": "The name of the store. Other stores are not affected."
+        }
+      }
+    },
     "sort": {
       "name": "Sort list",
       "description": "Sorts a to-do list in the order you walk through a store. Items in the same section are in alphabetical order, and items without a known section go last.",
