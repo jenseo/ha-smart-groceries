@@ -60,6 +60,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
 - Moving an item to another section is always remembered for that store, by anyone who may change the list. Undo restores exactly what was known before. There is no "just this time", since the item would have no section to stay in.
+- Items are dragged by a handle, or by pressing and holding the row. The handle shows that they can be moved, and the row is easier to hit.
 - Dragging only changes the section. There is no order by hand within a section.
 - Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
 
