@@ -46,9 +46,10 @@ async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> lis
 
 
 async def sort(
-    hass: HomeAssistant, store: str = "Corner Shop", entity_id: str = LIST
+    hass: HomeAssistant, store: str | None = "Corner Shop", entity_id: str = LIST
 ) -> None:
-    """Sort the list for a store."""
-    await hass.services.async_call(
-        DOMAIN, "sort", {"entity_id": entity_id, "store": store}, blocking=True
-    )
+    """Sort the list for a store, or for its current store if there is none."""
+    data = {"entity_id": entity_id}
+    if store is not None:
+        data["store"] = store
+    await hass.services.async_call(DOMAIN, "sort", data, blocking=True)

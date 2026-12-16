@@ -84,7 +84,7 @@
         },
         "store": {
           "name": "Store",
-          "description": "The name of the store to sort for."
+          "description": "The name of the store to sort for. Leave empty to use the one the list was last sorted for."
         }
       }
     }

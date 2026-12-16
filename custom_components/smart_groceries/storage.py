@@ -28,6 +28,9 @@ class Knowledge(TypedDict):
     stores: dict[str, StoreKnowledge]
     """By subentry id, so that stores can be renamed."""
 
+    current_stores: dict[str, str]
+    """List to the subentry id of the store it was last sorted for."""
+
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
 
@@ -40,7 +43,20 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
 
 async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
     """Load what has been learned so far."""
-    return await _storage(hass).async_load() or Knowledge(stores={})
+    # Files from before current stores were remembered do not have them.
+    return Knowledge(stores={}, current_stores={}) | (
+        await _storage(hass).async_load() or {}
+    )
+
+
+async def async_remember_current_store(
+    hass: HomeAssistant, list_id: str, store_id: str
+) -> None:
+    """Remember which store a list was last sorted for."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    if knowledge["current_stores"].get(list_id) != store_id:
+        knowledge["current_stores"][list_id] = store_id
+        await _storage(hass).async_save(knowledge)
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:

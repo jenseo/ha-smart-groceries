@@ -9,6 +9,6 @@ sort:
             supported_features:
               - todo.TodoListEntityFeature.MOVE_TODO_ITEM
     store:
-      required: true
+      required: false
       selector:
         text:

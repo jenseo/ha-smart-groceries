@@ -8,16 +8,10 @@ from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .helpers import LIST, OTHER_LIST, add, items, set_up_list, sort
+from .helpers import LIST, OTHER_LIST, add, items, sort
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-
-
-@pytest.fixture
-async def other_list(hass: HomeAssistant) -> None:
-    """Set up a second list."""
-    await set_up_list(hass, "Summer house", "summer_house")
 
 
 async def check_off(hass: HomeAssistant, item: str) -> None:

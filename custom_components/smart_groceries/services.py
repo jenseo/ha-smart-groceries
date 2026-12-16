@@ -18,7 +18,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .alphabet import alphabetical_key
 from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
-from .storage import DATA_KNOWLEDGE
+from .storage import DATA_KNOWLEDGE, async_remember_current_store
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
@@ -27,7 +27,7 @@ SERVICE_SORT = "sort"
 SORT_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
-        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Optional(ATTR_STORE): cv.string,
     }
 )
 
@@ -41,8 +41,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
 async def _async_sort(call: ServiceCall) -> None:
     """Sort a list in the order you walk through a store."""
     hass = call.hass
-    store = _find_store(hass, call.data[ATTR_STORE])
     entity = _find_list(hass, call.data[CONF_ENTITY_ID])
+    if ATTR_STORE in call.data:
+        store = _find_store(hass, call.data[ATTR_STORE])
+    else:
+        store = _find_current_store(hass, entity.entity_id)
 
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
@@ -60,6 +63,7 @@ async def _async_sort(call: ServiceCall) -> None:
     next_to_buy = iter(left_to_buy)
     wanted = [next(next_to_buy) if _is_left_to_buy(item) else item for item in current]
     await _async_reorder(entity, current, wanted)
+    await async_remember_current_store(hass, entity.entity_id, store.subentry_id)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:
@@ -67,12 +71,26 @@ def _is_left_to_buy(item: TodoItem) -> bool:
     return item.status == TodoItemStatus.NEEDS_ACTION
 
 
+def _get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
+    """Return all stores."""
+    return [
+        store
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+        for store in entry.get_subentries_of_type(SUBENTRY_STORE)
+    ]
+
+
+def _find_current_store(hass: HomeAssistant, entity_id: str) -> ConfigSubentry:
+    """Find the store a list was last sorted for."""
+    current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(entity_id)
+    return next(store for store in _get_stores(hass) if store.subentry_id == current)
+
+
 def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:
     """Find a store by name."""
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        for store in entry.get_subentries_of_type(SUBENTRY_STORE):
-            if store.title == name:
-                return store
+    for store in _get_stores(hass):
+        if store.title == name:
+            return store
     raise ServiceValidationError(
         translation_domain=DOMAIN,
         translation_key="store_not_found",

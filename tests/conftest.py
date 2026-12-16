@@ -37,6 +37,12 @@ async def todo_list(hass: HomeAssistant) -> None:
 
 
 @pytest.fixture
+async def other_list(hass: HomeAssistant) -> None:
+    """Set up a second list."""
+    await set_up_list(hass, "Summer house", "summer_house")
+
+
+@pytest.fixture
 async def stores(
     hass: HomeAssistant,
     hass_storage: dict[str, Any],

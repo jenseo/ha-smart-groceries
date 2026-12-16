@@ -84,7 +84,7 @@
         },
         "store": {
           "name": "Butik",
-          "description": "Namnet på butiken du vill sortera för."
+          "description": "Namnet på butiken du vill sortera för. Lämna tomt för att använda den som listan senast sorterades för."
         }
       }
     }
