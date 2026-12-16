@@ -1,6 +1,7 @@
 """What stores mean for a list: which one is current, and the order of the items."""
 
 import asyncio
+import logging
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
@@ -32,6 +33,23 @@ DATA_SORT_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(
     f"{DOMAIN}_sort_locks"
 )
 """By list, so that sorting it twice at the same time does not mix the orders."""
+
+_LOGGER = logging.getLogger(__name__)
+
+
+async def async_sort_after_change(
+    hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry | None
+) -> None:
+    """
+    Sort a list if possible, after something else that has already been done.
+
+    Only logs if it fails, so that the answer can tell that the rest was done.
+    """
+    if store and can_be_sorted(entity):
+        try:
+            await async_sort_for(hass, entity, store)
+        except HomeAssistantError as error:
+            _LOGGER.warning("%s could not be sorted: %s", entity.entity_id, error)
 
 
 async def async_sort_for(

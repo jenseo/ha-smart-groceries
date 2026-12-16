@@ -62,6 +62,9 @@
     "section_not_found": {
       "message": "{store} has no section named {section}. Choose one of these: {sections}."
     },
+    "section_removed": {
+      "message": "That section no longer exists."
+    },
     "store_not_found": {
       "message": "There is no store named {store}."
     },

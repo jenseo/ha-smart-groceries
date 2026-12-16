@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
+from homeassistant.exceptions import HomeAssistantError
 
 from .helpers import (
     LIST,
@@ -23,6 +24,7 @@ from .helpers import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from pytest_homeassistant.common import MockUser
     from pytest_homeassistant.typing import (
         MockHAClientWebSocket,
         WebSocketGenerator,
@@ -56,6 +58,33 @@ class Card:
                 "type": "smart_groceries/list/use_store",
                 "entity_id": entity_id,
                 "store": store_id,
+            }
+        )
+
+    async def move(
+        self, item: str, section_id: str, entity_id: str = LIST
+    ) -> dict[str, Any]:
+        """Move an item to another section of the store that is shown."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/move_item",
+                "entity_id": entity_id,
+                "store": (await self.view())["store"],
+                "item": item,
+                "section": section_id,
+            }
+        )
+
+    async def undo_move(
+        self, moved: dict[str, Any], store_id: str = "corner-shop"
+    ) -> dict[str, Any]:
+        """Undo a move, with what the card was told when it was made."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/undo_move",
+                "entity_id": LIST,
+                "store": store_id,
+                "before": moved["result"]["before"],
             }
         )
 
@@ -371,3 +400,208 @@ async def test_the_store_chosen_last_is_used_when_sorting_is_slow(
     await asyncio.gather(sort(hass, store="Market"), sort(hass, store="Corner Shop"))
 
     assert await items(hass) == ["apples", "bananas", "bread", "milk", "candles"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_moving_an_item_is_remembered_and_sorts_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It is the product that is moved, whatever the amount."""
+    await add(hass, "apples", "milk", "yoghurt 2 l")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.move("yoghurt 2 l", "bakery"))["success"]
+
+    assert await items(hass) == ["apples", "yoghurt 2 l", "milk"]
+    await add(hass, "Yoghurt")
+    assert (await card.sections())["Bakery"] == ["yoghurt 2 l", "Yoghurt"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_move_restores_the_section_it_had(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The list is sorted again too."""
+    await add(hass, "apples", "bread", "milk")
+    card = await show(hass, hass_ws_client)
+    moved = await card.move("milk", "produce")
+    assert await items(hass) == ["apples", "milk", "bread"]
+
+    assert (await card.undo_move(moved))["success"]
+
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_move_forgets_what_was_not_known(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Otherwise "Other" would win over the section of what it is linked to later."""
+    await add(hass, "yoghurt")
+    card = await show(hass, hass_ws_client)
+
+    await card.undo_move(await card.move("yoghurt", "bakery"))
+    assert await card.sections() == {"Other": ["yoghurt"]}
+
+    await link(hass, "milk", "yoghurt")
+    assert await card.sections() == {"Dairy": ["yoghurt"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_move_restores_each_linked_spelling(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """They can have different sections, which shows when the link is undone."""
+    await link(hass, "bread", "milk")
+    await add(hass, "bread", "milk")
+    card = await show(hass, hass_ws_client)
+
+    moved = await card.move("bread", "produce")
+    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk"]}
+    await card.undo_move(moved)
+    assert await card.sections() == {"Dairy": ["bread", "milk"]}
+
+    await unlink(hass, "bread")
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+
+
+async def test_a_section_that_is_removed_before_undo_stays_forgotten(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """Its products go to "Other", and not to the section of a linked spelling."""
+    await link(hass, "bread", "milk")
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    moved = await card.move("milk", "produce")
+    shop = stores.subentries["corner-shop"]
+    hass.config_entries.async_update_subentry(
+        stores, shop, data={"sections": shop.data["sections"][:2]}
+    )
+    await hass.async_block_till_done()
+
+    assert (await card.undo_move(moved))["success"]
+
+    assert await card.sections() == {"Other": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_moving_to_a_section_that_was_just_removed_is_explained(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The menu can be open while someone else edits the store."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.move("milk", "gone")
+
+    assert answer["error"]["message"] == "That section no longer exists"
+    assert await card.sections() == {"Dairy": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_can_be_moved_to_other(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It is in every store, without being saved with it."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.move("milk", "other"))["success"]
+
+    assert await card.sections() == {"Other": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_moving_an_item_does_not_switch_back_to_another_store(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Someone else can switch while an item is being moved."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    await card.view()
+    await sort(hass, store="Market")
+
+    moved = await card.ask(
+        {
+            "type": "smart_groceries/list/move_item",
+            "entity_id": LIST,
+            "store": "corner-shop",
+            "item": "milk",
+            "section": "bakery",
+        }
+    )
+    assert (await card.view())["store"] == "market"
+    await card.undo_move(moved)
+    assert (await card.view())["store"] == "market"
+
+
+@pytest.mark.usefixtures("fixed_order", "stores")
+async def test_items_can_be_moved_in_a_list_that_cannot_be_reordered(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Only where the card shows them changes."""
+    await add(hass, "milk", "apples")
+    card = await show(hass, hass_ws_client)
+
+    moved = await card.move("milk", "bakery")
+
+    assert (await card.sections())["Bakery"] == ["milk"]
+    assert await items(hass) == ["milk", "apples"]
+    assert (await card.undo_move(moved))["success"]
+    assert (await card.sections())["Dairy"] == ["milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_move_can_be_undone_also_if_the_list_could_not_be_sorted(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The section has been remembered, so the answer has to say what it was before."""
+    await add(hass, "bread", "milk")
+    card = await show(hass, hass_ws_client)
+
+    async def no_connection(*_: Any) -> None:
+        """Fail like a list on the internet can do."""
+        msg = "No connection"
+        raise HomeAssistantError(msg)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", no_connection)
+    moved = await card.move("milk", "produce")
+
+    assert (await card.view())["needs_sorting"] is True
+    await card.undo_move(moved)
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_move_items(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """They do not have to be administrators."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: True}}})
+    moved = await card.move("milk", "bakery")
+    assert moved["success"]
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+    assert (await card.move("milk", "produce"))["error"]["code"] == "unauthorized"
+    assert (await card.undo_move(moved))["error"]["code"] == "unauthorized"
+    assert await card.sections() == {"Bakery": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_correcting_a_section_with_the_action_does_not_sort(
+    hass: HomeAssistant,
+) -> None:
+    """It can be used for many products at once, without the list in mind."""
+    await add(hass, "apples", "bread", "milk")
+
+    await correct(hass, "milk", "Fruit and vegetables")
+
+    assert await items(hass) == ["apples", "bread", "milk"]

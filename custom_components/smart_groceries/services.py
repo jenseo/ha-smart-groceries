@@ -1,7 +1,6 @@
 """Actions."""
 
 import asyncio
-import logging
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
@@ -16,7 +15,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util.hass_dict import HassKey
 
@@ -30,6 +29,7 @@ from .const import (
 )
 from .links import is_circular
 from .lists import (
+    async_sort_after_change,
     async_sort_for,
     can_be_sorted,
     find_current_store,
@@ -53,8 +53,6 @@ if TYPE_CHECKING:
 
 DATA_ADD_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_add_locks")
 """By list, so that two of the same thing cannot be added at the same time."""
-
-_LOGGER = logging.getLogger(__name__)
 
 NOT_EMPTY = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
@@ -142,15 +140,7 @@ async def _async_add_item(call: ServiceCall) -> ServiceResponse:
                 blocking=True,
                 context=call.context,
             )
-            store = get_current_store(hass, entity)
-            if store and can_be_sorted(entity):
-                try:
-                    await async_sort_for(hass, entity, store)
-                except HomeAssistantError as error:
-                    # The item was added, so the answer has to say so.
-                    _LOGGER.warning(
-                        "%s could not be sorted: %s", entity.entity_id, error
-                    )
+            await async_sort_after_change(hass, entity, get_current_store(hass, entity))
     return {
         "added": is_new,
         "similar": [{"uid": item.uid, "summary": item.summary} for item in similar],

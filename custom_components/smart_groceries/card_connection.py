@@ -3,19 +3,22 @@
 from typing import TYPE_CHECKING, Any
 
 import probatio
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.components.todo import TodoItemStatus, TodoListEntity
+from homeassistant.components.todo.const import ATTR_ITEM
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
 from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_TYPE
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN
+from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
 from .lists import (
+    async_sort_after_change,
     async_sort_for,
     can_be_sorted,
     find_list,
@@ -28,8 +31,14 @@ from .lists import (
     list_id,
     section_of_item,
 )
+from .products import product_key
 from .sections import SECTION_OTHER
-from .storage import SIGNAL_KNOWLEDGE_CHANGED, async_remember_current_store
+from .storage import (
+    SIGNAL_KNOWLEDGE_CHANGED,
+    async_remember_correction,
+    async_remember_current_store,
+    async_restore_corrections,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -40,12 +49,17 @@ if TYPE_CHECKING:
         ConfigSubentry,
     )
 
+ATTR_BEFORE = "before"
+"""What was known before a move, by spelling. The card sends it back to undo it."""
+
 
 @callback
 def async_setup_card_connection(hass: HomeAssistant) -> None:
     """Register what the card can ask for."""
     websocket_api.async_register_command(hass, _async_subscribe)
     websocket_api.async_register_command(hass, _async_use_store)
+    websocket_api.async_register_command(hass, _async_move_item)
+    websocket_api.async_register_command(hass, _async_undo_move)
 
 
 @websocket_api.websocket_command(
@@ -87,16 +101,91 @@ async def _async_use_store(
 ) -> None:
     """Make a store the current one of a list, and sort the list if possible."""
     entity = find_list(hass, msg[CONF_ENTITY_ID])
-    store = get_store(hass, msg[ATTR_STORE])
-    if store is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="store_removed"
-        )
+    store = _find_store(hass, msg[ATTR_STORE])
     if can_be_sorted(entity):
         await async_sort_for(hass, entity, store)
     else:
         await async_remember_current_store(hass, list_id(entity), store.subentry_id)
     connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/move_item",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEM): cv.string,
+        probatio.Required(ATTR_SECTION): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_move_item(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remember the section of an item in a store, and sort the list if possible."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    sections = [section[CONF_ID] for section in store.data[CONF_SECTIONS]]
+    if msg[ATTR_SECTION] not in (*sections, SECTION_OTHER):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="section_removed"
+        )
+    before = await async_remember_correction(
+        hass, store.subentry_id, product_key(msg[ATTR_ITEM]), msg[ATTR_SECTION]
+    )
+    # Someone else can have switched store, which this should not change back.
+    await async_sort_after_change(
+        hass, entity, get_current_store(hass, entity) or store
+    )
+    connection.send_result(msg[CONF_ID], {ATTR_BEFORE: before})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/undo_move",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_BEFORE): {cv.string: probatio.Any(None, cv.string)},
+    }
+)
+@websocket_api.async_response
+async def _async_undo_move(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Restore what was known before a move, and sort the list if possible."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
+    # Someone else can have switched store, which this should not change back.
+    await async_sort_after_change(
+        hass, entity, get_current_store(hass, entity) or store
+    )
+    connection.send_result(msg[CONF_ID])
+
+
+def _check_may_change(
+    connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Stop those who may not change the list, as Home Assistant's own actions do."""
+    if not connection.user.permissions.check_entity(
+        msg[CONF_ENTITY_ID], POLICY_CONTROL
+    ):
+        raise Unauthorized(entity_id=msg[CONF_ENTITY_ID], permission=POLICY_CONTROL)
+
+
+def _find_store(hass: HomeAssistant, store_id: str) -> ConfigSubentry:
+    """Find the store a card shows, or explain that it was just removed."""
+    if store := get_store(hass, store_id):
+        return store
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="store_removed"
+    )
 
 
 class _ShownList:
