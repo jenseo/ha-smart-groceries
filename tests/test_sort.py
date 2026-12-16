@@ -1,0 +1,113 @@
+"""Sorting a real local to-do list with the sort action."""
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.smart_groceries.const import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+LIST = "todo.groceries"
+
+
+@pytest.fixture
+async def todo_list(hass: HomeAssistant) -> str:
+    """Set up an empty local to-do list."""
+    entry = MockConfigEntry(
+        domain="local_todo",
+        title="Groceries",
+        data={"todo_list_name": "Groceries", "storage_key": "groceries"},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return LIST
+
+
+@pytest.fixture
+async def corner_shop(
+    hass: HomeAssistant, hass_storage: dict[str, Any], todo_list: str
+) -> None:
+    """Set up a store where some products already have a section."""
+    hass_storage[DOMAIN] = {
+        "version": 1,
+        "key": DOMAIN,
+        "data": {
+            "stores": {
+                "corner-shop": {
+                    "corrections": {
+                        "apples": "produce",
+                        "bananas": "produce",
+                        "bread": "bakery",
+                        "milk": "dairy",
+                    }
+                }
+            }
+        },
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Groceries",
+        data={"entity_id": todo_list},
+        subentries_data=[
+            {
+                "subentry_id": "corner-shop",
+                "subentry_type": "store",
+                "title": "Corner Shop",
+                "unique_id": None,
+                "data": {
+                    "sections": [
+                        {"id": "produce", "name": "Fruit and vegetables"},
+                        {"id": "bakery", "name": "Bakery"},
+                        {"id": "dairy", "name": "Dairy"},
+                    ]
+                },
+            }
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+
+
+async def add(hass: HomeAssistant, *items: str) -> None:
+    """Add items to the end of the list."""
+    for item in items:
+        await hass.services.async_call(
+            "todo", "add_item", {"entity_id": LIST, "item": item}, blocking=True
+        )
+
+
+async def items(hass: HomeAssistant, status: str = "needs_action") -> list[str]:
+    """Return the items as the user sees them, in order."""
+    response = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": LIST, "status": status},
+        blocking=True,
+        return_response=True,
+    )
+    return [item["summary"] for item in response[LIST]["items"]]
+
+
+async def sort(
+    hass: HomeAssistant, store: str = "Corner Shop", entity_id: str = LIST
+) -> None:
+    """Sort the list for a store."""
+    await hass.services.async_call(
+        DOMAIN, "sort", {"entity_id": entity_id, "store": store}, blocking=True
+    )
+
+
+@pytest.mark.usefixtures("corner_shop")
+async def test_items_follow_the_order_of_the_sections(hass: HomeAssistant) -> None:
+    """Items end up in the order you walk through the store."""
+    await add(hass, "milk", "bread", "apples")
+
+    await sort(hass)
+
+    assert await items(hass) == ["apples", "bread", "milk"]
