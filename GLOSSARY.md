@@ -36,6 +36,10 @@ _Avoid_: Quantity
 A spelling that means a product.
 _Avoid_: Synonym
 
+**Link**:
+The user's choice that a spelling is an alias of a product, in all stores. It can be undone.
+_Avoid_: Merge, match
+
 **Correction**:
 A section the user chose for a product in a store. "Other" can be chosen too.
 _Avoid_: Override, rule

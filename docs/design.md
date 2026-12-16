@@ -34,7 +34,8 @@ Sort the to-do list you already have in the order you walk through a store.
 **Names and corrections**
 
 - Clear amounts are ignored: a separate number first, or last with a unit or an "x". "milk 2 l", "milk x2", "2 milk" and "cream 2 x 5 dl" have one. "7up", "3-grain bread" and "omega 3" do not. A last number alone is kept, so that "omega 3" and "omega 6" are different products. The price is that "milk 2" is not recognised as milk.
-- Links between spellings apply in all stores and can be undone. The product linked to keeps its sections.
+- Links between spellings apply in all stores and can be undone. The product linked to keeps its sections. In stores where it has none, the linked spelling's section is used for both.
+- After undoing a link, each spelling has the sections it had before, except where a section was chosen while they were linked. Both keep that one.
 - A correction to "Other" is remembered like any other, so AI is not asked about it.
 
 **Adding**
@@ -64,7 +65,7 @@ Everything up to step 6 works without AI.
 
 1. Sort with known sections, unknown items last (done)
 2. Stores and sections in the setup screens (done)
-3. Name matching (cleanup and amounts done, links between spellings left)
+3. Name matching (done)
 4. Corrections, remembered per store (done)
 5. Adding without duplicates
 6. Card: sections, sorting, a menu for switching store, asking about duplicates, dragging between sections with "always put it here for this store?", and a "Move to" menu
