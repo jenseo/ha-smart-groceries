@@ -1,0 +1,54 @@
+"""What a user does with a real local to-do list."""
+
+from typing import TYPE_CHECKING
+
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.smart_groceries.const import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+LIST = "todo.groceries"
+OTHER_LIST = "todo.summer_house"
+
+
+async def set_up_list(hass: HomeAssistant, name: str, key: str) -> None:
+    """Set up an empty local to-do list."""
+    entry = MockConfigEntry(
+        domain="local_todo",
+        title=name,
+        data={"todo_list_name": name, "storage_key": key},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
+    """Add items to the end of the list."""
+    for item in items:
+        await hass.services.async_call(
+            "todo", "add_item", {"entity_id": entity_id, "item": item}, blocking=True
+        )
+
+
+async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> list[str]:
+    """Return the items as the user sees them, in order."""
+    response = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": entity_id, "status": list(status) or "needs_action"},
+        blocking=True,
+        return_response=True,
+    )
+    return [item["summary"] for item in response[entity_id]["items"]]
+
+
+async def sort(
+    hass: HomeAssistant, store: str = "Corner Shop", entity_id: str = LIST
+) -> None:
+    """Sort the list for a store."""
+    await hass.services.async_call(
+        DOMAIN, "sort", {"entity_id": entity_id, "store": store}, blocking=True
+    )

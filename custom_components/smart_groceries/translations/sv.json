@@ -6,6 +6,24 @@
       }
     }
   },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Butik",
+      "initiate_flow": {
+        "user": "Lägg till butik"
+      },
+      "step": {
+        "user": {
+          "title": "Lägg till butik",
+          "description": "Lägg avdelningarna i den ordning du går genom butiken. Varor utan känd avdelning hamnar alltid sist, under \"Övrigt\".",
+          "data": {
+            "name": "Namn",
+            "sections": "Avdelningar"
+          }
+        }
+      }
+    }
+  },
   "exceptions": {
     "list_cannot_be_sorted": {
       "message": "{list} har inte stöd för att ändra ordningen på sina varor och kan därför inte sorteras."
@@ -15,6 +33,27 @@
     },
     "store_not_found": {
       "message": "Det finns ingen butik som heter {store}."
+    }
+  },
+  "selector": {
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Namn"
+        }
+      }
+    },
+    "suggested_sections": {
+      "options": {
+        "produce": "Frukt och grönt",
+        "bread": "Bröd",
+        "meat_fish": "Kött och fisk",
+        "dairy": "Mejeri",
+        "pantry": "Skafferi",
+        "frozen": "Fryst",
+        "snacks_drinks": "Snacks och dryck",
+        "household_hygiene": "Hushåll och hygien"
+      }
     }
   },
   "services": {

@@ -13,29 +13,10 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.smart_groceries.const import DOMAIN
 
+from .helpers import LIST, OTHER_LIST, add, items, set_up_list, sort
+
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-
-LIST = "todo.groceries"
-OTHER_LIST = "todo.summer_house"
-
-
-async def set_up_list(hass: HomeAssistant, name: str, key: str) -> None:
-    """Set up an empty local to-do list."""
-    entry = MockConfigEntry(
-        domain="local_todo",
-        title=name,
-        data={"todo_list_name": name, "storage_key": key},
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-@pytest.fixture
-async def todo_list(hass: HomeAssistant) -> None:
-    """Set up the list that most tests use."""
-    await set_up_list(hass, "Groceries", "groceries")
 
 
 @pytest.fixture
@@ -100,14 +81,6 @@ async def stores(
     assert entry.state is ConfigEntryState.LOADED
 
 
-async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
-    """Add items to the end of the list."""
-    for item in items:
-        await hass.services.async_call(
-            "todo", "add_item", {"entity_id": entity_id, "item": item}, blocking=True
-        )
-
-
 async def check_off(hass: HomeAssistant, item: str) -> None:
     """Mark an item as bought."""
     await hass.services.async_call(
@@ -118,31 +91,10 @@ async def check_off(hass: HomeAssistant, item: str) -> None:
     )
 
 
-async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> list[str]:
-    """Return the items as the user sees them, in order."""
-    response = await hass.services.async_call(
-        "todo",
-        "get_items",
-        {"entity_id": entity_id, "status": list(status) or "needs_action"},
-        blocking=True,
-        return_response=True,
-    )
-    return [item["summary"] for item in response[entity_id]["items"]]
-
-
 def last_saved(hass: HomeAssistant) -> int:
     """Return when the list was last saved."""
     path = Path(hass.config.path(".storage/local_todo.groceries.ics"))
     return path.stat().st_mtime_ns
-
-
-async def sort(
-    hass: HomeAssistant, store: str = "Corner Shop", entity_id: str = LIST
-) -> None:
-    """Sort the list for a store."""
-    await hass.services.async_call(
-        DOMAIN, "sort", {"entity_id": entity_id, "store": store}, blocking=True
-    )
 
 
 @pytest.mark.usefixtures("stores")

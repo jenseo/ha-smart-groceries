@@ -1,0 +1,118 @@
+"""Adding stores in the setup screens."""
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.smart_groceries.const import DOMAIN
+
+from .helpers import add, items, sort
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry, SubentryFlowResult
+    from homeassistant.core import HomeAssistant
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant) -> ConfigEntry:
+    """Add Smart Groceries from the integrations page."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    return result["result"]
+
+
+async def open_add_store(hass: HomeAssistant, entry: ConfigEntry) -> SubentryFlowResult:
+    """Open the screen for adding a store."""
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "store"), context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    return result
+
+
+async def submit(
+    hass: HomeAssistant, screen: SubentryFlowResult, name: str, *sections: str
+) -> SubentryFlowResult:
+    """Fill in the screen and save."""
+    return await hass.config_entries.subentries.async_configure(
+        screen["flow_id"],
+        {"name": name, "sections": [{"name": section} for section in sections]},
+    )
+
+
+def filled_in(screen: SubentryFlowResult) -> dict[str, Any]:
+    """Return what the fields of a screen contain when it is shown."""
+    return {
+        field.schema: (field.description or {}).get("suggested_value")
+        for field in screen["data_schema"].schema
+    }
+
+
+def saved_stores(entry: ConfigEntry) -> dict[str, list[str]]:
+    """Return the sections of each store, in order."""
+    return {
+        store.title: [section["name"] for section in store.data["sections"]]
+        for store in entry.get_subentries_of_type("store")
+    }
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_a_new_store_can_be_used_right_away(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> None:
+    """The store is saved with its sections in order, and the list can be sorted."""
+    await add(hass, "milk", "apples")
+    screen = await open_add_store(hass, entry)
+
+    result = await submit(hass, screen, "Corner Shop", "Dairy", "Bakery", "Frozen")
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert saved_stores(entry) == {"Corner Shop": ["Dairy", "Bakery", "Frozen"]}
+    await sort(hass, store="Corner Shop")
+    assert await items(hass) == ["apples", "milk"]
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        (
+            "en",
+            [
+                "Fruit and vegetables",
+                "Bread",
+                "Meat and fish",
+                "Dairy",
+                "Pantry",
+                "Frozen",
+                "Snacks and drinks",
+                "Household and hygiene",
+            ],
+        ),
+        (
+            "sv",
+            [
+                "Frukt och grönt",
+                "Bröd",
+                "Kött och fisk",
+                "Mejeri",
+                "Skafferi",
+                "Fryst",
+                "Snacks och dryck",
+                "Hushåll och hygien",
+            ],
+        ),
+    ],
+)
+async def test_common_sections_are_suggested(
+    hass: HomeAssistant, entry: ConfigEntry, language: str, expected: list[str]
+) -> None:
+    """They are in the user's language. "Other" is always last, so not editable."""
+    hass.config.language = language
+
+    screen = await open_add_store(hass, entry)
+
+    assert [section["name"] for section in filled_in(screen)["sections"]] == expected

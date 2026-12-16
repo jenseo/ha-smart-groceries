@@ -6,6 +6,24 @@
       }
     }
   },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Store",
+      "initiate_flow": {
+        "user": "Add store"
+      },
+      "step": {
+        "user": {
+          "title": "Add store",
+          "description": "Put the sections in the order you walk through the store. Items without a known section always go last, under \"Other\".",
+          "data": {
+            "name": "Name",
+            "sections": "Sections"
+          }
+        }
+      }
+    }
+  },
   "exceptions": {
     "list_cannot_be_sorted": {
       "message": "{list} does not support changing the order of its items, so it cannot be sorted."
@@ -15,6 +33,27 @@
     },
     "store_not_found": {
       "message": "There is no store named {store}."
+    }
+  },
+  "selector": {
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        }
+      }
+    },
+    "suggested_sections": {
+      "options": {
+        "produce": "Fruit and vegetables",
+        "bread": "Bread",
+        "meat_fish": "Meat and fish",
+        "dairy": "Dairy",
+        "pantry": "Pantry",
+        "frozen": "Frozen",
+        "snacks_drinks": "Snacks and drinks",
+        "household_hygiene": "Household and hygiene"
+      }
     }
   },
   "services": {
