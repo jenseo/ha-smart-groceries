@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .alphabet import alphabetical_key
 from .const import ATTR_STORE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .products import product_key
 from .storage import DATA_KNOWLEDGE, async_remember_current_store
 
 if TYPE_CHECKING:
@@ -54,9 +55,10 @@ async def _async_sort(call: ServiceCall) -> None:
     corrections = knowledge["corrections"] if knowledge else {}
 
     def sort_key(item: TodoItem) -> tuple[int, Any]:
-        """Sort by section, with unknown items last, and then alphabetically."""
-        section = position.get(corrections.get(item.summary), len(position))
-        return section, alphabetical_key(item.summary or "", hass.config.language)
+        """Sort by section, with unknown items last, and then by product."""
+        product = product_key(item.summary or "")
+        section = position.get(corrections.get(product), len(position))
+        return section, alphabetical_key(product, hass.config.language)
 
     current = list(entity.todo_items)
     left_to_buy = sorted(filter(_is_left_to_buy, current), key=sort_key)

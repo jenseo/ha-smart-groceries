@@ -19,7 +19,7 @@ class StoreKnowledge(TypedDict):
     """What is known about one store."""
 
     corrections: dict[str, str]
-    """Product to section id. Ids, so that sections can be renamed."""
+    """Product key to section id. Ids, so that sections can be renamed."""
 
 
 class Knowledge(TypedDict):

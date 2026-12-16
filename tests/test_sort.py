@@ -74,6 +74,45 @@ async def test_items_in_a_section_are_alphabetical(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
+async def test_section_is_found_whatever_form_an_item_is_written_in(
+    hass: HomeAssistant,
+) -> None:
+    """The text on the list is kept exactly as it was written."""
+    await add(hass, "candles", "Milk 2 l", "2 x Bread?", "500g  apples")
+
+    await sort(hass)
+
+    assert await items(hass) == ["500g  apples", "2 x Bread?", "Milk 2 l", "candles"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_items_are_alphabetical_by_product(hass: HomeAssistant) -> None:
+    """The same product ends up together, also under "Other"."""
+    await add(
+        hass,
+        "soap",
+        "Ice-cream 1 l",
+        "2 tea",
+        "iced coffee",
+        "ice cream",
+        "tea",
+        "nuts",
+    )
+
+    await sort(hass)
+
+    assert await items(hass) == [
+        "Ice-cream 1 l",
+        "ice cream",
+        "iced coffee",
+        "nuts",
+        "soap",
+        "2 tea",
+        "tea",
+    ]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_items_from_a_removed_section_count_as_unknown(
     hass: HomeAssistant,
 ) -> None:
