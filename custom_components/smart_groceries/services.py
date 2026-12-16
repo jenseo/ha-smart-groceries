@@ -45,7 +45,7 @@ async def _async_sort(call: ServiceCall) -> None:
     if ATTR_STORE in call.data:
         store = _find_store(hass, call.data[ATTR_STORE])
     else:
-        store = _find_current_store(hass, entity.entity_id)
+        store = _find_current_store(hass, entity)
 
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
@@ -63,7 +63,7 @@ async def _async_sort(call: ServiceCall) -> None:
     next_to_buy = iter(left_to_buy)
     wanted = [next(next_to_buy) if _is_left_to_buy(item) else item for item in current]
     await _async_reorder(entity, current, wanted)
-    await async_remember_current_store(hass, entity.entity_id, store.subentry_id)
+    await async_remember_current_store(hass, _list_id(entity), store.subentry_id)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:
@@ -80,10 +80,15 @@ def _get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
     ]
 
 
-def _find_current_store(hass: HomeAssistant, entity_id: str) -> ConfigSubentry:
+def _list_id(entity: TodoListEntity) -> str:
+    """Return an id that stays the same when the list is renamed, if it has one."""
+    return entity.registry_entry.id if entity.registry_entry else entity.entity_id
+
+
+def _find_current_store(hass: HomeAssistant, entity: TodoListEntity) -> ConfigSubentry:
     """Find the store a list was last sorted for, or the only one there is."""
     stores = _get_stores(hass)
-    current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(entity_id)
+    current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(_list_id(entity))
     for store in stores:
         if store.subentry_id == current or len(stores) == 1:
             return store
@@ -95,7 +100,7 @@ def _find_current_store(hass: HomeAssistant, entity_id: str) -> ConfigSubentry:
         translation_domain=DOMAIN,
         translation_key="no_current_store",
         translation_placeholders={
-            "list": entity_id,
+            "list": entity.entity_id,
             "stores": ", ".join(store.title for store in stores),
         },
     )

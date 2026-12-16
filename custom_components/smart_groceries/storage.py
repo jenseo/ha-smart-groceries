@@ -29,7 +29,11 @@ class Knowledge(TypedDict):
     """By subentry id, so that stores can be renamed."""
 
     current_stores: dict[str, str]
-    """List to the subentry id of the store it was last sorted for."""
+    """
+    List to the subentry id of the store it was last sorted for.
+
+    By registry id, so that lists can be renamed. Lists without one use the entity id.
+    """
 
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
@@ -60,7 +64,7 @@ async def async_remember_current_store(
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Forget corrections for stores and sections that no longer exist."""
+    """Forget what refers to stores and sections that no longer exist."""
     section_ids = {
         store.subentry_id: {section["id"] for section in store.data[CONF_SECTIONS]}
         for store in entry.get_subentries_of_type(SUBENTRY_STORE)
@@ -77,14 +81,23 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
         for store_id, store in knowledge["stores"].items()
         if store_id in section_ids
     }
-    if remaining != knowledge["stores"]:
+    current_stores = {
+        list_id: store_id
+        for list_id, store_id in knowledge["current_stores"].items()
+        if store_id in section_ids
+    }
+    if (remaining, current_stores) != (
+        knowledge["stores"],
+        knowledge["current_stores"],
+    ):
         knowledge["stores"] = remaining
+        knowledge["current_stores"] = current_stores
         await _storage(hass).async_save(knowledge)
 
 
 async def async_forget_everything(hass: HomeAssistant) -> None:
-    """Forget all corrections, also on disk."""
+    """Forget everything that has been learned, also on disk."""
     # Not loaded if the integration was disabled when Home Assistant started.
     if DATA_KNOWLEDGE in hass.data:
-        hass.data[DATA_KNOWLEDGE]["stores"] = {}
+        hass.data[DATA_KNOWLEDGE] = Knowledge(stores={}, current_stores={})
     await _storage(hass).async_remove()

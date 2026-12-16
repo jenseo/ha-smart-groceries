@@ -1,14 +1,19 @@
 """Sorting a list without naming a store."""
 
-from typing import TYPE_CHECKING
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any
 
 import pytest
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
+from homeassistant.setup import async_setup_component
 
 from custom_components.smart_groceries.const import DOMAIN
+from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 
-from .helpers import add, items, sort
+from .helpers import LIST, OTHER_LIST, add, items, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -22,6 +27,15 @@ async def message(
     texts = await async_get_translations(hass, language, "exceptions", [DOMAIN])
     text = texts[f"component.{DOMAIN}.exceptions.{error.translation_key}.message"]
     return text.format(**error.translation_placeholders)
+
+
+async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Start Smart Groceries again with only what is on disk."""
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass.config.components.remove(DOMAIN)
+    del hass.data[DATA_KNOWLEDGE]
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
 
 
 @pytest.mark.usefixtures("stores")
@@ -98,3 +112,74 @@ async def test_having_no_stores_is_explained(
 
     with pytest.raises(ServiceValidationError, match="Add a store"):
         await sort(hass, store=None)
+
+
+@pytest.mark.usefixtures("stores", "other_list")
+async def test_lists_have_their_own_current_store(hass: HomeAssistant) -> None:
+    """Sorting one list does not change the store of another."""
+    await sort(hass, store="Corner Shop")
+    await sort(hass, store="Market", entity_id=OTHER_LIST)
+    for entity_id in (LIST, OTHER_LIST):
+        await add(hass, "milk", "bread", "candles", entity_id=entity_id)
+
+        await sort(hass, store=None, entity_id=entity_id)
+
+    assert await items(hass) == ["bread", "milk", "candles"]
+    assert await items(hass, entity_id=OTHER_LIST) == ["bread", "candles", "milk"]
+
+
+async def test_the_current_store_survives_a_restart(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """It is saved as soon as the list has been sorted."""
+    await sort(hass, store="Corner Shop")
+    await add(hass, "candles", "milk")
+
+    await restart(hass, stores)
+    await sort(hass, store=None)
+
+    assert await items(hass) == ["milk", "candles"]
+
+
+async def test_the_current_store_survives_new_names(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Both the store and the list can be renamed."""
+    await sort(hass, store="Corner Shop")
+    await add(hass, "candles", "milk")
+
+    hass.config_entries.async_update_subentry(
+        stores, stores.subentries["corner-shop"], title="Village Shop"
+    )
+    er.async_get(hass).async_update_entity(LIST, new_entity_id="todo.weekly_shop")
+    await hass.async_block_till_done()
+    await sort(hass, store=None, entity_id="todo.weekly_shop")
+
+    assert await items(hass, entity_id="todo.weekly_shop") == ["milk", "candles"]
+
+
+@pytest.mark.usefixtures("other_list")
+async def test_a_removed_store_is_no_longer_current(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """The user has to choose again, but only for lists that used that store."""
+    hass.config_entries.async_add_subentry(
+        stores,
+        ConfigSubentry(
+            data=MappingProxyType({"sections": []}),
+            subentry_type="store",
+            title="Bakery",
+            unique_id=None,
+        ),
+    )
+    await sort(hass, store="Corner Shop")
+    await sort(hass, store="Market", entity_id=OTHER_LIST)
+
+    hass.config_entries.async_remove_subentry(stores, "corner-shop")
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceValidationError, match="for: Market, Bakery"):
+        await sort(hass, store=None)
+    await sort(hass, store=None, entity_id=OTHER_LIST)
+    current_stores = hass_storage[DOMAIN]["data"]["current_stores"]
+    assert list(current_stores.values()) == ["market"]
