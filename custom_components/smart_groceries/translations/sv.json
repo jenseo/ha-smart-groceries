@@ -1,4 +1,11 @@
 {
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries sorterar de att göra-listor du redan har. Lägg sedan till butikerna du handlar i."
+      }
+    }
+  },
   "exceptions": {
     "list_cannot_be_sorted": {
       "message": "{list} har inte stöd för att ändra ordningen på sina varor och kan därför inte sorteras."

@@ -1,4 +1,11 @@
 {
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries sorts the to-do lists you already have. After this, add the stores you shop in."
+      }
+    }
+  },
   "exceptions": {
     "list_cannot_be_sorted": {
       "message": "{list} does not support changing the order of its items, so it cannot be sorted."

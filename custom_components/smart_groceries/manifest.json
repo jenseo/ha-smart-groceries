@@ -3,6 +3,7 @@
   "name": "Smart Groceries",
   "after_dependencies": ["ai_task"],
   "codeowners": ["@jenseo"],
+  "config_flow": true,
   "dependencies": ["todo"],
   "documentation": "https://github.com/jenseo/ha-smart-groceries",
   "integration_type": "service",
