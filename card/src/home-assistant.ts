@@ -18,6 +18,10 @@ export interface HomeAssistant {
     string,
     { state: string; attributes: { supported_features?: number } } | undefined
   >;
+  loadBackendTranslation(
+    category: string,
+    integration: string,
+  ): Promise<(key: string, values?: Record<string, string>) => string>;
   callWS(message: { type: string; [key: string]: unknown }): Promise<unknown>;
   callService(
     domain: string,
@@ -30,6 +34,14 @@ export interface HomeAssistant {
 /** From TodoListEntityFeature in Home Assistant. */
 export const CAN_DELETE_ITEMS = 2;
 export const CAN_UPDATE_ITEMS = 4;
+
+/** What callWS throws. */
+export interface HomeAssistantError {
+  message: string;
+  translation_domain?: string;
+  translation_key?: string;
+  translation_placeholders?: Record<string, string>;
+}
 
 interface CardHelpers {
   createCardElement(config: { type: string; entity: string }): HTMLElement;
@@ -49,5 +61,7 @@ declare global {
   interface Window {
     /** Available on all dashboards. */
     loadCardHelpers(): Promise<CardHelpers>;
+    /** What is in the card picker, besides Home Assistant's own cards. */
+    customCards?: object[];
   }
 }

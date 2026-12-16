@@ -79,8 +79,11 @@ export class Dashboard {
     ] as const);
   }
 
-  fail(name: string) {
-    return this.page.evaluate((key) => (window as any).failing.add(key), name);
+  fail(name: string, error: object = { message: "It did not work" }) {
+    return this.page.evaluate(([key, thrown]) => (window as any).failing.set(key, thrown), [
+      name,
+      error,
+    ] as const);
   }
 
   recover(name: string) {
@@ -105,10 +108,13 @@ export class Dashboard {
 }
 
 export const test = base.extend<{ dashboard: Dashboard }>({
-  dashboard: async ({ page }, use) => {
-    const dashboard = new Dashboard(page);
-    await dashboard.open();
-    await use(dashboard);
-  },
+  dashboard: [
+    async ({ page }, use) => {
+      const dashboard = new Dashboard(page);
+      await dashboard.open();
+      await use(dashboard);
+    },
+    { auto: true },
+  ],
 });
 export { expect } from "@playwright/test";

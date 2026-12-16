@@ -82,7 +82,7 @@ define("ha-dropdown-item", function () {
 window.asked = [];
 window.messages = [];
 window.answer = true;
-window.failing = new Set();
+window.failing = new Map();
 window.loadCardHelpers = async () => ({
   createCardElement: (config) => {
     window.loaded = config.type;
@@ -101,7 +101,7 @@ const listeners = new Set();
 let subscriptions = [];
 const ask = async (name, data) => {
   window.asked.push([name, data]);
-  if (window.failing.has(name)) throw { code: "failed", message: "It did not work" };
+  if (window.failing.has(name)) throw window.failing.get(name);
 };
 const connection = {
   addEventListener: (_type, listener) => listeners.add(listener),
@@ -131,8 +131,10 @@ window.hass = {
   callWS: ({ type, ...data }) => ask(type, data),
   callService: (domain, service, data, target) =>
     ask(`${domain}.${service}`, { ...data, ...target }),
-  localize: () => "",
-  loadBackendTranslation: async () => () => "",
+  loadBackendTranslation: async (category, integration) => (key) =>
+    key === `component.${integration}.${category}.store_removed.message`
+      ? "Den butiken finns inte längre"
+      : "",
 };
 
 window.subscribedTo = () => subscriptions.map(({ entity_id }) => entity_id);

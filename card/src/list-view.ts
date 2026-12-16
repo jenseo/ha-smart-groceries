@@ -29,18 +29,52 @@ export interface ListView {
   items: Item[] | null;
 }
 
-/** Follow a list. Returns a function that stops following it. */
+const SECONDS_BEFORE_TRYING_AGAIN = 5;
+
+/**
+ * Follow a list, also after Home Assistant has restarted. Undefined means that the
+ * integration does not answer. Returns a function that stops following.
+ *
+ * Home Assistant's own way of following again is not used, since it gives up if the
+ * integration has not started yet.
+ */
 export function followList(
   connection: Connection,
   entityId: string,
-  onChange: (view: ListView) => void,
+  onChange: (view: ListView | undefined) => void,
 ): () => void {
-  const unsubscribe = connection.subscribeMessage<ListView>(
-    onChange,
-    { type: "smart_groceries/list/subscribe", entity_id: entityId },
-    { resubscribe: false },
-  );
+  let attempt = 0;
+  let timer: number | undefined;
+  let unsubscribe: (() => Promise<void>) | undefined;
+
+  const start = async () => {
+    const thisAttempt = ++attempt;
+    clearTimeout(timer);
+    // A subscription from before a restart is already gone.
+    unsubscribe = undefined;
+    try {
+      const stop = await connection.subscribeMessage<ListView>(
+        (view) => thisAttempt === attempt && onChange(view),
+        { type: "smart_groceries/list/subscribe", entity_id: entityId },
+        { resubscribe: false },
+      );
+      if (thisAttempt === attempt) unsubscribe = stop;
+      else await stop();
+    } catch {
+      if (thisAttempt === attempt) {
+        onChange(undefined);
+        timer = window.setTimeout(start, SECONDS_BEFORE_TRYING_AGAIN * 1000);
+      }
+    }
+  };
+
+  connection.addEventListener("ready", start);
+  start();
   return () => {
-    unsubscribe.then((stop) => stop());
+    attempt++;
+    clearTimeout(timer);
+    connection.removeEventListener("ready", start);
+    // Nothing to stop if the connection was lost.
+    unsubscribe?.().catch(() => undefined);
   };
 }

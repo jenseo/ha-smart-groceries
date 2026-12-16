@@ -7,6 +7,11 @@ const en = {
   clear_question: "Clear checked-off items?",
   clear_explanation: "They are removed from the list.",
   cancel: "Cancel",
+  sort: "Sort",
+  nothing_left: "Nothing left to buy.",
+  not_available: "The list is not available right now.",
+  no_stores: "Add a store to see the items by section.",
+  add_store: "Add store",
 };
 
 const sv: typeof en = {
@@ -19,6 +24,11 @@ const sv: typeof en = {
   clear_question: "Rensa avbockade varor?",
   clear_explanation: "De tas bort från listan.",
   cancel: "Avbryt",
+  sort: "Sortera",
+  nothing_left: "Inget kvar att handla.",
+  not_available: "Listan är inte tillgänglig just nu.",
+  no_stores: "Lägg till en butik för att se varorna efter avdelning.",
+  add_store: "Lägg till butik",
 };
 
 /** The card's texts in a language such as "sv" or "en-GB". English if not translated. */
