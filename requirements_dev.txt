@@ -3,6 +3,8 @@ colorlog==6.10.1
 pytest-cov
 # Keep this on the same version as Home Assistant. It installs the matching one.
 pytest-homeassistant==2026.12.2
+# The version in Home Assistant's own manifest for the frontend.
+home-assistant-frontend==20261125.5
 # Needed by the ai_task and local_todo integrations, which the tests use.
 gazetteer-matcher==1.1.0
 hassil==3.13.1

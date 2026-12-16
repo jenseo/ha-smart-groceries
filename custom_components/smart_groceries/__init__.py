@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from homeassistant.helpers import config_validation as cv
 
 from .card_connection import async_setup_card_connection
+from .card_files import async_setup_card_files
 from .const import DOMAIN
 from .services import async_setup_services
 from .storage import (
@@ -27,6 +28,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     hass.data[DATA_KNOWLEDGE] = await async_load_knowledge(hass)
     async_setup_services(hass)
     async_setup_card_connection(hass)
+    await async_setup_card_files(hass)
     return True
 
 
