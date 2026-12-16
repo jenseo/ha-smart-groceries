@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -9,6 +10,7 @@ import {
   mdiSort,
   mdiStoreOutline,
 } from "@mdi/js";
+import { Dragging } from "./dragging";
 import {
   CAN_DELETE_ITEMS,
   CAN_UPDATE_ITEMS,
@@ -50,12 +52,22 @@ export class SmartGroceriesCard extends LitElement {
   /** Undefined until the integration has answered. */
   @state() private _view?: ListView | "not_available";
 
+  /** What the integration told last. Not shown until an item that is dragged is dropped. */
+  private _latestView?: ListView | "not_available";
+
   @state() private _switching = false;
 
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
 
   private _stopFollowing?: () => void;
+
+  private readonly _dragging = new Dragging(this, (item, section) => {
+    const view = this._view as ListView;
+    const store = view.stores.find(({ id }) => id === view.store)!;
+    this._showLatestView();
+    if (section && section !== item.section) this._move(item, section, store);
+  });
 
   static getStubConfig(
     _hass: HomeAssistant,
@@ -108,7 +120,10 @@ export class SmartGroceriesCard extends LitElement {
       this._stopFollowing = followList(
         this.hass.connection,
         this._config.entity,
-        (view) => (this._view = view ?? "not_available"),
+        (view) => {
+          this._latestView = view ?? "not_available";
+          this._showLatestView();
+        },
       );
     }
   }
@@ -116,7 +131,12 @@ export class SmartGroceriesCard extends LitElement {
   private _stopFollowingList(): void {
     this._stopFollowing?.();
     this._stopFollowing = undefined;
-    this._view = undefined;
+    this._dragging.cancel();
+    this._view = this._latestView = undefined;
+  }
+
+  private _showLatestView(): void {
+    if (!this._dragging.item) this._view = this._latestView;
   }
 
   protected render() {
@@ -195,12 +215,18 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderSections(store: Store, left: Item[]) {
+    const dragged = this._dragging.item;
     return store.sections.map((section) => {
       const items = left.filter((item) => item.section === section.id);
-      return items.length
-        ? html`<section>
+      const classes = { target: !!dragged, over: this._dragging.over === section.id };
+      return items.length || dragged
+        ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
-            ${this._renderItems(items, store)}
+            ${
+              items.length
+                ? this._renderItems(items, store, true)
+                : html`<p>${this._texts.drop_here}</p>`
+            }
           </section>`
         : nothing;
     });
@@ -229,14 +255,24 @@ export class SmartGroceriesCard extends LitElement {
     </details>`;
   }
 
-  private _renderItems(items: Item[], store?: Store) {
+  private _renderItems(items: Item[], store?: Store, canBeDragged = false) {
     const disabled = !this._supports(CAN_UPDATE_ITEMS);
     return html`<ul>
       ${repeat(
         items,
         (item) => item.uid,
         (item) => html`
-          <li data-uid=${item.uid}>
+          <li
+            class=${classMap({
+              draggable: canBeDragged,
+              lifted: this._dragging.item?.uid === item.uid,
+            })}
+            data-uid=${item.uid}
+            @pointerdown=${(event: PointerEvent) => {
+              const onMenu = (event.target as Element).closest(".menu");
+              if (canBeDragged && !onMenu) this._dragging.press(event, item);
+            }}
+          >
             <div
               class="check"
               @click=${(event: Event) => {
@@ -331,6 +367,7 @@ export class SmartGroceriesCard extends LitElement {
   /** Put an item's product in another section of a store, from now on. */
   private async _move(item: Item, section: string, store: Store): Promise<void> {
     const request = { entity_id: this._config!.entity, store: store.id };
+    this._showInSection(item, section, store);
     try {
       const { before } = await this.hass!.callWS<{ before: object }>({
         type: "smart_groceries/list/move_item",
@@ -353,8 +390,22 @@ export class SmartGroceriesCard extends LitElement {
         },
       });
     } catch (error) {
+      this._showLatestView();
       await this._explain(error as HomeAssistantError);
     }
+  }
+
+  /** Until the integration has answered, so that the item does not jump back first. */
+  private _showInSection(item: Item, section: string, store: Store): void {
+    const view = this._view;
+    if (!view || view === "not_available" || view.store !== store.id) return;
+    this._view = {
+      ...view,
+      items:
+        view.items?.map((other) =>
+          other.uid === item.uid ? { ...other, section } : other,
+        ) ?? null,
+    };
   }
 
   private async _undoMove(request: object): Promise<void> {
@@ -493,6 +544,29 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       font-size: var(--ha-font-size-l, 16px);
       padding-inline-end: var(--ha-space-1, 4px);
+    }
+
+    .draggable {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .lifted {
+      background: var(--card-background-color);
+      border-radius: var(--ha-border-radius-md, 8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      position: relative;
+      z-index: 1;
+    }
+
+    .target {
+      outline: 1px dashed var(--divider-color);
+      outline-offset: -3px;
+    }
+
+    .over {
+      outline: 2px solid var(--primary-color);
     }
 
     li span {
