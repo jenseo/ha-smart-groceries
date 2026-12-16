@@ -1,4 +1,4 @@
-# Smart Groceries
+# Smart Groceries for Home Assistant
 
 Sort the shopping list you already have in Home Assistant in the order you walk
 through the store.
