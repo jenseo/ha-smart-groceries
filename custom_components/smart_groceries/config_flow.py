@@ -139,13 +139,13 @@ class StoreFlow(ConfigSubentryFlow):
             )
         section_names = await self._async_section_names()
         name, sections = _clean_up(user_input)
-        others = [
-            other
-            for other in entry.get_subentries_of_type(SUBENTRY_STORE)
-            if other.subentry_id != store.subentry_id
+        other_stores = [
+            other_store
+            for other_store in entry.get_subentries_of_type(SUBENTRY_STORE)
+            if other_store.subentry_id != store.subentry_id
         ]
         if errors := _find_mistakes(
-            name, sections, others, section_names[SECTION_OTHER]
+            name, sections, other_stores, section_names[SECTION_OTHER]
         ):
             return self._show_store("reconfigure", user_input, errors)
         return self.async_update_and_abort(
@@ -192,7 +192,7 @@ def _find_mistakes(
     name: str,
     sections: list[dict[str, str]],
     other_stores: list[ConfigSubentry],
-    other: str,
+    name_of_other: str,
 ) -> dict[str, str]:
     """Return what has to be corrected, by field."""
     errors = {}
@@ -205,7 +205,7 @@ def _find_mistakes(
         errors[CONF_SECTIONS] = "section_name_empty"
     elif len(set(names)) < len(names):
         errors[CONF_SECTIONS] = "section_name_repeated"
-    elif other.casefold() in names:
+    elif name_of_other.casefold() in names:
         errors[CONF_SECTIONS] = "section_name_other"
     return errors
 

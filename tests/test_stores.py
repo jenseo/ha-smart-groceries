@@ -325,6 +325,19 @@ async def test_a_removed_store_is_forgotten(
     assert await items(hass) == ["apples", "bread", "milk"]
 
 
+async def test_a_store_removed_while_disabled_is_forgotten(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """It is cleaned up when Smart Groceries is used again."""
+    await hass.config_entries.async_unload(stores.entry_id)
+    hass.config_entries.async_remove_subentry(stores, "corner-shop")
+
+    await hass.config_entries.async_setup(stores.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass_storage[DOMAIN]["data"]["stores"] == {}
+
+
 async def test_removing_smart_groceries_forgets_all_stores(
     hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
 ) -> None:
