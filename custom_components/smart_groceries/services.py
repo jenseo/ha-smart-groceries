@@ -1,6 +1,7 @@
 """Actions."""
 
 import asyncio
+import logging
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
@@ -53,8 +54,10 @@ from .storage import (
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
 
-DATA_ADDING: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_adding")
+DATA_ADD_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_add_locks")
 """By list, so that two of the same thing cannot be added at the same time."""
+
+_LOGGER = logging.getLogger(__name__)
 
 NOT_EMPTY = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
@@ -98,7 +101,7 @@ UNLINK_SPELLING_SCHEMA = probatio.Schema({probatio.Required(ATTR_SPELLING): NOT_
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
-    hass.data[DATA_ADDING] = defaultdict(asyncio.Lock)
+    hass.data[DATA_ADD_LOCKS] = defaultdict(asyncio.Lock)
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADD_ITEM,
@@ -129,7 +132,7 @@ async def _async_add_item(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
     entity = _find_list(hass, call.data[CONF_ENTITY_ID])
     text = call.data[ATTR_ITEM]
-    async with hass.data[DATA_ADDING][_list_id(entity)]:
+    async with hass.data[DATA_ADD_LOCKS][_list_id(entity)]:
         similar = _find_similar(hass, entity, text)
         amount = amount_key(text)
         is_new = all(amount_key(item.summary or "") != amount for item in similar)
@@ -144,7 +147,13 @@ async def _async_add_item(call: ServiceCall) -> ServiceResponse:
             )
             store = _get_current_store(hass, entity)
             if store and _can_be_sorted(entity):
-                await _async_sort_for(hass, entity, store)
+                try:
+                    await _async_sort_for(hass, entity, store)
+                except HomeAssistantError as error:
+                    # The item was added, so the answer has to say so.
+                    _LOGGER.warning(
+                        "%s could not be sorted: %s", entity.entity_id, error
+                    )
     return {
         "added": is_new,
         "similar": [{"uid": item.uid, "summary": item.summary} for item in similar],

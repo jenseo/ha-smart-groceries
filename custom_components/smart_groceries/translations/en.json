@@ -91,7 +91,7 @@
   "services": {
     "add_item": {
       "name": "Add item",
-      "description": "Adds an item to a to-do list, unless the same product with the same amount is already left to buy. The list is then sorted for the store it was last sorted for. The response tells whether the item was added, and which items of the same product were already there.",
+      "description": "Adds an item to a to-do list, unless the same product with the same amount is already left to buy. If it is added, the list is sorted for the store it was last sorted for, or the only one there is. The response tells whether the item was added, and which items of the same product were already there.",
       "fields": {
         "entity_id": {
           "name": "List",

@@ -2,11 +2,13 @@
 
 import asyncio
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock
 
 import probatio
 import pytest
 from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.smart_groceries.const import DOMAIN
 
@@ -164,6 +166,27 @@ async def test_a_list_that_cannot_be_reordered_still_gets_the_item(
     assert await add_once(hass, "bread") == (True, [])
 
     assert await items(hass) == ["milk", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_answer_is_given_even_if_sorting_fails(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An error would look as if the item was not added."""
+    await sort(hass, store="Corner Shop")
+    await add(hass, "milk")
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "async_move_todo_item",
+        AsyncMock(side_effect=HomeAssistantError("No connection")),
+    )
+
+    assert await add_once(hass, "bread") == (True, [])
+
+    assert await items(hass) == ["milk", "bread"]
+    assert "todo.groceries could not be sorted: No connection" in caplog.text
 
 
 @pytest.mark.usefixtures("stores")

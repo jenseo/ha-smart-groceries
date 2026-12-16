@@ -43,7 +43,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - The same product with the same amount, or both without one, is not added again, and the list is not sorted.
 - Amounts are the same if only their form differs: "milk 2 l" and "2L milk", or "2 milk" and "milk x2". Units are not converted or translated, so "1 l" and "10 dl" are different. When in doubt, the item is added.
 - The answer says whether the item was added, and lists what was already left to buy of the same product, whatever the amount.
-- Without a current store, or if the list cannot be sorted, the item is just added.
+- Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
 - The same product with a different amount is added beside the first. The card can ask: Replace, Keep or Add both.
 - An item is only ever replaced after the user said yes in the card. Actions cannot replace.
 - Checked-off items do not count as duplicates.

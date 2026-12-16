@@ -91,7 +91,7 @@
   "services": {
     "add_item": {
       "name": "Lägg till vara",
-      "description": "Lägger till en vara på en att göra-lista, om inte samma produkt med samma mängd redan finns kvar att köpa. Sedan sorteras listan för butiken den senast sorterades för. Svaret berättar om varan lades till och vilka varor av samma produkt som redan fanns.",
+      "description": "Lägger till en vara på en att göra-lista, om inte samma produkt med samma mängd redan finns kvar att köpa. Om den läggs till sorteras listan för butiken den senast sorterades för, eller för den enda som finns. Svaret berättar om varan lades till och vilka varor av samma produkt som redan fanns.",
       "fields": {
         "entity_id": {
           "name": "Lista",
