@@ -6,7 +6,12 @@ from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
 from .services import async_setup_services
-from .storage import DATA_KNOWLEDGE, async_load_knowledge
+from .storage import (
+    DATA_KNOWLEDGE,
+    async_forget_everything,
+    async_forget_removed,
+    async_load_knowledge,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -23,11 +28,19 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(_hass: HomeAssistant, _entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Smart Groceries."""
+    # Stores can also be removed while Smart Groceries is disabled.
+    await async_forget_removed(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(async_forget_removed))
     return True
 
 
 async def async_unload_entry(_hass: HomeAssistant, _entry: ConfigEntry) -> bool:
     """Unload Smart Groceries."""
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, _entry: ConfigEntry) -> None:
+    """Forget what was learned, since the stores are removed too."""
+    await async_forget_everything(hass)

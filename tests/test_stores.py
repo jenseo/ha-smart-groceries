@@ -244,3 +244,92 @@ async def test_renaming_keeps_what_is_known(
     }
     await sort(hass, store="Village Shop")
     assert await items(hass) == ["apples", "bread", "milk", "candles"]
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_a_new_order_is_used_the_next_time(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Sections can be moved and added, and nothing has to be restarted."""
+    await add(hass, "milk", "bread", "apples")
+    await sort(hass)
+    screen = await open_edit_store(hass, stores)
+    produce, bakery, dairy = filled_in(screen)["sections"]
+
+    await save(
+        hass, screen, "Corner Shop", [dairy, {"name": "Frozen"}, produce, bakery]
+    )
+
+    assert await items(hass) == ["apples", "bread", "milk"]
+    await sort(hass)
+    assert await items(hass) == ["milk", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("todo_list")
+@pytest.mark.parametrize("at_once", [True, False])
+async def test_a_removed_section_is_forgotten(
+    hass: HomeAssistant, stores: ConfigEntry, *, at_once: bool
+) -> None:
+    """Its products go to "Other", also if the same name is added again."""
+    await add(hass, "apples", "bread", "milk")
+    screen = await open_edit_store(hass, stores)
+    produce, bakery, dairy = filled_in(screen)["sections"]
+    if not at_once:
+        await save(hass, screen, "Corner Shop", [bakery, dairy])
+        await sort(hass)
+        assert await items(hass) == ["bread", "milk", "apples"]
+        screen = await open_edit_store(hass, stores)
+
+    await save(hass, screen, "Corner Shop", [{"name": produce["name"]}, bakery, dairy])
+
+    assert saved_stores(stores)["Corner Shop"] == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+    ]
+    await sort(hass)
+    assert await items(hass) == ["bread", "milk", "apples"]
+
+
+async def test_corrections_for_a_removed_section_are_deleted(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """Nothing is kept on disk about sections that are gone."""
+    screen = await open_edit_store(hass, stores)
+    _, bakery, dairy = filled_in(screen)["sections"]
+
+    await save(hass, screen, "Corner Shop", [bakery, dairy])
+    await hass.async_block_till_done()
+
+    assert hass_storage[DOMAIN]["data"]["stores"]["corner-shop"]["corrections"] == {
+        "bread": "bakery",
+        "milk": "dairy",
+    }
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_a_removed_store_is_forgotten(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """Adding a store with the same name and sections starts from scratch."""
+    await add(hass, "milk", "bread", "apples")
+
+    hass.config_entries.async_remove_subentry(stores, "corner-shop")
+    await hass.async_block_till_done()
+
+    assert hass_storage[DOMAIN]["data"]["stores"] == {}
+    await submit(
+        hass, await open_add_store(hass, stores), "Corner Shop", "Dairy", "Bakery"
+    )
+    await sort(hass)
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+
+async def test_removing_smart_groceries_forgets_all_stores(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """The stores are removed with it, so their corrections are too."""
+    await hass.config_entries.async_remove(stores.entry_id)
+    await hass.async_block_till_done()
+
+    assert DOMAIN not in hass_storage
