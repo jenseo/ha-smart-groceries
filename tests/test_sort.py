@@ -91,12 +91,22 @@ async def add(hass: HomeAssistant, *items: str) -> None:
         )
 
 
-async def items(hass: HomeAssistant, status: str = "needs_action") -> list[str]:
+async def check_off(hass: HomeAssistant, item: str) -> None:
+    """Mark an item as bought."""
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": LIST, "item": item, "status": "completed"},
+        blocking=True,
+    )
+
+
+async def items(hass: HomeAssistant, *status: str) -> list[str]:
     """Return the items as the user sees them, in order."""
     response = await hass.services.async_call(
         "todo",
         "get_items",
-        {"entity_id": LIST, "status": status},
+        {"entity_id": LIST, "status": list(status) or "needs_action"},
         blocking=True,
         return_response=True,
     )
@@ -169,3 +179,14 @@ async def test_a_sorted_list_is_not_saved_again(hass: HomeAssistant) -> None:
     await sort(hass)
 
     assert last_saved(hass) == saved
+
+
+@pytest.mark.usefixtures("stores")
+async def test_checked_off_items_stay_where_they_are(hass: HomeAssistant) -> None:
+    """Only what is left to buy is sorted."""
+    await add(hass, "milk", "apples", "bread")
+    await check_off(hass, "milk")
+
+    await sort(hass)
+
+    assert await items(hass, "needs_action", "completed") == ["milk", "apples", "bread"]

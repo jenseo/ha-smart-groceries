@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
-from homeassistant.components.todo import TodoItem, TodoListEntity
+from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity
 from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
@@ -48,8 +48,10 @@ async def _async_sort(call: ServiceCall) -> None:
         """Return where in the store an item is. Unknown items come last."""
         return position.get(corrections.get(item.summary), len(position))
 
-    ordered = sorted(entity.todo_items, key=section_position)
-    await _async_reorder(entity, [item.uid for item in ordered])
+    left_to_buy = [
+        item for item in entity.todo_items if item.status == TodoItemStatus.NEEDS_ACTION
+    ]
+    await _async_reorder(entity, left_to_buy, sorted(left_to_buy, key=section_position))
 
 
 def _find_store(hass: HomeAssistant, entity_id: str, name: str) -> ConfigSubentry:
@@ -63,17 +65,19 @@ def _find_store(hass: HomeAssistant, entity_id: str, name: str) -> ConfigSubentr
     )
 
 
-async def _async_reorder(entity: TodoListEntity, uids: list[str]) -> None:
+async def _async_reorder(
+    entity: TodoListEntity, current: list[TodoItem], wanted: list[TodoItem]
+) -> None:
     """
-    Move items so that they come in the given order.
+    Move items from the current order to the wanted order.
 
     Items that are already in place are left alone.
     """
-    current = [item.uid for item in entity.todo_items]
+    uids = [item.uid for item in current]
     previous = None
-    for index, uid in enumerate(uids):
-        if current[index] != uid:
-            await entity.async_move_todo_item(uid, previous)
-            current.remove(uid)
-            current.insert(index, uid)
-        previous = uid
+    for index, item in enumerate(wanted):
+        if uids[index] != item.uid:
+            await entity.async_move_todo_item(item.uid, previous)
+            uids.remove(item.uid)
+            uids.insert(index, item.uid)
+        previous = item.uid
