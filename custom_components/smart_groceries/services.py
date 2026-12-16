@@ -26,7 +26,7 @@ from .const import (
     DOMAIN,
     SUBENTRY_STORE,
 )
-from .links import linked_product, section_of
+from .links import is_circular, linked_product, section_of
 from .products import product_key
 from .sections import SECTION_OTHER, async_section_names
 from .storage import (
@@ -125,9 +125,19 @@ async def _async_correct_section(call: ServiceCall) -> None:
 
 async def _async_link_spelling(call: ServiceCall) -> None:
     """Remember that a spelling means a product, in all stores."""
+    hass = call.hass
     spelling = product_key(call.data[ATTR_SPELLING])
     product = product_key(call.data[ATTR_PRODUCT])
-    await async_remember_link(call.hass, spelling, product)
+    if is_circular(hass.data[DATA_KNOWLEDGE]["links"], spelling, product):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="already_same_product",
+            translation_placeholders={
+                "spelling": call.data[ATTR_SPELLING],
+                "product": call.data[ATTR_PRODUCT],
+            },
+        )
+    await async_remember_link(hass, spelling, product)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:

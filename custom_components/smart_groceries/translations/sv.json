@@ -41,6 +41,9 @@
     }
   },
   "exceptions": {
+    "already_same_product": {
+      "message": "{spelling} och {product} är redan samma produkt."
+    },
     "list_cannot_be_sorted": {
       "message": "{list} har inte stöd för att ändra ordningen på sina varor och kan därför inte sorteras."
     },

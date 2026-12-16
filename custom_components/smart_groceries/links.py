@@ -8,6 +8,13 @@ def linked_product(links: dict[str, str], spelling: str) -> str:
     return spelling
 
 
+def is_circular(links: dict[str, str], spelling: str, product: str) -> bool:
+    """Return whether the product already leads to the spelling to be linked to it."""
+    while product != spelling and product in links:
+        product = links[product]
+    return product == spelling
+
+
 def all_spellings(links: dict[str, str], spelling: str) -> list[str]:
     """Return every spelling of the same product, with the one linked to first."""
     spellings = [linked_product(links, spelling)]
