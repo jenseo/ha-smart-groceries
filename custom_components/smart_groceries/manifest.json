@@ -1,10 +1,10 @@
 {
   "domain": "smart_groceries",
   "name": "Smart Groceries",
-  "after_dependencies": ["ai_task"],
+  "after_dependencies": ["ai_task", "frontend"],
   "codeowners": ["@jenseo"],
   "config_flow": true,
-  "dependencies": ["todo"],
+  "dependencies": ["http", "todo"],
   "documentation": "https://github.com/jenseo/ha-smart-groceries",
   "integration_type": "service",
   "iot_class": "calculated",

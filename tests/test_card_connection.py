@@ -1,0 +1,372 @@
+"""What the card is told about a list, and what it can ask for."""
+
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.components.local_todo.todo import LocalTodoListEntity
+from homeassistant.components.todo import TodoListEntityFeature
+
+from .helpers import (
+    LIST,
+    OTHER_LIST,
+    add,
+    check_off,
+    correct,
+    items,
+    link,
+    set_up_list,
+    sort,
+    unlink,
+)
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant.typing import (
+        MockHAClientWebSocket,
+        WebSocketGenerator,
+    )
+
+
+class Card:
+    """A card that shows a list."""
+
+    def __init__(self, client: MockHAClientWebSocket) -> None:
+        """Use a connection of its own."""
+        self._client = client
+        self.updates: list[dict[str, Any]] = []
+
+    async def ask(self, message: dict[str, Any]) -> dict[str, Any]:
+        """Send something and return the answer, keeping updates that come before."""
+        await self._client.send_json_auto_id(message)
+        while (answer := await self._client.receive_json())["type"] == "event":
+            self.updates.append(answer["event"])
+        return answer
+
+    async def view(self) -> dict[str, Any]:
+        """Return what the card shows after everything that has happened."""
+        await self.ask({"type": "ping"})
+        return self.updates[-1]
+
+    async def use_store(self, store_id: str, entity_id: str = LIST) -> dict[str, Any]:
+        """Choose a store in the menu."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/use_store",
+                "entity_id": entity_id,
+                "store": store_id,
+            }
+        )
+
+    async def sections(self) -> dict[str, list[str]]:
+        """Return the items under each section that has any."""
+        view = await self.view()
+        store = next(store for store in view["stores"] if store["id"] == view["store"])
+        shown = {
+            section["name"]: [
+                item["summary"]
+                for item in view["items"]
+                if item["section"] == section["id"] and not item["completed"]
+            ]
+            for section in store["sections"]
+        }
+        return {name: items for name, items in shown.items() if items}
+
+
+async def show(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, entity_id: str = LIST
+) -> Card:
+    """Show a list in a card."""
+    card = Card(await hass_ws_client(hass))
+    answer = await card.ask(
+        {"type": "smart_groceries/list/subscribe", "entity_id": entity_id}
+    )
+    assert answer["success"], answer
+    return card
+
+
+@pytest.mark.usefixtures("stores")
+async def test_items_are_shown_by_section_whatever_order_the_list_is_in(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The first store is shown if none is current. Unknown items are last."""
+    await add(hass, "soap", "milk 2 l", "candles", "bananas", "bread", "Apples")
+
+    card = await show(hass, hass_ws_client)
+
+    sections = await card.sections()
+    assert list(sections.items()) == [
+        ("Fruit and vegetables", ["Apples", "bananas"]),
+        ("Bakery", ["bread"]),
+        ("Dairy", ["milk 2 l"]),
+        ("Other", ["candles", "soap"]),
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_follows_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Someone else can add items and check them off."""
+    card = await show(hass, hass_ws_client)
+
+    await add(hass, "milk", "apples")
+
+    assert await card.sections() == {
+        "Fruit and vegetables": ["apples"],
+        "Dairy": ["milk"],
+    }
+
+    await check_off(hass, "milk")
+
+    assert await card.sections() == {"Fruit and vegetables": ["apples"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_follows_what_is_learned(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Sections and links can be changed with actions, without changing the list."""
+    await add(hass, "yoghurt")
+    card = await show(hass, hass_ws_client)
+    assert await card.sections() == {"Other": ["yoghurt"]}
+
+    await link(hass, "yoghurt", "milk")
+    assert await card.sections() == {"Dairy": ["yoghurt"]}
+
+    await unlink(hass, "yoghurt")
+    assert await card.sections() == {"Other": ["yoghurt"]}
+
+    await correct(hass, "yoghurt", "Bakery")
+    assert await card.sections() == {"Bakery": ["yoghurt"]}
+
+
+async def test_the_card_follows_the_stores(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """Stores can be edited in the setup screens while the card is shown."""
+    await add(hass, "milk", "bread")
+    card = await show(hass, hass_ws_client)
+
+    hass.config_entries.async_update_subentry(
+        stores,
+        stores.subentries["corner-shop"],
+        title="Village Shop",
+        data={"sections": [{"id": "dairy", "name": "Cold things"}]},
+    )
+    await hass.async_block_till_done()
+
+    assert (await card.view())["stores"][0]["name"] == "Village Shop"
+    assert await card.sections() == {"Cold things": ["milk"], "Other": ["bread"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_follows_the_current_store(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The list can be sorted for another store with the action."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    assert (await card.view())["store"] == "corner-shop"
+
+    await sort(hass, store="Market")
+
+    assert (await card.view())["store"] == "market"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_follows_a_list_that_is_reloaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The list is not available for a moment, and then works as before."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    (entry,) = hass.config_entries.async_entries("local_todo")
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await card.view())["items"] is None
+
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await add(hass, "bread")
+
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_is_not_told_about_each_move_while_sorting(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Sorting moves one item at a time, but the card looks the same all along."""
+    await sort(hass, store="Corner Shop")
+    await add(hass, "soap", "milk", "bread", "bananas", "apples")
+    card = await show(hass, hass_ws_client)
+    await card.view()
+    before = len(card.updates)
+
+    await sort(hass)
+    await card.view()
+
+    # Only that the list no longer needs to be sorted.
+    assert len(card.updates) == before + 1
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_card_that_is_closed_is_not_told_anything(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Cards are opened and closed all the time."""
+    card = await show(hass, hass_ws_client)
+    await card.view()
+    before = len(card.updates)
+
+    await card.ask({"type": "unsubscribe_events", "subscription": 1})
+    await add(hass, "milk")
+    await card.view()
+
+    assert len(card.updates) == before
+
+
+async def test_without_stores_the_items_are_in_the_order_of_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """There are no sections to show them under."""
+    await add(hass, "milk", "bread", "apples")
+    card = await show(hass, hass_ws_client)
+
+    for store_id in ("corner-shop", "market"):
+        hass.config_entries.async_remove_subentry(stores, store_id)
+    await hass.async_block_till_done()
+
+    view = await card.view()
+    assert view["stores"] == []
+    assert view["store"] is None
+    assert view["needs_sorting"] is False
+    assert [(item["summary"], item["section"]) for item in view["items"]] == [
+        ("milk", None),
+        ("bread", None),
+        ("apples", None),
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_list_that_does_not_exist_yet_is_shown_when_it_does(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """While Home Assistant starts, the card can be there before the list."""
+    card = await show(hass, hass_ws_client, entity_id=OTHER_LIST)
+    assert (await card.view())["items"] is None
+
+    await set_up_list(hass, "Summer house", "summer_house")
+    await add(hass, "milk", entity_id=OTHER_LIST)
+
+    assert await card.sections() == {"Dairy": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_knows_when_the_list_is_not_in_order(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Such as after adding by voice. Checked-off items do not matter."""
+    await add(hass, "apples", "milk")
+    card = await show(hass, hass_ws_client)
+    assert (await card.view())["needs_sorting"] is False
+
+    await add(hass, "bread")
+    assert (await card.view())["needs_sorting"] is True
+
+    await check_off(hass, "bread")
+    assert (await card.view())["needs_sorting"] is False
+
+
+@pytest.fixture
+def fixed_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make lists that cannot be reordered, like those of some other integrations."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(lambda _: TodoListEntityFeature.CREATE_TODO_ITEM),
+    )
+
+
+@pytest.mark.usefixtures("fixed_order", "stores")
+async def test_a_list_that_cannot_be_reordered_never_needs_sorting(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It is still shown by section."""
+    await add(hass, "milk", "apples")
+
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.view())["needs_sorting"] is False
+    assert list(await card.sections()) == ["Fruit and vegetables", "Dairy"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_choosing_a_store_sorts_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The store becomes the current one, also for actions."""
+    await add(hass, "milk", "apples", "bread")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.use_store("market"))["success"]
+
+    assert (await card.view())["store"] == "market"
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+    assert (await card.use_store("corner-shop"))["success"]
+    await add(hass, "bananas")
+    await sort(hass, store=None)
+
+    assert await items(hass) == ["apples", "bananas", "bread", "milk"]
+
+
+@pytest.mark.usefixtures("fixed_order", "stores")
+async def test_a_store_can_be_chosen_for_a_list_that_cannot_be_reordered(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Only how the card shows it changes."""
+    await add(hass, "milk", "apples")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.use_store("market"))["success"]
+
+    assert (await card.view())["store"] == "market"
+    assert await items(hass) == ["milk", "apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_choosing_a_store_that_was_just_removed_is_explained(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The menu can be open while someone else removes the store."""
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.use_store("gone")
+
+    assert answer["error"]["message"] == "That store no longer exists"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_store_chosen_last_is_used_when_sorting_is_slow(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another store can be chosen, here or by someone else, before it is done."""
+    for product in ("candles", "milk", "bread"):
+        await correct(hass, product, "Stalls", store="Market")
+    await add(hass, "apples", "candles", "bananas", "milk", "bread")
+    move = LocalTodoListEntity.async_move_todo_item
+
+    async def move_slowly(*args: Any) -> None:
+        """Move an item like a list on the internet does."""
+        await asyncio.sleep(0.001)
+        await move(*args)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", move_slowly)
+
+    await asyncio.gather(sort(hass, store="Market"), sort(hass, store="Corner Shop"))
+
+    assert await items(hass) == ["apples", "bananas", "bread", "milk", "candles"]

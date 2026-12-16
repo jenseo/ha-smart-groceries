@@ -1,0 +1,156 @@
+// The parts of Home Assistant that the card uses, in their simplest form.
+// It knows nothing about stores. It shows what a test sends, and remembers what the
+// card asks for.
+
+const define = (tag, connected) =>
+  customElements.define(
+    tag,
+    class extends HTMLElement {
+      connectedCallback() {
+        connected?.call(this);
+      }
+    },
+  );
+
+const property = (tag, name, changed) =>
+  Object.defineProperty(customElements.get(tag).prototype, name, {
+    get() {
+      return this[`_${name}`];
+    },
+    set(value) {
+      this[`_${name}`] = value;
+      changed.call(this, value);
+    },
+  });
+
+define("ha-card");
+define("ha-svg-icon");
+define("ha-alert", function () {
+  this.setAttribute("role", "alert");
+});
+define("ha-button", function () {
+  if (!this.hasAttribute("href")) this.setAttribute("role", "button");
+  else this.setAttribute("role", "link");
+});
+property("ha-button", "disabled", function (value) {
+  this.setAttribute("aria-disabled", String(!!value));
+});
+
+define("ha-checkbox", function () {
+  if (this.input) return;
+  this.input = document.createElement("input");
+  this.input.type = "checkbox";
+  this.input.checked = !!this._checked;
+  this.input.disabled = !!this._disabled;
+  this.input.setAttribute("aria-label", this._accessibleLabel ?? "");
+  this.input.addEventListener("change", (event) => {
+    event.stopPropagation();
+    this._checked = this.input.checked;
+    this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  });
+  this.attachShadow({ mode: "open" }).append(this.input);
+});
+property("ha-checkbox", "checked", function (value) {
+  if (this.input) this.input.checked = value;
+});
+property("ha-checkbox", "disabled", function (value) {
+  if (this.input) this.input.disabled = value;
+});
+property("ha-checkbox", "accessibleLabel", function (value) {
+  this.input?.setAttribute("aria-label", value);
+});
+
+// Closed until its trigger is clicked. Items are only found by role when it is open.
+define("ha-dropdown", function () {
+  if (this.shadowRoot) return;
+  this.attachShadow({ mode: "open" }).innerHTML =
+    `<slot name="trigger"></slot><div hidden><slot></slot></div>`;
+  const menu = this.shadowRoot.querySelector("div");
+  this.shadowRoot
+    .querySelector("[name=trigger]")
+    .addEventListener("click", () => (menu.hidden = !menu.hidden));
+  menu.addEventListener("click", (event) => {
+    const item = event.target.closest("ha-dropdown-item");
+    menu.hidden = true;
+    this.dispatchEvent(new CustomEvent("wa-select", { detail: { item } }));
+  });
+});
+define("ha-dropdown-item", function () {
+  this.setAttribute("role", "menuitem");
+});
+
+window.asked = [];
+window.messages = [];
+window.answer = true;
+window.failing = new Map();
+window.loadCardHelpers = async () => ({
+  createCardElement: (config) => {
+    window.loaded = config.type;
+    return document.createElement("div");
+  },
+  showConfirmationDialog: async (_element, dialog) => {
+    window.dialog = dialog;
+    return window.answer;
+  },
+});
+document.addEventListener("hass-notification", (event) =>
+  window.messages.push(event.detail.message),
+);
+
+const listeners = new Set();
+let subscriptions = [];
+const ask = async (name, data) => {
+  window.asked.push([name, data]);
+  if (window.failing.has(name)) throw window.failing.get(name);
+};
+const connection = {
+  addEventListener: (_type, listener) => listeners.add(listener),
+  removeEventListener: (_type, listener) => listeners.delete(listener),
+  subscribeMessage: async (callback, message, options) => {
+    if (options?.resubscribe !== false) throw new Error("Not supported here");
+    await ask(message.type, { entity_id: message.entity_id });
+    const subscription = { callback, entity_id: message.entity_id };
+    subscriptions.push(subscription);
+    if (window.view) callback(window.view);
+    return async () => {
+      subscriptions = subscriptions.filter((other) => other !== subscription);
+    };
+  },
+};
+
+window.hass = {
+  language: "en",
+  user: { is_admin: true },
+  connection,
+  states: {
+    "todo.groceries": {
+      state: "0",
+      attributes: { supported_features: 15 },
+    },
+  },
+  callWS: ({ type, ...data }) => ask(type, data),
+  callService: (domain, service, data, target) =>
+    ask(`${domain}.${service}`, { ...data, ...target }),
+  loadBackendTranslation: async (category, integration) => (key) =>
+    key === `component.${integration}.${category}.store_removed.message`
+      ? "Den butiken finns inte längre"
+      : "",
+};
+
+window.subscribedTo = () => subscriptions.map(({ entity_id }) => entity_id);
+window.send = (view) => {
+  window.view = view;
+  for (const { callback } of subscriptions) callback(view);
+};
+window.reconnect = () => {
+  subscriptions = [];
+  for (const listener of listeners) listener();
+};
+window.showCard = (changes = {}, config = { entity: "todo.groceries" }) => {
+  window.hass = { ...window.hass, ...changes };
+  const card = document.createElement("smart-groceries-card");
+  card.setConfig({ type: "custom:smart-groceries-card", ...config });
+  card.hass = window.hass;
+  document.body.replaceChildren(card);
+  window.card = card;
+};

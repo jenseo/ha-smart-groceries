@@ -1,0 +1,455 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
+import { mdiChevronDown, mdiDeleteSweep, mdiSort, mdiStoreOutline } from "@mdi/js";
+import {
+  CAN_DELETE_ITEMS,
+  CAN_UPDATE_ITEMS,
+  type HomeAssistant,
+  type HomeAssistantError,
+} from "./home-assistant";
+import { followList, type Item, type ListView, type Store } from "./list-view";
+import { textsIn } from "./texts";
+
+interface CardConfig {
+  type: string;
+  entity: string;
+}
+
+const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
+
+/**
+ * Home Assistant only loads a component when something on the page needs it. Its own
+ * to-do card needs nearly the same ones, so making one loads them.
+ */
+async function loadComponents(entity: string): Promise<void> {
+  const helpers = await window.loadCardHelpers();
+  helpers.createCardElement({ type: "todo-list", entity });
+}
+
+@customElement("smart-groceries-card")
+export class SmartGroceriesCard extends LitElement {
+  @property({ attribute: false }) hass?: HomeAssistant;
+
+  @state() private _config?: CardConfig;
+
+  /** Undefined until the integration has answered. */
+  @state() private _view?: ListView | "not_available";
+
+  @state() private _switching = false;
+
+  /** Items that are being checked off or brought back, by uid. */
+  @state() private _toggling: ReadonlySet<string> = new Set();
+
+  private _stopFollowing?: () => void;
+
+  static getStubConfig(
+    _hass: HomeAssistant,
+    entities: string[],
+    otherEntities: string[],
+  ): Partial<CardConfig> {
+    return { entity: [...entities, ...otherEntities].find(isTodoList) ?? "" };
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [
+        { name: "entity", required: true, selector: { entity: { domain: "todo" } } },
+      ],
+      computeLabel: () => textsIn(document.documentElement.lang).list,
+    };
+  }
+
+  setConfig(config: CardConfig): void {
+    if (!isTodoList(config.entity)) {
+      // Home Assistant has not told the card which language to use yet.
+      throw new Error(textsIn(document.documentElement.lang).choose_list);
+    }
+    if (config.entity !== this._config?.entity) this._stopFollowingList();
+    this._config = config;
+  }
+
+  getCardSize(): number {
+    return 5;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Follow the list again if the card was removed and put back.
+    this.requestUpdate();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopFollowingList();
+  }
+
+  protected updated(): void {
+    if (!this._stopFollowing && this.isConnected && this.hass && this._config) {
+      loadComponents(this._config.entity);
+      this._stopFollowing = followList(
+        this.hass.connection,
+        this._config.entity,
+        (view) => (this._view = view ?? "not_available"),
+      );
+    }
+  }
+
+  private _stopFollowingList(): void {
+    this._stopFollowing?.();
+    this._stopFollowing = undefined;
+    this._view = undefined;
+  }
+
+  protected render() {
+    const view = this._view;
+    if (!view) return html`<ha-card></ha-card>`;
+    if (view === "not_available" || !view.items) {
+      return html`<ha-card>
+        <ha-alert alert-type="warning">${this._texts.not_available}</ha-alert>
+      </ha-card>`;
+    }
+    const left = view.items.filter((item) => !item.completed);
+    const checkedOff = view.items.filter((item) => item.completed);
+    const store = view.stores.find(({ id }) => id === view.store);
+    return html`<ha-card>
+      ${store ? this._renderHeader(view, store) : this._renderNoStores()}
+      ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
+      ${store ? this._renderSections(store, left) : this._renderItems(left)}
+      ${checkedOff.length ? this._renderCheckedOff(checkedOff) : nothing}
+    </ha-card>`;
+  }
+
+  private _renderHeader(view: ListView, store: Store) {
+    return html`<header>
+      ${
+        view.stores.length > 1
+          ? html`<ha-dropdown
+              @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
+                this._useStore(event.detail.item.value)}
+            >
+              <ha-button slot="trigger" appearance="plain" variant="neutral">
+                <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
+                ${store.name}
+                <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
+              </ha-button>
+              ${view.stores.map(
+                ({ id, name }) => html`
+                  <ha-dropdown-item .value=${id} .selected=${id === store.id}>
+                    ${name}
+                  </ha-dropdown-item>
+                `,
+              )}
+            </ha-dropdown>`
+          : html`<div class="store">
+              <ha-svg-icon .path=${mdiStoreOutline}></ha-svg-icon>
+              ${store.name}
+            </div>`
+      }
+      ${
+        view.needs_sorting
+          ? html`<ha-button
+              appearance="filled"
+              .disabled=${this._switching}
+              @click=${() => this._useStore(store.id)}
+            >
+              <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
+              ${this._texts.sort}
+            </ha-button>`
+          : nothing
+      }
+    </header>`;
+  }
+
+  private _renderNoStores() {
+    // Only administrators can open the setup screens.
+    return this.hass?.user?.is_admin
+      ? html`<div class="no-stores">
+          ${this._texts.no_stores}
+          <ha-button
+            appearance="plain"
+            href="/config/integrations/integration/smart_groceries"
+          >
+            ${this._texts.add_store}
+          </ha-button>
+        </div>`
+      : nothing;
+  }
+
+  private _renderSections(store: Store, left: Item[]) {
+    return store.sections.map((section) => {
+      const items = left.filter((item) => item.section === section.id);
+      return items.length
+        ? html`<section>
+            <h2>${section.name}</h2>
+            ${this._renderItems(items)}
+          </section>`
+        : nothing;
+    });
+  }
+
+  private _renderCheckedOff(items: Item[]) {
+    return html`<details>
+      <summary>
+        ${this._texts.checked_off} (${items.length})
+        <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+      </summary>
+      ${this._renderItems(items)}
+      ${
+        this._supports(CAN_DELETE_ITEMS)
+          ? html`<ha-button
+              class="clear"
+              appearance="plain"
+              variant="danger"
+              @click=${this._clear}
+            >
+              <ha-svg-icon slot="start" .path=${mdiDeleteSweep}></ha-svg-icon>
+              ${this._texts.clear}
+            </ha-button>`
+          : nothing
+      }
+    </details>`;
+  }
+
+  private _renderItems(items: Item[]) {
+    const disabled = !this._supports(CAN_UPDATE_ITEMS);
+    return html`<ul>
+      ${repeat(
+        items,
+        (item) => item.uid,
+        (item) => html`
+          <li>
+            <div
+              class="check"
+              @click=${(event: Event) => {
+                // The checkbox takes care of taps on itself.
+                if (event.target === event.currentTarget && !disabled) {
+                  this._toggle(item);
+                }
+              }}
+            >
+              <ha-checkbox
+                .checked=${live(item.completed !== this._toggling.has(item.uid))}
+                .disabled=${disabled}
+                .accessibleLabel=${item.summary}
+                @change=${() => this._toggle(item)}
+              ></ha-checkbox>
+            </div>
+            <span>${item.summary}</span>
+          </li>
+        `,
+      )}
+    </ul>`;
+  }
+
+  /** Check an item off, or bring it back. */
+  private async _toggle(item: Item): Promise<void> {
+    if (this._toggling.has(item.uid)) return;
+    this._toggling = new Set(this._toggling).add(item.uid);
+    try {
+      await this._callTodo("update_item", {
+        item: item.uid,
+        status: item.completed ? "needs_action" : "completed",
+      });
+    } finally {
+      const toggling = new Set(this._toggling);
+      toggling.delete(item.uid);
+      this._toggling = toggling;
+    }
+  }
+
+  /** Sort the list for a store, which then is the one that is shown. */
+  private async _useStore(store: string): Promise<void> {
+    this._switching = true;
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/list/use_store",
+        entity_id: this._config!.entity,
+        store,
+      });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+    } finally {
+      this._switching = false;
+    }
+  }
+
+  private async _explain(error: HomeAssistantError): Promise<void> {
+    let message: string | undefined;
+    if (error.translation_domain && error.translation_key) {
+      const localize = await this.hass!.loadBackendTranslation(
+        "exceptions",
+        error.translation_domain,
+      );
+      message = localize(
+        `component.${error.translation_domain}.exceptions.${error.translation_key}.message`,
+        error.translation_placeholders,
+      );
+    }
+    this.dispatchEvent(
+      new CustomEvent("hass-notification", {
+        detail: { message: message || error.message || this._texts.no_connection },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private async _clear(): Promise<void> {
+    const helpers = await window.loadCardHelpers();
+    const confirmed = await helpers.showConfirmationDialog(this, {
+      title: this._texts.clear_question,
+      text: this._texts.clear_explanation,
+      confirmText: this._texts.clear,
+      dismissText: this._texts.cancel,
+      destructive: true,
+    });
+    if (confirmed) await this._callTodo("remove_completed_items");
+  }
+
+  private async _callTodo(action: string, data: object = {}): Promise<void> {
+    try {
+      await this.hass!.callService("todo", action, data, {
+        entity_id: this._config!.entity,
+      });
+    } catch {
+      // Home Assistant has already shown what went wrong.
+    }
+  }
+
+  private _supports(feature: number): boolean {
+    const list = this.hass?.states[this._config!.entity];
+    return !!((list?.attributes.supported_features ?? 0) & feature);
+  }
+
+  private get _texts() {
+    return textsIn(this.hass?.language);
+  }
+
+  static styles = css`
+    ha-card {
+      padding-block: var(--ha-space-2, 8px);
+    }
+
+    header,
+    .store,
+    .no-stores {
+      align-items: center;
+      display: flex;
+      gap: var(--ha-space-2, 8px);
+    }
+
+    header,
+    .no-stores {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      padding-inline: var(--ha-space-2, 8px);
+    }
+
+    .store,
+    .no-stores {
+      min-height: 40px;
+      padding-inline: var(--ha-space-4, 16px);
+    }
+
+    header .store {
+      padding-inline: var(--ha-space-2, 8px);
+    }
+
+    ha-alert {
+      display: block;
+      padding-inline: var(--ha-space-2, 8px);
+    }
+
+    p {
+      color: var(--secondary-text-color);
+      margin: 0;
+      padding: var(--ha-space-4, 16px);
+    }
+
+    h2,
+    summary {
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-m, 14px);
+      font-weight: var(--ha-font-weight-medium, 500);
+    }
+
+    h2 {
+      margin: 0;
+      padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0;
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li {
+      align-items: center;
+      display: flex;
+      font-size: var(--ha-font-size-l, 16px);
+      padding-inline-end: var(--ha-space-4, 16px);
+    }
+
+    li span {
+      flex: 1;
+      overflow-wrap: anywhere;
+      padding-block: var(--ha-space-2, 8px);
+    }
+
+    .check {
+      align-items: center;
+      align-self: stretch;
+      cursor: pointer;
+      display: flex;
+      flex: none;
+      justify-content: center;
+      min-height: 48px;
+      width: 56px;
+    }
+
+    summary {
+      align-items: center;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      list-style: none;
+      min-height: 48px;
+      padding-inline: var(--ha-space-4, 16px);
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details[open] summary ha-svg-icon {
+      transform: rotate(180deg);
+    }
+
+    details li span {
+      color: var(--secondary-text-color);
+      text-decoration: line-through;
+    }
+
+    .clear {
+      margin-inline: var(--ha-space-2, 8px);
+    }
+  `;
+}
+
+window.customCards ??= [];
+window.customCards.push({
+  type: "smart-groceries-card",
+  name: textsIn().name,
+  // Home Assistant sets the language of the page after the card has been loaded.
+  get description() {
+    return textsIn(document.documentElement.lang).description;
+  },
+  preview: true,
+});

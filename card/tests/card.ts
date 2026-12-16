@@ -1,0 +1,120 @@
+import { fileURLToPath } from "node:url";
+import { test as base, type Page } from "@playwright/test";
+
+const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+export interface Item {
+  summary: string;
+  section: string | null;
+  completed?: boolean;
+}
+
+const shop = {
+  id: "shop",
+  name: "Corner Shop",
+  sections: [
+    { id: "produce", name: "Fruit and vegetables" },
+    { id: "bakery", name: "Bakery" },
+    { id: "dairy", name: "Dairy" },
+    { id: "other", name: "Other" },
+  ],
+};
+const market = {
+  id: "market",
+  name: "Market",
+  sections: [{ id: "other", name: "Other" }],
+};
+
+/** What the integration tells the card, in the form that its own tests check. */
+export const view = (items: Item[] | null, changes: object = {}) => ({
+  stores: [shop, market],
+  store: "shop",
+  needs_sorting: false,
+  items:
+    items?.map((item) => ({
+      uid: `uid-${item.summary}`,
+      completed: false,
+      ...item,
+    })) ?? null,
+  ...changes,
+});
+
+export const withoutStores = { stores: [], store: null };
+
+/** The page in the browser, with a pretend Home Assistant and the built card. */
+export class Dashboard {
+  constructor(readonly page: Page) {}
+
+  async open() {
+    await this.page.setContent(
+      `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">`,
+    );
+    await this.page.addScriptTag({ path: file("pretend-home-assistant.js") });
+    await this.page.addScriptTag({
+      path: file(
+        "../../custom_components/smart_groceries/www/smart-groceries-card.js",
+      ),
+      type: "module",
+    });
+    await this.page.waitForFunction(() => customElements.get("smart-groceries-card"));
+  }
+
+  async show(shown: object, hass: object = {}) {
+    await this.send(shown);
+    await this.page.evaluate((changes) => (window as any).showCard(changes), hass);
+  }
+
+  send(shown: object) {
+    return this.page.evaluate((sent) => (window as any).send(sent), shown);
+  }
+
+  get(name: string) {
+    return this.page.evaluate((key) => (window as any)[key], name);
+  }
+
+  set(name: string, value: unknown) {
+    return this.page.evaluate(([key, to]) => ((window as any)[key as string] = to), [
+      name,
+      value,
+    ] as const);
+  }
+
+  fail(name: string, error: object = { message: "It did not work" }) {
+    return this.page.evaluate(([key, thrown]) => (window as any).failing.set(key, thrown), [
+      name,
+      error,
+    ] as const);
+  }
+
+  recover(name: string) {
+    return this.page.evaluate((key) => (window as any).failing.delete(key), name);
+  }
+
+  /** What the card asked for, apart from following the list. */
+  async asked() {
+    const asked: [string, object][] = await this.get("asked");
+    return asked.filter(([name]) => name !== "smart_groceries/list/subscribe");
+  }
+
+  /** The items under each heading that is shown. */
+  sections() {
+    return this.page.locator("smart-groceries-card section").evaluateAll((sections) =>
+      sections.map((section) => [
+        section.querySelector("h2")?.textContent?.trim(),
+        [...section.querySelectorAll("li")].map((row) => row.textContent?.trim()),
+      ]),
+    );
+  }
+}
+
+export const test = base.extend<{ dashboard: Dashboard }>({
+  dashboard: [
+    async ({ page }, use) => {
+      const dashboard = new Dashboard(page);
+      await dashboard.open();
+      await use(dashboard);
+    },
+    { auto: true },
+  ],
+});
+export { expect } from "@playwright/test";

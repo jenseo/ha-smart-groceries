@@ -49,6 +49,18 @@ uv pip install -r requirements_dev.txt
 .venv/bin/pytest
 ```
 
+The card is in `card` and requires [Node.js](https://nodejs.org/). It is built for
+each release, so build it yourself to try it from the source code.
+
+```shell
+cd card
+npm ci
+npx playwright install chromium webkit
+npm test
+```
+
+`npm test` also builds the card. `npm run build` only builds it.
+
 See [the design document](docs/design.md) for decisions and the order of work.
 
 ## Credits

@@ -1,0 +1,128 @@
+import { expect, test, view } from "./card";
+
+const list = view([
+  { summary: "apples", section: "produce" },
+  { summary: "milk", section: "dairy" },
+  { summary: "bread", section: "bakery", completed: true },
+]);
+const checkedOff = (item: string, status: string) => [
+  "todo.update_item",
+  { entity_id: "todo.groceries", item: `uid-${item}`, status },
+];
+
+test("the checkbox checks an item off", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+
+  await expect.poll(() => dashboard.asked()).toEqual([checkedOff("apples", "completed")]);
+});
+
+test("a large area around the checkbox checks an item off too", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  const row = page.getByRole("listitem").filter({ hasText: "apples" });
+  const { height } = (await row.boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(48);
+
+  // The corners of 48 by 48 pixels, which is what a thumb needs.
+  await row.tap({ position: { x: 2, y: 2 } });
+  await expect.poll(() => dashboard.asked()).toHaveLength(1);
+  await row.tap({ position: { x: 46, y: height - 2 } });
+  await expect.poll(() => dashboard.asked()).toHaveLength(2);
+});
+
+test("tapping the rest of the row does nothing", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+  const row = page.getByRole("listitem").filter({ hasText: "apples" });
+  const { width, height } = (await row.boundingBox())!;
+
+  await page.getByText("apples").tap();
+  await row.tap({ position: { x: width - 4, y: height / 2 } });
+
+  expect(await dashboard.asked()).toEqual([]);
+  await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+});
+
+test("an item that could not be checked off is not shown as checked off", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await dashboard.fail("todo.update_item");
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+
+  await expect.poll(() => dashboard.asked()).toHaveLength(1);
+  await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+});
+
+test("items cannot be checked off if the list does not allow it", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list, {
+    states: { "todo.groceries": { state: "2", attributes: { supported_features: 1 } } },
+  });
+
+  await expect(page.getByRole("checkbox", { name: "apples" })).toBeDisabled();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "apples" })
+    .tap({ position: { x: 2, y: 2 } });
+  expect(await dashboard.asked()).toEqual([]);
+
+  await page.getByText("Checked off (1)").tap();
+  await expect(page.getByText("bread")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear" })).toHaveCount(0);
+});
+
+test("checked-off items are in a collapsed group, where they can be brought back", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await expect(page.getByText("milk")).toBeVisible();
+  await expect(page.getByText("bread")).toBeHidden();
+
+  await page.getByText("Checked off (1)").tap();
+  await expect(page.getByRole("checkbox", { name: "bread" })).toBeChecked();
+  await page.getByRole("checkbox", { name: "bread" }).tap();
+
+  await expect.poll(() => dashboard.asked()).toEqual([checkedOff("bread", "needs_action")]);
+});
+
+test("the group stays open when the list changes", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+  await page.getByText("Checked off (1)").tap();
+
+  await dashboard.send(
+    view([
+      { summary: "milk", section: "dairy", completed: true },
+      { summary: "bread", section: "bakery", completed: true },
+    ]),
+  );
+
+  await expect(page.getByText("Checked off (2)")).toBeVisible();
+  await expect(page.getByText("milk")).toBeVisible();
+});
+
+test("clearing the group asks first", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+  await page.getByText("Checked off (1)").tap();
+
+  await dashboard.set("answer", false);
+  await page.getByRole("button", { name: "Clear" }).tap();
+  await expect
+    .poll(() => dashboard.get("dialog"))
+    .toMatchObject({ title: "Clear checked-off items?", destructive: true });
+  expect(await dashboard.asked()).toEqual([]);
+
+  await dashboard.set("answer", true);
+  await page.getByRole("button", { name: "Clear" }).tap();
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([["todo.remove_completed_items", { entity_id: "todo.groceries" }]]);
+});
