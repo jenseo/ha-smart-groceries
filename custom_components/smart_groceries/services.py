@@ -47,7 +47,9 @@ SORT_SCHEMA = probatio.Schema(
 SERVICE_CORRECT_SECTION = "correct_section"
 CORRECT_SECTION_SCHEMA = probatio.Schema(
     {
-        probatio.Required(ATTR_PRODUCT): cv.string,
+        probatio.Required(ATTR_PRODUCT): probatio.All(
+            cv.string, str.strip, probatio.Length(min=1)
+        ),
         probatio.Required(ATTR_SECTION): cv.string,
         probatio.Required(ATTR_STORE): cv.string,
     }
@@ -166,7 +168,16 @@ def _find_section(store: ConfigSubentry, name: str, name_of_other: str) -> str:
             return section[CONF_ID]
     if name == name_of_other:
         return SECTION_OTHER
-    raise NotImplementedError
+    names = [section[CONF_NAME] for section in store.data[CONF_SECTIONS]]
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="section_not_found",
+        translation_placeholders={
+            "store": store.title,
+            "section": name,
+            "sections": ", ".join([*names, name_of_other]),
+        },
+    )
 
 
 def _find_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity:

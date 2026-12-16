@@ -7,24 +7,14 @@ import pytest
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.translation import async_get_translations
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import LIST, OTHER_LIST, add, items, restart, sort
+from .helpers import LIST, OTHER_LIST, add, items, message, restart, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-
-
-async def message(
-    hass: HomeAssistant, error: ServiceValidationError, language: str
-) -> str:
-    """Return an error as it is shown in a language."""
-    texts = await async_get_translations(hass, language, "exceptions", [DOMAIN])
-    text = texts[f"component.{DOMAIN}.exceptions.{error.translation_key}.message"]
-    return text.format(**error.translation_placeholders)
 
 
 @pytest.mark.usefixtures("stores")

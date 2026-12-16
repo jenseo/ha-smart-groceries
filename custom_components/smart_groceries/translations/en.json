@@ -53,6 +53,9 @@
     "no_stores": {
       "message": "There is no store to sort for. Add a store to Smart Groceries first."
     },
+    "section_not_found": {
+      "message": "{store} has no section named {section}. Choose one of these: {sections}."
+    },
     "store_not_found": {
       "message": "There is no store named {store}."
     }

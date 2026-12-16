@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -11,6 +12,7 @@ from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from homeassistant.exceptions import ServiceValidationError
 
 LIST = "todo.groceries"
 OTHER_LIST = "todo.summer_house"
@@ -77,3 +79,12 @@ async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
     del hass.data[DATA_KNOWLEDGE]
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
+
+
+async def message(
+    hass: HomeAssistant, error: ServiceValidationError, language: str
+) -> str:
+    """Return an error as it is shown in a language."""
+    texts = await async_get_translations(hass, language, "exceptions", [DOMAIN])
+    text = texts[f"component.{DOMAIN}.exceptions.{error.translation_key}.message"]
+    return text.format(**error.translation_placeholders)

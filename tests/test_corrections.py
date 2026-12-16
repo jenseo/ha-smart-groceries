@@ -2,11 +2,13 @@
 
 from typing import TYPE_CHECKING, Any
 
+import probatio
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, correct, items, restart, sort
+from .helpers import add, correct, items, message, restart, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -106,3 +108,44 @@ async def test_a_correction_to_other_is_remembered(
     await hass.async_block_till_done()
     await correct(hass, "soap", "Dairy", store="Village Shop")
     assert saved_section() == "other"
+
+
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    ("language", "section", "store", "expected"),
+    [
+        ("en", "Dairy", "Corner Shpo", "There is no store named Corner Shpo."),
+        ("sv", "Dairy", "Corner Shpo", "Det finns ingen butik som heter Corner Shpo."),
+        (
+            "en",
+            "Diary",
+            "Corner Shop",
+            "Corner Shop has no section named Diary. "
+            "Choose one of these: Fruit and vegetables, Bakery, Dairy, Other.",
+        ),
+        (
+            "sv",
+            "Mejeri",
+            "Corner Shop",
+            "Corner Shop har ingen avdelning som heter Mejeri. "
+            "Välj någon av dessa: Fruit and vegetables, Bakery, Dairy, Övrigt.",
+        ),
+    ],
+)
+async def test_unknown_store_or_section_is_explained(
+    hass: HomeAssistant, language: str, section: str, store: str, expected: str
+) -> None:
+    """The message names what is wrong, and which sections there are."""
+    hass.config.language = language
+
+    with pytest.raises(ServiceValidationError) as error:
+        await correct(hass, "oat milk", section, store=store)
+
+    assert await message(hass, error.value, language) == expected
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_product_is_needed(hass: HomeAssistant) -> None:
+    """A template can turn out empty, and then there is nothing to remember."""
+    with pytest.raises(probatio.Invalid):
+        await correct(hass, " ", "Dairy")
