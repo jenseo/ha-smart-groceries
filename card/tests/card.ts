@@ -101,7 +101,9 @@ export class Dashboard {
     return this.page.locator("smart-groceries-card section").evaluateAll((sections) =>
       sections.map((section) => [
         section.querySelector("h2")?.textContent?.trim(),
-        [...section.querySelectorAll("li")].map((row) => row.textContent?.trim()),
+        [...section.querySelectorAll("li")].map(
+          (row) => row.querySelector("span")?.textContent,
+        ),
       ]),
     );
   }

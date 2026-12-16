@@ -68,7 +68,7 @@ test("the only store is shown without a menu", async ({ dashboard, page }) => {
   await dashboard.show(view(items, { stores: [stores[0]] }));
 
   await expect(page.getByText("Corner Shop")).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveCount(0);
 });
 
 test("a list that is not in order can be sorted for the store that is shown", async ({
