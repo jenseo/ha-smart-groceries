@@ -26,6 +26,7 @@ from .const import (
     SUBENTRY_STORE,
 )
 from .products import product_key
+from .sections import SECTION_OTHER, async_section_names
 from .storage import (
     DATA_KNOWLEDGE,
     async_remember_correction,
@@ -97,8 +98,9 @@ async def _async_sort(call: ServiceCall) -> None:
 async def _async_correct_section(call: ServiceCall) -> None:
     """Remember which section a product belongs to in a store."""
     hass = call.hass
+    name_of_other = (await async_section_names(hass))[SECTION_OTHER]
     store = _find_store(hass, call.data[ATTR_STORE])
-    section_id = _find_section(store, call.data[ATTR_SECTION])
+    section_id = _find_section(store, call.data[ATTR_SECTION], name_of_other)
     product = product_key(call.data[ATTR_PRODUCT])
     await async_remember_correction(hass, store.subentry_id, product, section_id)
 
@@ -157,13 +159,14 @@ def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:
     )
 
 
-def _find_section(store: ConfigSubentry, name: str) -> str:
+def _find_section(store: ConfigSubentry, name: str, name_of_other: str) -> str:
     """Find the id of a section in a store by name."""
-    return next(
-        section[CONF_ID]
-        for section in store.data[CONF_SECTIONS]
-        if section[CONF_NAME] == name
-    )
+    for section in store.data[CONF_SECTIONS]:
+        if section[CONF_NAME] == name:
+            return section[CONF_ID]
+    if name == name_of_other:
+        return SECTION_OTHER
+    raise NotImplementedError
 
 
 def _find_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity:

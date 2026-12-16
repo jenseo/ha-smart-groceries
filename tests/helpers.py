@@ -2,11 +2,14 @@
 
 from typing import TYPE_CHECKING
 
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.smart_groceries.const import DOMAIN
+from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 LIST = "todo.groceries"
@@ -65,3 +68,12 @@ async def correct(
         {"product": product, "section": section, "store": store},
         blocking=True,
     )
+
+
+async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Start Smart Groceries again with only what is on disk."""
+    await hass.config_entries.async_unload(entry.entry_id)
+    hass.config.components.remove(DOMAIN)
+    del hass.data[DATA_KNOWLEDGE]
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()

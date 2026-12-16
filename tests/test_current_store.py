@@ -8,12 +8,10 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
-from homeassistant.setup import async_setup_component
 
 from custom_components.smart_groceries.const import DOMAIN
-from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 
-from .helpers import LIST, OTHER_LIST, add, items, sort
+from .helpers import LIST, OTHER_LIST, add, items, restart, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -27,15 +25,6 @@ async def message(
     texts = await async_get_translations(hass, language, "exceptions", [DOMAIN])
     text = texts[f"component.{DOMAIN}.exceptions.{error.translation_key}.message"]
     return text.format(**error.translation_placeholders)
-
-
-async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Start Smart Groceries again with only what is on disk."""
-    await hass.config_entries.async_unload(entry.entry_id)
-    hass.config.components.remove(DOMAIN)
-    del hass.data[DATA_KNOWLEDGE]
-    assert await async_setup_component(hass, DOMAIN, {})
-    await hass.async_block_till_done()
 
 
 @pytest.mark.usefixtures("stores")

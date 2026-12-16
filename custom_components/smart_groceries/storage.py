@@ -7,6 +7,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .sections import SECTION_OTHER
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -77,7 +78,10 @@ async def async_remember_correction(
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget what refers to stores and sections that no longer exist."""
     section_ids = {
-        store.subentry_id: {section["id"] for section in store.data[CONF_SECTIONS]}
+        store.subentry_id: {
+            SECTION_OTHER,
+            *(section["id"] for section in store.data[CONF_SECTIONS]),
+        }
         for store in entry.get_subentries_of_type(SUBENTRY_STORE)
     }
     knowledge = hass.data[DATA_KNOWLEDGE]

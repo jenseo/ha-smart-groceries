@@ -17,28 +17,13 @@ from homeassistant.helpers.selector import (
     ObjectSelectorField,
     TextSelector,
 )
-from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.ulid import ulid_now
 
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .sections import SECTION_OTHER, SUGGESTED_SECTIONS, async_section_names
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
-
-SUGGESTED_SECTIONS = (
-    "produce",
-    "bread",
-    "meat_fish",
-    "dairy",
-    "pantry",
-    "frozen",
-    "snacks_drinks",
-    "household_hygiene",
-)
-"""Common sections in a common order. Their names are in the translations."""
-
-SECTION_OTHER = "other"
-"""Every store ends with this one, so it cannot be added."""
 
 
 class SectionsSelector(ObjectSelector):
@@ -112,7 +97,7 @@ class StoreFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Add a store, starting with common sections."""
-        section_names = await self._async_section_names()
+        section_names = await async_section_names(self.hass)
         if user_input is None:
             suggested = [{CONF_NAME: section_names[key]} for key in SUGGESTED_SECTIONS]
             return self._show_store("user", {CONF_SECTIONS: suggested})
@@ -137,7 +122,7 @@ class StoreFlow(ConfigSubentryFlow):
                 "reconfigure",
                 {CONF_NAME: store.title, CONF_SECTIONS: store.data[CONF_SECTIONS]},
             )
-        section_names = await self._async_section_names()
+        section_names = await async_section_names(self.hass)
         name, sections = _clean_up(user_input)
         other_stores = [
             other_store
@@ -167,17 +152,6 @@ class StoreFlow(ConfigSubentryFlow):
             data_schema=self.add_suggested_values_to_schema(STORE_SCHEMA, filled_in),
             errors=errors,
         )
-
-    async def _async_section_names(self) -> dict[str, str]:
-        """Return the names of common sections and "Other" in the user's language."""
-        names = await async_get_translations(
-            self.hass, self.hass.config.language, "selector", [DOMAIN]
-        )
-        prefix = f"component.{DOMAIN}.selector.section_names.options"
-        return {
-            key: names[f"{prefix}.{key}"]
-            for key in (*SUGGESTED_SECTIONS, SECTION_OTHER)
-        }
 
 
 def _clean_up(user_input: dict[str, Any]) -> tuple[str, list[dict[str, str]]]:
