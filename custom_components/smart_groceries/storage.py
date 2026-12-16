@@ -7,7 +7,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
-from .links import all_spellings
+from .links import all_spellings, section_of
 from .sections import SECTION_OTHER
 
 if TYPE_CHECKING:
@@ -108,7 +108,11 @@ async def async_forget_link(hass: HomeAssistant, spelling: str) -> None:
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Forget what refers to stores and sections that no longer exist."""
+    """
+    Forget what refers to stores and sections that no longer exist.
+
+    Links are kept, since they are about products and not stores.
+    """
     section_ids = {
         store.subentry_id: {
             SECTION_OTHER,
@@ -117,12 +121,16 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
         for store in entry.get_subentries_of_type(SUBENTRY_STORE)
     }
     knowledge = hass.data[DATA_KNOWLEDGE]
+    links = knowledge["links"]
     remaining = {
         store_id: StoreKnowledge(
             corrections={
                 product: section_id
                 for product, section_id in store["corrections"].items()
-                if section_id in section_ids[store_id]
+                # The section in use may be that of a linked spelling. If it is gone,
+                # the product goes to "Other" and not to a section the link hid.
+                if {section_id, section_of(store["corrections"], links, product)}
+                <= section_ids[store_id]
             }
         )
         for store_id, store in knowledge["stores"].items()

@@ -1,13 +1,16 @@
 """Linking two spellings to the same product."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 
-from .helpers import add, correct, items, link, message, sort, unlink
+from custom_components.smart_groceries.const import DOMAIN
+
+from .helpers import add, correct, items, link, message, restart, sort, unlink
 
 if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 
@@ -226,3 +229,54 @@ async def test_undoing_a_link_that_does_not_exist_is_explained(
         await unlink(hass, "tomato")
 
     assert await message(hass, error.value, language) == expected
+
+
+async def test_links_and_undone_links_survive_a_restart(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """They are saved right away."""
+    await link(hass, "oat drink", "milk")
+    await link(hass, "ice cream", "milk")
+    await unlink(hass, "ice cream")
+    await add(hass, "candles", "ice cream", "oat drink")
+
+    await restart(hass, stores)
+    await sort(hass)
+
+    assert await items(hass) == ["oat drink", "candles", "ice cream"]
+
+
+async def test_files_without_links_can_be_loaded(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """They were saved before spellings could be linked."""
+    del hass_storage[DOMAIN]["data"]["links"]
+    await restart(hass, stores)
+    await add(hass, "candles", "oat drink")
+
+    await link(hass, "oat drink", "milk")
+    await sort(hass)
+
+    assert await items(hass) == ["oat drink", "candles"]
+
+
+async def test_linked_products_in_a_removed_section_go_to_other(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """A section that the link hid does not suddenly count."""
+    await correct(hass, "tomato", "Dairy")
+    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await link(hass, "tomatoes", "tomato")
+    await add(hass, "tomatoes", "tomato", "bread")
+    store = stores.subentries["corner-shop"]
+    remaining = [
+        section for section in store.data["sections"] if section["name"] != "Dairy"
+    ]
+
+    hass.config_entries.async_update_subentry(
+        stores, store, data={"sections": remaining}
+    )
+    await hass.async_block_till_done()
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "tomatoes", "tomato"]
