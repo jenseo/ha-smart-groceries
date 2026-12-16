@@ -72,6 +72,16 @@ async def correct(
     )
 
 
+async def link(hass: HomeAssistant, spelling: str, product: str) -> None:
+    """Link a spelling to the product it means."""
+    await hass.services.async_call(
+        DOMAIN,
+        "link_spelling",
+        {"spelling": spelling, "product": product},
+        blocking=True,
+    )
+
+
 async def restart(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Start Smart Groceries again with only what is on disk."""
     await hass.config_entries.async_unload(entry.entry_id)

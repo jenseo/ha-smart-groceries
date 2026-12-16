@@ -101,6 +101,20 @@
         }
       }
     },
+    "link_spelling": {
+      "name": "Link spelling",
+      "description": "Makes a spelling count as a product, such as \"tomatoes\" as \"tomato\", in all stores. The text on your lists is not changed.",
+      "fields": {
+        "spelling": {
+          "name": "Spelling",
+          "description": "The spelling to link. Capitals, hyphens and amounts do not matter."
+        },
+        "product": {
+          "name": "Product",
+          "description": "The product it means. If both have a section in a store, the section of this one is used."
+        }
+      }
+    },
     "sort": {
       "name": "Sort list",
       "description": "Sorts a to-do list in the order you walk through a store. Items in the same section are in alphabetical order, and items without a known section go last.",

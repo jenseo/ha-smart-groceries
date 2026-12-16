@@ -3,6 +3,9 @@
     "correct_section": {
       "service": "mdi:shape"
     },
+    "link_spelling": {
+      "service": "mdi:link-variant"
+    },
     "sort": {
       "service": "mdi:sort"
     }

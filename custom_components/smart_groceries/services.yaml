@@ -12,6 +12,16 @@ correct_section:
       required: true
       selector:
         text:
+link_spelling:
+  fields:
+    spelling:
+      required: true
+      selector:
+        text:
+    product:
+      required: true
+      selector:
+        text:
 sort:
   fields:
     entity_id:

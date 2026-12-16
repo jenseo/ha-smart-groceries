@@ -36,6 +36,14 @@ class Knowledge(TypedDict):
     By registry id, so that lists can be renamed. Lists without one use the entity id.
     """
 
+    links: dict[str, str]
+    """
+    Product key of a spelling to the product key it was linked to, for all stores.
+
+    That one can be linked in turn. Kept as the user made them, so that each link can
+    be undone on its own.
+    """
+
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
 
@@ -48,10 +56,13 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
 
 async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
     """Load what is remembered so far."""
-    # Files from before current stores were remembered do not have them.
-    return Knowledge(stores={}, current_stores={}) | (
-        await _storage(hass).async_load() or {}
-    )
+    # Older files do not have everything that is remembered now.
+    return _nothing() | (await _storage(hass).async_load() or {})
+
+
+def _nothing() -> Knowledge:
+    """Return what is remembered before anything is learned."""
+    return Knowledge(stores={}, current_stores={}, links={})
 
 
 async def async_remember_current_store(
@@ -72,6 +83,14 @@ async def async_remember_correction(
     store = knowledge["stores"].setdefault(store_id, StoreKnowledge(corrections={}))
     if store["corrections"].get(product) != section_id:
         store["corrections"][product] = section_id
+        await _storage(hass).async_save(knowledge)
+
+
+async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) -> None:
+    """Remember that a spelling means a product, instead of any earlier one."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    if knowledge["links"].get(spelling) != product:
+        knowledge["links"][spelling] = product
         await _storage(hass).async_save(knowledge)
 
 
@@ -114,5 +133,5 @@ async def async_forget_everything(hass: HomeAssistant) -> None:
     """Forget everything, also on disk."""
     # Not loaded if the integration was disabled when Home Assistant started.
     if DATA_KNOWLEDGE in hass.data:
-        hass.data[DATA_KNOWLEDGE] = Knowledge(stores={}, current_stores={})
+        hass.data[DATA_KNOWLEDGE] = _nothing()
     await _storage(hass).async_remove()

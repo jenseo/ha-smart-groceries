@@ -20,21 +20,26 @@ from .alphabet import alphabetical_key
 from .const import (
     ATTR_PRODUCT,
     ATTR_SECTION,
+    ATTR_SPELLING,
     ATTR_STORE,
     CONF_SECTIONS,
     DOMAIN,
     SUBENTRY_STORE,
 )
+from .links import linked_product
 from .products import product_key
 from .sections import SECTION_OTHER, async_section_names
 from .storage import (
     DATA_KNOWLEDGE,
     async_remember_correction,
     async_remember_current_store,
+    async_remember_link,
 )
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
+
+PRODUCT = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
 SERVICE_SORT = "sort"
 SORT_SCHEMA = probatio.Schema(
@@ -47,11 +52,17 @@ SORT_SCHEMA = probatio.Schema(
 SERVICE_CORRECT_SECTION = "correct_section"
 CORRECT_SECTION_SCHEMA = probatio.Schema(
     {
-        probatio.Required(ATTR_PRODUCT): probatio.All(
-            cv.string, str.strip, probatio.Length(min=1)
-        ),
+        probatio.Required(ATTR_PRODUCT): PRODUCT,
         probatio.Required(ATTR_SECTION): cv.string,
         probatio.Required(ATTR_STORE): cv.string,
+    }
+)
+
+SERVICE_LINK_SPELLING = "link_spelling"
+LINK_SPELLING_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_SPELLING): PRODUCT,
+        probatio.Required(ATTR_PRODUCT): PRODUCT,
     }
 )
 
@@ -65,6 +76,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_CORRECT_SECTION,
         _async_correct_section,
         CORRECT_SECTION_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_LINK_SPELLING, _async_link_spelling, LINK_SPELLING_SCHEMA
     )
 
 
@@ -80,12 +94,13 @@ async def _async_sort(call: ServiceCall) -> None:
     position = {
         section["id"]: index for index, section in enumerate(store.data[CONF_SECTIONS])
     }
-    knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
-    corrections = knowledge["corrections"] if knowledge else {}
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    store_knowledge = knowledge["stores"].get(store.subentry_id)
+    corrections = store_knowledge["corrections"] if store_knowledge else {}
 
     def sort_key(item: TodoItem) -> tuple[int, Any]:
         """Sort by section, with unknown items last, and then by product."""
-        key = product_key(item.summary or "")
+        key = linked_product(knowledge["links"], product_key(item.summary or ""))
         section = position.get(corrections.get(key), len(position))
         return section, alphabetical_key(key, hass.config.language)
 
@@ -105,6 +120,13 @@ async def _async_correct_section(call: ServiceCall) -> None:
     section_id = _find_section(store, call.data[ATTR_SECTION], name_of_other)
     product = product_key(call.data[ATTR_PRODUCT])
     await async_remember_correction(hass, store.subentry_id, product, section_id)
+
+
+async def _async_link_spelling(call: ServiceCall) -> None:
+    """Remember that a spelling means a product, in all stores."""
+    spelling = product_key(call.data[ATTR_SPELLING])
+    product = product_key(call.data[ATTR_PRODUCT])
+    await async_remember_link(call.hass, spelling, product)
 
 
 def _is_left_to_buy(item: TodoItem) -> bool:

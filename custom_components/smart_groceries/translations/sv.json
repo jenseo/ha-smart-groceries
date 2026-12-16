@@ -101,6 +101,20 @@
         }
       }
     },
+    "link_spelling": {
+      "name": "Länka stavning",
+      "description": "Gör att en stavning räknas som en produkt, till exempel \"tomater\" som \"tomat\", i alla butiker. Texten på dina listor ändras inte.",
+      "fields": {
+        "spelling": {
+          "name": "Stavning",
+          "description": "Stavningen du vill länka. Stora bokstäver, bindestreck och mängder spelar ingen roll."
+        },
+        "product": {
+          "name": "Produkt",
+          "description": "Produkten den betyder. Om båda har en avdelning i en butik används den här produktens."
+        }
+      }
+    },
     "sort": {
       "name": "Sortera lista",
       "description": "Sorterar en att göra-lista i den ordning du går genom butiken. Varor på samma avdelning står i bokstavsordning, och varor utan känd avdelning hamnar sist.",
