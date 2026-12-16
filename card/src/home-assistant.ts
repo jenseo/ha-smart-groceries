@@ -35,9 +35,9 @@ export interface HomeAssistant {
 export const CAN_DELETE_ITEMS = 2;
 export const CAN_UPDATE_ITEMS = 4;
 
-/** What callWS throws. */
+/** What callWS throws. Without a message if the connection was lost. */
 export interface HomeAssistantError {
-  message: string;
+  message?: string;
   translation_domain?: string;
   translation_key?: string;
   translation_placeholders?: Record<string, string>;

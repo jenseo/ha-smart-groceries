@@ -61,6 +61,9 @@ test("a card without a to-do list explains what is missing", async ({ page }) =>
   expect(await mistake()).toBe("Choose a to-do list");
   expect(await mistake("light.hall")).toBe("Choose a to-do list");
   expect(await mistake("todo.groceries")).toBeUndefined();
+
+  await page.evaluate(() => (document.documentElement.lang = "sv"));
+  expect(await mistake()).toBe("Välj en att göra-lista");
 });
 
 test("Home Assistant's components are loaded if no other card has done it", async ({

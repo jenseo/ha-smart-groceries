@@ -34,7 +34,8 @@ class Knowledge(TypedDict):
 
     current_stores: dict[str, str]
     """
-    List to the subentry id of the store it was last sorted for.
+    List to the subentry id of the store it was last sorted for, or that was last
+    chosen in the card if the list cannot be reordered.
 
     By registry id, so that lists can be renamed. Lists without one use the entity id.
     """
@@ -78,7 +79,7 @@ def _nothing() -> Knowledge:
 async def async_remember_current_store(
     hass: HomeAssistant, list_id: str, store_id: str
 ) -> None:
-    """Remember which store a list was last sorted for."""
+    """Remember the current store of a list."""
     knowledge = hass.data[DATA_KNOWLEDGE]
     if knowledge["current_stores"].get(list_id) != store_id:
         knowledge["current_stores"][list_id] = store_id

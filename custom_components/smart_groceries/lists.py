@@ -1,5 +1,7 @@
 """What stores mean for a list: which one is current, and the order of the items."""
 
+import asyncio
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.todo import (
@@ -11,6 +13,7 @@ from homeassistant.components.todo import (
 from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ID
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.util.hass_dict import HassKey
 
 from .alphabet import alphabetical_key
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
@@ -25,16 +28,25 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
     from homeassistant.core import HomeAssistant
 
+DATA_SORT_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(
+    f"{DOMAIN}_sort_locks"
+)
+"""By list, so that sorting it twice at the same time does not mix the orders."""
+
 
 async def async_sort_for(
     hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry
 ) -> None:
     """Sort a list for a store, which becomes its current store."""
-    current = list(entity.todo_items)
-    next_to_buy = iter(in_store_order(hass, store, filter(is_left_to_buy, current)))
-    wanted = [next(next_to_buy) if is_left_to_buy(item) else item for item in current]
-    await _async_reorder(entity, current, wanted)
-    await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+    locks = hass.data.setdefault(DATA_SORT_LOCKS, defaultdict(asyncio.Lock))
+    async with locks[list_id(entity)]:
+        current = list(entity.todo_items)
+        next_to_buy = iter(in_store_order(hass, store, filter(is_left_to_buy, current)))
+        wanted = [
+            next(next_to_buy) if is_left_to_buy(item) else item for item in current
+        ]
+        await _async_reorder(entity, current, wanted)
+        await async_remember_current_store(hass, list_id(entity), store.subentry_id)
 
 
 def in_store_order(
@@ -116,12 +128,23 @@ def list_id(entity: TodoListEntity) -> str:
 def get_current_store(
     hass: HomeAssistant, entity: TodoListEntity
 ) -> ConfigSubentry | None:
-    """Return the store a list was last sorted for, or the only one there is."""
+    """
+    Return the store a list was last sorted for, or the only one there is.
+
+    If the list cannot be reordered, it is the one that was last chosen in the card.
+    """
     stores = get_stores(hass)
     if len(stores) == 1:
         return stores[0]
     current = hass.data[DATA_KNOWLEDGE]["current_stores"].get(list_id(entity))
-    return next((store for store in stores if store.subentry_id == current), None)
+    return get_store(hass, current) if current else None
+
+
+def get_store(hass: HomeAssistant, store_id: str) -> ConfigSubentry | None:
+    """Return a store by id, if it still exists."""
+    return next(
+        (store for store in get_stores(hass) if store.subentry_id == store_id), None
+    )
 
 
 def find_current_store(hass: HomeAssistant, entity: TodoListEntity) -> ConfigSubentry:

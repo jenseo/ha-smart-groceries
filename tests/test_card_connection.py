@@ -1,5 +1,6 @@
 """What the card is told about a list, and what it can ask for."""
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -347,3 +348,25 @@ async def test_choosing_a_store_that_was_just_removed_is_explained(
     answer = await card.use_store("gone")
 
     assert answer["error"]["message"] == "That store no longer exists"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_store_chosen_last_is_used_when_sorting_is_slow(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another store can be chosen, here or by someone else, before it is done."""
+    for product in ("candles", "milk", "bread"):
+        await correct(hass, product, "Stalls", store="Market")
+    await add(hass, "apples", "candles", "bananas", "milk", "bread")
+    move = LocalTodoListEntity.async_move_todo_item
+
+    async def move_slowly(*args: Any) -> None:
+        """Move an item like a list on the internet does."""
+        await asyncio.sleep(0.001)
+        await move(*args)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", move_slowly)
+
+    await asyncio.gather(sort(hass, store="Market"), sort(hass, store="Corner Shop"))
+
+    assert await items(hass) == ["apples", "bananas", "bread", "milk", "candles"]

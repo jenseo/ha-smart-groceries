@@ -47,6 +47,22 @@ test("a problem is explained in the user's language", async ({ dashboard, page }
     .toEqual(["Den butiken finns inte längre"]);
 });
 
+test("a lost connection is explained", async ({ dashboard, page }) => {
+  await dashboard.show(view(items, { needs_sorting: true }));
+  // This is what Home Assistant's connection throws, unlike other problems.
+  await dashboard.fail("smart_groceries/list/use_store", {
+    type: "result",
+    success: false,
+    error: { code: 3, message: "Connection lost" },
+  });
+
+  await page.getByRole("button", { name: "Sort" }).tap();
+
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["There is no connection to Home Assistant."]);
+});
+
 test("the only store is shown without a menu", async ({ dashboard, page }) => {
   const { stores } = view(items);
   await dashboard.show(view(items, { stores: [stores[0]] }));

@@ -37,7 +37,7 @@ export class SmartGroceriesCard extends LitElement {
   /** Undefined until the integration has answered. */
   @state() private _view?: ListView | "not_available";
 
-  @state() private _sorting = false;
+  @state() private _switching = false;
 
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
@@ -62,7 +62,10 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   setConfig(config: CardConfig): void {
-    if (!isTodoList(config.entity)) throw new Error("Choose a to-do list");
+    if (!isTodoList(config.entity)) {
+      // Home Assistant has not told the card which language to use yet.
+      throw new Error(textsIn(document.documentElement.lang).choose_list);
+    }
     if (config.entity !== this._config?.entity) this._stopFollowingList();
     this._config = config;
   }
@@ -152,7 +155,7 @@ export class SmartGroceriesCard extends LitElement {
         view.needs_sorting
           ? html`<ha-button
               appearance="filled"
-              .disabled=${this._sorting}
+              .disabled=${this._switching}
               @click=${() => this._useStore(store.id)}
             >
               <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
@@ -262,7 +265,7 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Sort the list for a store, which then is the one that is shown. */
   private async _useStore(store: string): Promise<void> {
-    this._sorting = true;
+    this._switching = true;
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/use_store",
@@ -272,7 +275,7 @@ export class SmartGroceriesCard extends LitElement {
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     } finally {
-      this._sorting = false;
+      this._switching = false;
     }
   }
 
@@ -290,7 +293,7 @@ export class SmartGroceriesCard extends LitElement {
     }
     this.dispatchEvent(
       new CustomEvent("hass-notification", {
-        detail: { message: message || error.message },
+        detail: { message: message || error.message || this._texts.no_connection },
         bubbles: true,
         composed: true,
       }),

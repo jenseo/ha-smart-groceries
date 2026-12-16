@@ -21,6 +21,7 @@ from .lists import (
     find_list,
     get_current_store,
     get_list,
+    get_store,
     get_stores,
     in_store_order,
     is_in_store_order,
@@ -87,10 +88,7 @@ async def _async_use_store(
 ) -> None:
     """Make a store the current one of a list, and sort the list if possible."""
     entity = find_list(hass, msg[CONF_ENTITY_ID])
-    store = next(
-        (store for store in get_stores(hass) if store.subentry_id == msg[ATTR_STORE]),
-        None,
-    )
+    store = get_store(hass, msg[ATTR_STORE])
     if store is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="store_removed"
