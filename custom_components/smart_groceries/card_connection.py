@@ -136,10 +136,7 @@ async def _async_move_item(
     before = await async_remember_correction(
         hass, store.subentry_id, product_key(msg[ATTR_ITEM]), msg[ATTR_SECTION]
     )
-    # Someone else can have switched store, which this should not change back.
-    await async_sort_after_change(
-        hass, entity, get_current_store(hass, entity) or store
-    )
+    await _async_sort_after_move(hass, entity, store)
     connection.send_result(msg[CONF_ID], {ATTR_BEFORE: before})
 
 
@@ -162,11 +159,16 @@ async def _async_undo_move(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
-    # Someone else can have switched store, which this should not change back.
-    await async_sort_after_change(
-        hass, entity, get_current_store(hass, entity) or store
-    )
+    await _async_sort_after_move(hass, entity, store)
     connection.send_result(msg[CONF_ID])
+
+
+async def _async_sort_after_move(
+    hass: HomeAssistant, entity: TodoListEntity, shown: ConfigSubentry
+) -> None:
+    """Sort for the current store, which someone else can just have switched."""
+    store = get_current_store(hass, entity) or shown
+    await async_sort_after_change(hass, entity, store)
 
 
 def _check_may_change(
