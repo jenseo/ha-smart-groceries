@@ -1,16 +1,58 @@
 # Smart Groceries
 
-A Home Assistant integration that sorts the to-do list you already have in the
-order you walk through a store.
+Sort the shopping list you already have in Home Assistant in the order you walk
+through the store.
 
-**In early development. Not ready to install.**
+> [!WARNING]
+> In early development. Nothing below works yet, and it is not ready to install.
+> This describes what we are building.
 
-Started from [integration_blueprint](https://github.com/ludeeus/integration_blueprint) (MIT).
+## The idea
+
+Choose your store, tap sort, and your list follows your route through the shop.
+
+- **Keeps your list.** Works with your existing Home Assistant to-do list.
+  Remove the integration and your list is still there.
+- **One order per store.** You decide which sections a store has and in which
+  order you pass them.
+- **Learns from you.** Drag an item to the right section and choose whether to
+  remember it for that store.
+- **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
+- **English and Swedish** from the start.
+
+## Do I need AI?
+
+No. AI is optional and only saves you some work in the beginning.
+
+Without AI, new items start under "Other". Move an item to the right section
+once, choose to remember it, and it is sorted automatically in that store from
+then on.
+
+| | Without AI | With AI |
+| --- | --- | --- |
+| Items you have placed before | Sorted automatically | Sorted automatically |
+| New items | You place them once | AI suggests a section |
+| Capitals, spaces and hyphens | Handled | Handled |
+| Different spellings, such as tomato and tomatoes | You link them once | AI suggests the link |
+
+With AI, you use a provider you have connected to Home Assistant through
+[AI Task](https://www.home-assistant.io/integrations/ai_task/). The names of new
+items, your sections, and similar items or earlier corrections are sent to that
+provider. Your own choices always win over the AI's.
 
 ## Development
+
+Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```shell
 uv venv --python 3.14
 uv pip install -r requirements_dev.txt
 .venv/bin/pytest
 ```
+
+See [the design document](docs/design.md) for decisions and the order of work.
+
+## Credits
+
+Started from
+[integration_blueprint](https://github.com/ludeeus/integration_blueprint) (MIT).
