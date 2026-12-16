@@ -1,9 +1,9 @@
-"""Adding stores in the setup screens."""
+"""Adding, editing and removing stores in the setup screens."""
 
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.smart_groceries.const import DOMAIN
@@ -34,14 +34,35 @@ async def open_add_store(hass: HomeAssistant, entry: ConfigEntry) -> SubentryFlo
     return result
 
 
+async def open_edit_store(
+    hass: HomeAssistant, entry: ConfigEntry, store_id: str = "corner-shop"
+) -> SubentryFlowResult:
+    """Open the screen for editing a store."""
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "store"),
+        context={"source": SOURCE_RECONFIGURE, "subentry_id": store_id},
+    )
+    assert result["type"] is FlowResultType.FORM
+    return result
+
+
+async def save(
+    hass: HomeAssistant,
+    screen: SubentryFlowResult,
+    name: str,
+    sections: list[dict[str, Any]],
+) -> SubentryFlowResult:
+    """Save the screen with these rows of sections."""
+    return await hass.config_entries.subentries.async_configure(
+        screen["flow_id"], {"name": name, "sections": sections}
+    )
+
+
 async def submit(
     hass: HomeAssistant, screen: SubentryFlowResult, name: str, *sections: str
 ) -> SubentryFlowResult:
     """Fill in the screen and save."""
-    return await hass.config_entries.subentries.async_configure(
-        screen["flow_id"],
-        {"name": name, "sections": [{"name": section} for section in sections]},
-    )
+    return await save(hass, screen, name, [{"name": section} for section in sections])
 
 
 def filled_in(screen: SubentryFlowResult) -> dict[str, Any]:
@@ -196,3 +217,30 @@ async def test_other_cannot_be_added_as_a_section(
     result = await submit(hass, screen, "Corner Shop", "Dairy", "Bakery")
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_renaming_keeps_what_is_known(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Products follow a section to its new name, and a store to its."""
+    await add(hass, "milk", "candles", "bread", "apples")
+    screen = await open_edit_store(hass, stores)
+    assert filled_in(screen)["name"] == "Corner Shop"
+    produce, bakery, dairy = filled_in(screen)["sections"]
+
+    result = await save(
+        hass,
+        screen,
+        "Village Shop",
+        [produce, bakery | {"name": "Bread"}, dairy | {"name": "Milk and cheese"}],
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert saved_stores(stores) == {
+        "Village Shop": ["Fruit and vegetables", "Bread", "Milk and cheese"],
+        "Market": ["Stalls"],
+    }
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["apples", "bread", "milk", "candles"]

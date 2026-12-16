@@ -17,12 +17,21 @@
         "store_name_in_use": "There is already a store with that name. Choose another one."
       },
       "initiate_flow": {
-        "user": "Add store"
+        "user": "Add store",
+        "reconfigure": "Edit store"
       },
       "step": {
         "user": {
           "title": "Add store",
           "description": "Put the sections in the order you walk through the store. Items without a known section always go last, under \"Other\".",
+          "data": {
+            "name": "Name",
+            "sections": "Sections"
+          }
+        },
+        "reconfigure": {
+          "title": "Edit store",
+          "description": "Put the sections in the order you walk through the store. What has been learned follows a section that is renamed or moved. If you remove a section, its items go under \"Other\".",
           "data": {
             "name": "Name",
             "sections": "Sections"

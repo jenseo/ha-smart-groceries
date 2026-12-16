@@ -1,17 +1,12 @@
 """Sorting a real local to-do list with the sort action."""
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.setup import async_setup_component
-from pytest_homeassistant.common import MockConfigEntry
-
-from custom_components.smart_groceries.const import DOMAIN
 
 from .helpers import LIST, OTHER_LIST, add, items, set_up_list, sort
 
@@ -23,62 +18,6 @@ if TYPE_CHECKING:
 async def other_list(hass: HomeAssistant) -> None:
     """Set up a second list."""
     await set_up_list(hass, "Summer house", "summer_house")
-
-
-@pytest.fixture
-async def stores(
-    hass: HomeAssistant,
-    hass_storage: dict[str, Any],
-    todo_list: None,  # noqa: ARG001
-) -> None:
-    """Set up a store with some known products, and a new one without."""
-    hass_storage[DOMAIN] = {
-        "version": 1,
-        "key": DOMAIN,
-        "data": {
-            "stores": {
-                "corner-shop": {
-                    "corrections": {
-                        "apples": "produce",
-                        "bananas": "produce",
-                        "bread": "bakery",
-                        "cheese": "a-section-since-removed",
-                        "milk": "dairy",
-                    }
-                }
-            }
-        },
-    }
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Smart Groceries",
-        subentries_data=[
-            {
-                "subentry_id": "corner-shop",
-                "subentry_type": "store",
-                "title": "Corner Shop",
-                "unique_id": None,
-                "data": {
-                    "sections": [
-                        {"id": "produce", "name": "Fruit and vegetables"},
-                        {"id": "bakery", "name": "Bakery"},
-                        {"id": "dairy", "name": "Dairy"},
-                    ]
-                },
-            },
-            {
-                "subentry_id": "market",
-                "subentry_type": "store",
-                "title": "Market",
-                "unique_id": None,
-                "data": {"sections": [{"id": "stalls", "name": "Stalls"}]},
-            },
-        ],
-    )
-    entry.add_to_hass(hass)
-    assert await async_setup_component(hass, DOMAIN, {})
-    await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.LOADED
 
 
 async def check_off(hass: HomeAssistant, item: str) -> None:

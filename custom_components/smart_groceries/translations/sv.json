@@ -17,12 +17,21 @@
         "store_name_in_use": "Det finns redan en butik med det namnet. Välj ett annat."
       },
       "initiate_flow": {
-        "user": "Lägg till butik"
+        "user": "Lägg till butik",
+        "reconfigure": "Redigera butik"
       },
       "step": {
         "user": {
           "title": "Lägg till butik",
           "description": "Lägg avdelningarna i den ordning du går genom butiken. Varor utan känd avdelning hamnar alltid sist, under \"Övrigt\".",
+          "data": {
+            "name": "Namn",
+            "sections": "Avdelningar"
+          }
+        },
+        "reconfigure": {
+          "title": "Redigera butik",
+          "description": "Lägg avdelningarna i den ordning du går genom butiken. Det som har lärts in följer med när en avdelning byter namn eller flyttas. Om du tar bort en avdelning hamnar dess varor under \"Övrigt\".",
           "data": {
             "name": "Namn",
             "sections": "Avdelningar"

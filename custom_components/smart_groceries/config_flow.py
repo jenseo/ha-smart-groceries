@@ -23,7 +23,7 @@ from homeassistant.util.ulid import ulid_now
 from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 
 SUGGESTED_SECTIONS = (
     "produce",
@@ -40,11 +40,35 @@ SUGGESTED_SECTIONS = (
 SECTION_OTHER = "other"
 """Every store ends with this one, so it cannot be added."""
 
+
+class SectionsSelector(ObjectSelector):
+    """Rows of sections that keep their ids while they are edited."""
+
+    def __call__(self, data: Any) -> Any:
+        """
+        Validate the rows without their ids.
+
+        Home Assistant sends back the ids it was given, but refuses anything that is
+        not a field. As a field, the id would be shown to the user.
+        """
+        if isinstance(data, list):
+            super().__call__(
+                [
+                    {key: value for key, value in row.items() if key != CONF_ID}
+                    if isinstance(row, dict)
+                    else row
+                    for row in data
+                ]
+            )
+            return data
+        return super().__call__(data)
+
+
 STORE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_NAME): TextSelector(),
         # Shown as rows that can be dragged, renamed, removed and added to.
-        probatio.Required(CONF_SECTIONS): ObjectSelector(
+        probatio.Required(CONF_SECTIONS): SectionsSelector(
             ObjectSelectorConfig(
                 multiple=True,
                 label_field=CONF_NAME,
@@ -82,56 +106,67 @@ class SmartGroceriesConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class StoreFlow(ConfigSubentryFlow):
-    """Add a store."""
+    """Add or edit a store."""
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Ask for a name and the sections in order."""
-        errors: dict[str, str] = {}
+        """Add a store, starting with common sections."""
         section_names = await self._async_section_names()
         if user_input is None:
-            filled_in = {
-                CONF_SECTIONS: [
-                    {CONF_NAME: section_names[key]} for key in SUGGESTED_SECTIONS
-                ]
-            }
-        else:
-            filled_in = user_input
-            name = user_input[CONF_NAME].strip()
-            sections = [
-                section[CONF_NAME].strip() for section in user_input[CONF_SECTIONS]
-            ]
-            errors = self._find_mistakes(name, sections, section_names[SECTION_OTHER])
-            if not errors:
-                # The ids let sections be renamed without losing corrections.
-                data = [
-                    {CONF_ID: ulid_now(), CONF_NAME: section} for section in sections
-                ]
-                return self.async_create_entry(title=name, data={CONF_SECTIONS: data})
+            suggested = [{CONF_NAME: section_names[key]} for key in SUGGESTED_SECTIONS]
+            return self._show_store("user", {CONF_SECTIONS: suggested})
+        name, sections = _clean_up(user_input)
+        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
+        if errors := _find_mistakes(
+            name, sections, stores, section_names[SECTION_OTHER]
+        ):
+            return self._show_store("user", user_input, errors)
+        return self.async_create_entry(
+            title=name, data={CONF_SECTIONS: _with_ids(sections, known=[])}
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Edit a store."""
+        entry = self._get_entry()
+        store = self._get_reconfigure_subentry()
+        if user_input is None:
+            return self._show_store(
+                "reconfigure",
+                {CONF_NAME: store.title, CONF_SECTIONS: store.data[CONF_SECTIONS]},
+            )
+        section_names = await self._async_section_names()
+        name, sections = _clean_up(user_input)
+        others = [
+            other
+            for other in entry.get_subentries_of_type(SUBENTRY_STORE)
+            if other.subentry_id != store.subentry_id
+        ]
+        if errors := _find_mistakes(
+            name, sections, others, section_names[SECTION_OTHER]
+        ):
+            return self._show_store("reconfigure", user_input, errors)
+        return self.async_update_and_abort(
+            entry,
+            store,
+            title=name,
+            data={CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS])},
+        )
+
+    def _show_store(
+        self,
+        step_id: str,
+        filled_in: dict[str, Any],
+        errors: dict[str, str] | None = None,
+    ) -> SubentryFlowResult:
+        """Show the name and the sections in order."""
         return self.async_show_form(
-            step_id="user",
+            step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(STORE_SCHEMA, filled_in),
             errors=errors,
         )
-
-    def _find_mistakes(
-        self, name: str, sections: list[str], other: str
-    ) -> dict[str, str]:
-        """Return what has to be corrected, by field."""
-        errors = {}
-        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
-        if not name:
-            errors[CONF_NAME] = "store_name_empty"
-        elif name.casefold() in (store.title.casefold() for store in stores):
-            errors[CONF_NAME] = "store_name_in_use"
-        if not all(sections):
-            errors[CONF_SECTIONS] = "section_name_empty"
-        elif len({section.casefold() for section in sections}) < len(sections):
-            errors[CONF_SECTIONS] = "section_name_repeated"
-        elif other.casefold() in (section.casefold() for section in sections):
-            errors[CONF_SECTIONS] = "section_name_other"
-        return errors
 
     async def _async_section_names(self) -> dict[str, str]:
         """Return the names of common sections and "Other" in the user's language."""
@@ -143,3 +178,54 @@ class StoreFlow(ConfigSubentryFlow):
             key: names[f"{prefix}.{key}"]
             for key in (*SUGGESTED_SECTIONS, SECTION_OTHER)
         }
+
+
+def _clean_up(user_input: dict[str, Any]) -> tuple[str, list[dict[str, str]]]:
+    """Return the name and the sections without spaces around the names."""
+    return user_input[CONF_NAME].strip(), [
+        section | {CONF_NAME: section[CONF_NAME].strip()}
+        for section in user_input[CONF_SECTIONS]
+    ]
+
+
+def _find_mistakes(
+    name: str,
+    sections: list[dict[str, str]],
+    other_stores: list[ConfigSubentry],
+    other: str,
+) -> dict[str, str]:
+    """Return what has to be corrected, by field."""
+    errors = {}
+    names = [section[CONF_NAME].casefold() for section in sections]
+    if not name:
+        errors[CONF_NAME] = "store_name_empty"
+    elif name.casefold() in (store.title.casefold() for store in other_stores):
+        errors[CONF_NAME] = "store_name_in_use"
+    if not all(names):
+        errors[CONF_SECTIONS] = "section_name_empty"
+    elif len(set(names)) < len(names):
+        errors[CONF_SECTIONS] = "section_name_repeated"
+    elif other.casefold() in names:
+        errors[CONF_SECTIONS] = "section_name_other"
+    return errors
+
+
+def _with_ids(
+    sections: list[dict[str, str]], known: list[dict[str, str]]
+) -> list[dict[str, str]]:
+    """
+    Return the sections with an id each, so that corrections survive renaming.
+
+    Only ids the store already has are kept. A section that was removed and added
+    again gets a new one, and so starts without corrections.
+    """
+    known_ids = {section[CONF_ID] for section in known}
+    return [
+        {
+            CONF_ID: section[CONF_ID]
+            if section.get(CONF_ID) in known_ids
+            else ulid_now(),
+            CONF_NAME: section[CONF_NAME],
+        }
+        for section in sections
+    ]
