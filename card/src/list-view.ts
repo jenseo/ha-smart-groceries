@@ -2,7 +2,8 @@ import type { Connection } from "./home-assistant";
 
 export interface Section {
   id: string;
-  name: string;
+  /** Chosen by the user. "Other" has none, since it is translated. */
+  name?: string;
 }
 
 export interface Store {

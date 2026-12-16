@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util.hass_dict import HassKey
 
 from .alphabet import alphabetical_key
-from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import linked_product, section_of
 from .products import product_key
 from .sections import SECTION_OTHER
@@ -58,11 +58,14 @@ def in_store_order(
         for index, section in enumerate(store.data[CONF_SECTIONS])
     }
 
+    # Stores that were added before the language was saved do not have one.
+    language = store.data.get(CONF_LANGUAGE, hass.config.language)
+
     def sort_key(item: TodoItem) -> tuple[int, Any]:
         """Return the place of the section, and then that of the product in it."""
         return (
             position.get(section_of_item(hass, store, item), len(position)),
-            alphabetical_key(product_of(hass, item.summary), hass.config.language),
+            alphabetical_key(product_of(hass, item.summary), language),
         )
 
     return sorted(items, key=sort_key)

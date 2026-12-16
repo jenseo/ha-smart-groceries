@@ -86,3 +86,22 @@ test("the card is in Swedish for those who use Swedish", async ({ dashboard, pag
   await expect(page.getByText("Avbockat (1)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sortera" })).toBeVisible();
 });
+
+test("only Other is translated, since the user named the sections", async ({
+  dashboard,
+}) => {
+  await dashboard.show(
+    view([
+      { summary: "mjölk", section: "dairy" },
+      { summary: "ljus", section: "other" },
+    ]),
+    { language: "sv" },
+  );
+
+  await expect
+    .poll(() => dashboard.sections())
+    .toEqual([
+      ["Dairy", ["mjölk"]],
+      ["Övrigt", ["ljus"]],
+    ]);
+});

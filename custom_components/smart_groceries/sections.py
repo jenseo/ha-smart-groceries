@@ -9,6 +9,9 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+LANGUAGES = ("en", "sv")
+"""Those we have translations for."""
+
 SUGGESTED_SECTIONS = (
     "produce",
     "bread",
@@ -29,12 +32,28 @@ It is also the section id in corrections to "Other". Other sections have a ULID.
 """
 
 
-async def async_section_names(hass: HomeAssistant) -> dict[str, str]:
-    """Return the names of common sections and "Other" in the user's language."""
-    names = await async_get_translations(
-        hass, hass.config.language, "selector", [DOMAIN]
-    )
-    prefix = f"component.{DOMAIN}.selector.section_names.options"
+async def async_suggested_sections(hass: HomeAssistant, language: str) -> list[str]:
+    """Return the names of common sections, in English if not translated."""
+    names = await _async_names(hass, language)
+    return [names[key] for key in SUGGESTED_SECTIONS]
+
+
+async def async_name_of_other(hass: HomeAssistant, language: str) -> str:
+    """Return the name of "Other", in English if not translated."""
+    return (await _async_names(hass, language))[SECTION_OTHER]
+
+
+async def async_names_of_other(hass: HomeAssistant) -> set[str]:
+    """Return the names of "Other" in all languages, since people can use different."""
+    return {await async_name_of_other(hass, language) for language in LANGUAGES}
+
+
+async def _async_names(hass: HomeAssistant, language: str) -> dict[str, str]:
+    """Return the names of common sections and "Other" by key."""
+    names = await async_get_translations(hass, language, "selector", [DOMAIN])
+    prefix = f"component.{DOMAIN}.selector.section_names.options."
     return {
-        key: names[f"{prefix}.{key}"] for key in (*SUGGESTED_SECTIONS, SECTION_OTHER)
+        key.removeprefix(prefix): name
+        for key, name in names.items()
+        if key.startswith(prefix)
     }
