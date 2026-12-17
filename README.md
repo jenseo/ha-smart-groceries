@@ -5,6 +5,8 @@
 Sort the shopping list you already have in Home Assistant in the order you walk
 through the store.
 
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
+
 ## What it does
 
 Choose your store, tap sort, and your list follows your route through the store.
@@ -21,25 +23,6 @@ Choose your store, tap sort, and your list follows your route through the store.
 - **A card made for the store.** Items by section, check off with one hand,
   switch store, add, rename and delete.
 - **English and Swedish.** It follows the language of each person.
-
-<table>
-  <tr>
-    <th>Switch store</th>
-    <th>Drag to teach it</th>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="260"></td>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="260"></td>
-  </tr>
-  <tr>
-    <th>Add an item</th>
-    <th>No duplicates</th>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, which lands under Meat and fish" width="260"></td>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/duplicates.gif" alt="Adding milk again is refused, and another amount asks whether to replace it" width="260"></td>
-  </tr>
-</table>
 
 ## Install
 
@@ -71,19 +54,13 @@ update, otherwise the old version keeps running. A repair under
    Rename, reorder and remove as you like. Items whose section is not known go
    last, under "Other".
 
-Stores are shared by all your lists, so any to-do list can be sorted for any
-store. Select a store to edit it later.
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
-<table>
-  <tr>
-    <th>Add a store</th>
-    <th>Change the order</th>
-  </tr>
-  <tr>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="260"></td>
-    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="260"></td>
-  </tr>
-</table>
+Stores are shared by all your lists, so any to-do list can be sorted for any
+store. Select a store to change its name or sections later. The card follows
+the new order at once.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="280">
 
 ### Add the card
 
@@ -98,11 +75,33 @@ entity: todo.shopping_list
 ```
 
 The card is installed with the integration, so there is nothing else to add.
-In the card, choose the store at the top. When the list is not in order, a sort
-button is shown. Drag an item to another section, or use **Move to** in its
-menu. On a touch screen, press and hold the item first.
 
-### Actions
+## Using the card
+
+Choose the store at the top, and the items follow its sections. When the list
+itself is not in order, such as after adding by voice, a sort button is shown.
+
+### Teach it where things go
+
+Drag an item to another section, or use **Move to** in its menu. On a touch
+screen, press and hold the item first. It is remembered for that store, and
+**Undo** puts it back.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
+
+### Add items
+
+Type in the field at the top. An item the store knows goes straight to its
+section.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, which lands under Meat and fish" width="280">
+
+The same item is not added twice. With another amount, the card asks whether to
+replace the one on the list or add it too.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/duplicates.gif" alt="Adding milk again is refused, and another amount asks whether to replace it" width="280">
+
+## Actions
 
 For automations and scripts: `smart_groceries.sort`, `add_item`,
 `correct_section`, `link_spelling`, `unlink_spelling` and `suggest_sections`.
