@@ -48,6 +48,8 @@ def test_form_does_not_matter(item: str, product: str) -> None:
         ("muller", "müller"),
         ("pina", "piña"),
         ("facade", "façade"),
+        ("sol", "śol"),
+        ("kon", "koń"),
         ("?", "-"),
     ],
 )

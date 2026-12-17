@@ -33,7 +33,7 @@ A separate number first in an item, or last with a unit or an "x", such as "2 l"
 _Avoid_: Quantity
 
 **Cleanup**:
-What is ignored when recognising a product, without asking anyone: capitals, spaces, hyphens, stray question marks, and acute, grave and circumflex accents, so that "crème", "créme" and "creme" are the same. Letters of their own, such as å, ä, ö, ü and ñ, are kept, so "mal" and "mål" are different. The item's text is never changed.
+What is ignored when recognising a product, without asking anyone: capitals, spaces, hyphens, stray question marks, and acute, grave and circumflex accents on vowels, so that "crème", "créme" and "creme" are the same. Letters of their own, such as å, ä, ö, ü and ñ, are kept, so "mal" and "mål" are different. The item's text is never changed.
 _Avoid_: Normalisation
 
 **Alias**:
