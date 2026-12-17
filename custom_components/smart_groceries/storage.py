@@ -62,6 +62,12 @@ class Knowledge(TypedDict):
     Only used for sorting, never for duplicates. Links and corrections count before it.
     """
 
+    not_same: dict[str, list[str]]
+    """
+    Product key to the product keys the user said it is not, by undoing a link or a
+    suggested spelling. The AI is not offered those again.
+    """
+
     shopping_lists: list[str]
     """
     Lists that Smart Groceries has sorted, been used to add to, or had a store chosen
@@ -103,6 +109,7 @@ def _nothing() -> Knowledge:
         current_stores={},
         links={},
         suggested_spellings={},
+        not_same={},
         shopping_lists=[],
     )
 
@@ -183,19 +190,32 @@ def _store_knowledge(knowledge: Knowledge, store_id: str) -> StoreKnowledge:
 
 
 async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) -> None:
-    """Remember that a spelling means a product, instead of any earlier one."""
+    """
+    Remember that a spelling means a product, instead of any earlier one.
+
+    What the AI said about the spelling is forgotten, so that undoing the link never
+    brings it back, and so is that the user said it is not that product.
+    """
     knowledge = hass.data[DATA_KNOWLEDGE]
-    if knowledge["links"].get(spelling) != product:
-        # The newest link has to be last, also when it replaces an earlier one.
-        knowledge["links"].pop(spelling, None)
-        knowledge["links"][spelling] = product
-        await _async_save(hass)
+    not_same = knowledge["not_same"].get(spelling, [])
+    suggested = knowledge["suggested_spellings"].pop(spelling, None)
+    if product in not_same:
+        not_same.remove(product)
+        if not not_same:
+            del knowledge["not_same"][spelling]
+    elif knowledge["links"].get(spelling) == product and suggested is None:
+        return
+    # The newest link has to be last, also when it replaces an earlier one.
+    knowledge["links"].pop(spelling, None)
+    knowledge["links"][spelling] = product
+    await _async_save(hass)
 
 
 async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
     """
     Forget that a spelling means another product, linked or as the AI said.
 
+    Remembers that it is not that product, so that the AI does not suggest it again.
     Returns whether there was anything to forget.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
@@ -204,6 +224,10 @@ async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
     suggested = knowledge["suggested_spellings"].pop(spelling, None)
     if linked is None and suggested is None:
         return False
+    not_same = knowledge["not_same"].setdefault(spelling, [])
+    for product in (linked, suggested):
+        if product is not None and product not in not_same:
+            not_same.append(product)
     await _async_save(hass)
     return True
 
