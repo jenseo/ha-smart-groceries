@@ -85,6 +85,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
 - Each item has a menu with Move to, Rename and Delete. Delete does not ask.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
+- The store is switched in a menu by its name. Administrators always get the menu, also with one store, with "Add store" last, which opens the setup screens. Others only get it with several stores, and without "Add store", since they cannot open the setup screens.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
 - Moving an item to another section is always remembered for that store, by anyone who may change the list. The message after a move says so, with the store's name. Undo restores exactly what was known before. There is no "just this time", since the item would have no section to stay in.
 - Items are dragged by pressing and holding the row. It then lifts with a shadow, without any other highlight. Scrolling never lifts it. There is no handle, since "Move to" in the menu does the same for those who do not find dragging.

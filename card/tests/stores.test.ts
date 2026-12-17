@@ -63,12 +63,48 @@ test("a lost connection is explained", async ({ dashboard, page }) => {
     .toEqual(["There is no connection to Home Assistant."]);
 });
 
-test("the only store is shown without a menu", async ({ dashboard, page }) => {
+test("administrators can add a store from the store menu", async ({ dashboard, page }) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Add store" }).tap();
+
+  await expect
+    .poll(() => page.evaluate(() => location.pathname))
+    .toBe("/config/integrations/integration/smart_groceries");
+  expect(await dashboard.asked()).toEqual([]);
+});
+
+test("administrators get the store menu also with only one store", async ({
+  dashboard,
+  page,
+}) => {
   const { stores } = view(items);
   await dashboard.show(view(items, { stores: [stores[0]] }));
 
-  await expect(page.getByText("Corner Shop")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+
+  await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Add store"]);
+});
+
+test.describe("for those who cannot open the setup screens", () => {
+  const notAdmin = { user: { is_admin: false } };
+
+  test("the store menu cannot add a store", async ({ dashboard, page }) => {
+    await dashboard.show(view(items), notAdmin);
+
+    await page.getByRole("button", { name: "Corner Shop" }).tap();
+
+    await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Market"]);
+  });
+
+  test("the only store is shown without a menu", async ({ dashboard, page }) => {
+    const { stores } = view(items);
+    await dashboard.show(view(items, { stores: [stores[0]] }), notAdmin);
+
+    await expect(page.getByText("Corner Shop")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveCount(0);
+  });
 });
 
 test("a list that is not in order can be sorted for the store that is shown", async ({
