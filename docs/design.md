@@ -127,7 +127,7 @@ Everything up to step 6 works without AI.
    1. Sections for unknown products, from a button in the card (done)
    2. Spellings (done)
 8. One product once: checked-off items as history, and duplicate cleanup (done)
-9. Checked-off items by section in the card
+9. Checked-off items by section in the card (done)
 10. Optional: choose the store from the zone you are in
 
 Later ideas: frequently bought items, link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.

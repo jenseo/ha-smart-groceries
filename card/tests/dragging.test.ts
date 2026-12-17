@@ -412,7 +412,8 @@ test("dropping an item in its own section changes nothing", async ({
 test.describe("nothing is lifted", () => {
   test.afterEach(async ({ dashboard, page }) => {
     await page.clock.runFor(2000);
-    await expect(page.getByRole("heading")).toHaveCount(2);
+    // The list did not fold to all sections. Those of the checked-off group are below.
+    await expect(page.getByRole("heading", { level: 2 })).toHaveCount(2);
     expect(await dashboard.asked()).toEqual([]);
   });
 
@@ -528,7 +529,23 @@ test.describe("in a long list", () => {
     page,
   }) => {
     await dashboard.show(long);
-    await page.evaluate(() => window.scrollTo(0, 1700));
+    // Until the page has stopped scrolling, a press would count as scrolling. Rows that
+    // come into view get their real height, which can scroll it a little more.
+    await page.evaluate(
+      () =>
+        new Promise<void>((settled) => {
+          let quietFrames = 0;
+          const stillScrolling = () => (quietFrames = 0);
+          window.addEventListener("scroll", stillScrolling);
+          const frame = () => {
+            if (++quietFrames < 3) return requestAnimationFrame(frame);
+            window.removeEventListener("scroll", stillScrolling);
+            settled();
+          };
+          window.scrollTo(0, 1700);
+          requestAnimationFrame(frame);
+        }),
+    );
     const cheese = row(page, "cheese 16");
     const before = (await cheese.boundingBox())!.y;
     const finger = new Finger(page);

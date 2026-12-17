@@ -130,6 +130,18 @@ export class Dashboard {
       ]),
     );
   }
+
+  /** The checked-off items under each heading that is shown in their group. */
+  checkedOffSections() {
+    return this.page
+      .locator("smart-groceries-card details .checked-off-section")
+      .evaluateAll((groups) =>
+        groups.map((group) => [
+          group.querySelector("h3")?.textContent?.trim(),
+          [...group.querySelectorAll("li span")].map((span) => span.textContent),
+        ]),
+      );
+  }
 }
 
 export const test = base.extend<{ dashboard: Dashboard }>({
