@@ -621,3 +621,38 @@ async def test_a_new_store_knows_what_the_ai_suggested_for_the_other(
 
     assert ai.asked_about == [["cheese", "candles"]]
     assert await items(hass) == ["apples", "cheese", "candles"]
+
+
+async def test_what_is_known_is_copied_also_after_a_mistake_is_corrected(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Products follow a renamed section through the mistake."""
+    await add(hass, "milk", "apples")
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+
+    screen = await save(hass, screen, "Market", [dairy, produce])
+    assert screen["errors"] == {"name": "store_name_in_use"}
+    dairy, produce = filled_in(screen)["sections"]
+    await save(hass, screen, "Village Shop", [dairy | {"name": "Milk"}, produce])
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples"]
+
+
+async def test_what_is_known_is_copied_to_a_store_added_while_disabled(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """It is copied when Smart Groceries is used again."""
+    await add(hass, "milk", "apples")
+    await hass.config_entries.async_unload(stores.entry_id)
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+    await save(hass, screen, "Village Shop", [dairy, produce])
+
+    await hass.config_entries.async_setup(stores.entry_id)
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples"]
