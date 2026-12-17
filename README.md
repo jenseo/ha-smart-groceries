@@ -32,7 +32,7 @@ once, and it is sorted automatically in that store from then on.
 | Items you have placed before | Sorted automatically | Sorted automatically |
 | New items | You place them once | AI suggests a section |
 | Capitals, spaces, hyphens and amounts | Handled | Handled |
-| Different spellings, such as tomato and tomatoes | You link them once | You link them once (AI suggestions are planned) |
+| Different spellings, such as tomato and tomatoes | You link them once | AI recognises those that look alike, for sorting |
 
 With AI, you use any provider you have connected to Home Assistant through
 [AI Task](https://www.home-assistant.io/integrations/ai_task/), such as Anthropic,

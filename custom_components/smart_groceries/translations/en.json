@@ -174,7 +174,7 @@
     },
     "suggest_sections": {
       "name": "Suggest sections",
-      "description": "Asks the AI Task chosen in the options which section each product on a list belongs to, for products the store does not know yet. The answers are remembered, so each product is only asked about once per store. Your own choices always count first. The list is then sorted, if possible.",
+      "description": "Asks the AI Task chosen in the options which section each product on a list belongs to, for products the store does not know yet, and whether a product is a different spelling of one you have placed. The answers are remembered, so each product is only asked about once per store. Your own choices always count first. The list is then sorted, if possible.",
       "fields": {
         "entity_id": {
           "name": "List",
@@ -188,7 +188,7 @@
     },
     "unlink_spelling": {
       "name": "Undo link",
-      "description": "Makes a linked spelling a product of its own again, in all stores. Sections chosen while they were linked are kept for both.",
+      "description": "Makes a linked spelling a product of its own again, in all stores. Sections chosen while they were linked are kept for both. Also undoes a spelling the AI suggested.",
       "fields": {
         "spelling": {
           "name": "Spelling",

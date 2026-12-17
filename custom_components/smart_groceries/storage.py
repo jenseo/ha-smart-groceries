@@ -55,6 +55,13 @@ class Knowledge(TypedDict):
     so that each link can be undone on its own.
     """
 
+    suggested_spellings: dict[str, str]
+    """
+    Product key to the product key that the AI said it is a spelling of, for all stores.
+
+    Only used for sorting, never for duplicates. Links and corrections count before it.
+    """
+
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
 SIGNAL_KNOWLEDGE_CHANGED: SignalType[()] = SignalType(f"{DOMAIN}_knowledge_changed")
@@ -83,7 +90,7 @@ async def _async_save(hass: HomeAssistant) -> None:
 
 def _nothing() -> Knowledge:
     """Return what is remembered before anything is learned."""
-    return Knowledge(stores={}, current_stores={}, links={})
+    return Knowledge(stores={}, current_stores={}, links={}, suggested_spellings={})
 
 
 async def async_remember_current_store(
@@ -138,6 +145,14 @@ async def async_remember_suggestions(
     await _async_save(hass)
 
 
+async def async_remember_spellings(
+    hass: HomeAssistant, spellings: dict[str, str]
+) -> None:
+    """Remember which known products the AI said products are spellings of."""
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"] |= spellings
+    await _async_save(hass)
+
+
 def _store_knowledge(knowledge: Knowledge, store_id: str) -> StoreKnowledge:
     """Return what is known about a store, which may be nothing yet."""
     return knowledge["stores"].setdefault(
@@ -155,11 +170,20 @@ async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) 
         await _async_save(hass)
 
 
-async def async_forget_link(hass: HomeAssistant, spelling: str) -> None:
-    """Forget that a spelling means another product."""
+async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
+    """
+    Forget that a spelling means another product, linked or as the AI said.
+
+    Returns whether there was anything to forget.
+    """
     knowledge = hass.data[DATA_KNOWLEDGE]
-    del knowledge["links"][spelling]
+    # Both, so that undoing a link never brings back what the AI said before it.
+    linked = knowledge["links"].pop(spelling, None)
+    suggested = knowledge["suggested_spellings"].pop(spelling, None)
+    if linked is None and suggested is None:
+        return False
     await _async_save(hass)
+    return True
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
