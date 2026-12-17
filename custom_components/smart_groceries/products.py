@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 
 HYPHENS = "-\N{HYPHEN}\N{NON-BREAKING HYPHEN}\N{EN DASH}"
 
@@ -78,6 +79,8 @@ OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
 AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
 
 
+# Lists are read again at each change, mostly with the same items.
+@lru_cache(maxsize=4096)
 def product_key(item: str) -> str:
     """
     Return a key that is the same for all forms of a product.
@@ -93,6 +96,7 @@ def product_key(item: str) -> str:
     return OTHER_SEPARATORS.sub("", product) or text
 
 
+@lru_cache(maxsize=4096)
 def amount_key(item: str) -> tuple[str, ...]:
     """
     Return a key that is the same for all forms of an amount, empty if there is none.
