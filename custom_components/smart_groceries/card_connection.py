@@ -440,6 +440,7 @@ def _view(
             and products_to_ask_about(hass, store, entity)
         ),
         "checked_off": checked_off_count,
+        "questions": _questions(hass, items or (), same_as),
         # None when the list is not available, which is not the same as empty.
         "items": None
         if items is None
@@ -481,6 +482,30 @@ def _same_as(
         return meant and written.get(meant, meant)
 
     return same_as
+
+
+def _questions(
+    hass: HomeAssistant,
+    items: Iterable[TodoItem],
+    same_as: Callable[[TodoItem], str | None],
+) -> list[dict[str, str | None]]:
+    """
+    Return a question for each spelling the AI suggested that is not answered yet.
+
+    Only about items left to buy, so that all cards ask the same.
+    """
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    suggested, links = knowledge["suggested_spellings"], knowledge["links"]
+    if not suggested:
+        return []
+    questions: dict[str, dict[str, str | None]] = {}
+    for item in filter(is_left_to_buy, items):
+        spelling = product_key(item.summary or "")
+        if spelling in suggested and spelling not in links:
+            questions.setdefault(
+                spelling, {"item": item.summary, "same_as": same_as(item)}
+            )
+    return list(questions.values())
 
 
 def _store_view(store: ConfigSubentry) -> dict[str, Any]:

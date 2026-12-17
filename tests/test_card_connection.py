@@ -1162,3 +1162,55 @@ async def test_only_those_who_may_change_the_list_can_link_items(
     await link(hass, "äpplen", "apples")
     assert (await card.unlink("äpplen x3"))["error"]["code"] == "unauthorized"
     assert (await card.item("äpplen x3"))["same_as"] == "apples"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_asks_about_each_spelling_the_ai_suggested(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """One for each spelling left to buy, as written, in the list's order."""
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"] |= {
+        "tomatos": "tomato",
+        "tomatoe": "tomato",
+        "cheddar": "cheese",
+    }
+    await add(hass, "tomato", "Tomatos", "tomatos x2", "tomatoe", "cheddar")
+    await check_off(hass, "cheddar")
+
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.view())["questions"] == [
+        {"item": "tomatoe", "same_as": "tomato"},
+        {"item": "Tomatos", "same_as": "tomato"},
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_saying_a_spelling_is_the_same_links_it(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It is then not asked about, and counts for duplicates."""
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"]["tomatos"] = "tomato"
+    await add(hass, "tomato", "tomatos")
+    await sort(hass)
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.link("tomatos", "tomato"))["success"]
+
+    assert (await card.view())["questions"] == []
+    assert await items(hass) == ["tomato"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_saying_a_spelling_is_not_the_same_stops_the_question(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Both items stay."""
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"]["tomatos"] = "tomato"
+    await add(hass, "tomato", "tomatos")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.unlink("tomatos"))["success"]
+
+    assert (await card.view())["questions"] == []
+    assert await items(hass) == ["tomato", "tomatos"]
