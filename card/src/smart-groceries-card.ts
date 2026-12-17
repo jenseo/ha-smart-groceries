@@ -548,15 +548,16 @@ export class SmartGroceriesCard extends LitElement {
     );
   }
 
-  /** Check an item off, or bring it back. */
+  /**
+   * Check an item off, or bring it back. Bringing it back works like adding it, so that
+   * a product that is left to buy already is not there twice.
+   */
   private async _toggle(item: Item): Promise<void> {
     if (this._toggling.has(item.uid)) return;
     this._toggling = new Set(this._toggling).add(item.uid);
     try {
-      await this._callTodo("update_item", {
-        item: item.uid,
-        status: item.completed ? "needs_action" : "completed",
-      });
+      if (item.completed) await this._add(item.summary);
+      else await this._callTodo("update_item", { item: item.uid, status: "completed" });
     } finally {
       const toggling = new Set(this._toggling);
       toggling.delete(item.uid);
