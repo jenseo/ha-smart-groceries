@@ -101,10 +101,13 @@ def section_of_item(hass: HomeAssistant, store: ConfigSubentry, item: TodoItem) 
     """Return the id of the section an item is in, which is "Other" if not known."""
     knowledge = hass.data[DATA_KNOWLEDGE]
     store_knowledge = knowledge["stores"].get(store.subentry_id)
-    corrections = store_knowledge["corrections"] if store_knowledge else {}
+    if store_knowledge is None:
+        return SECTION_OTHER
+    product = product_of(hass, item.summary)
+    # Corrections of any spelling count before what the AI suggested.
     section_id = section_of(
-        corrections, knowledge["links"], product_of(hass, item.summary)
-    )
+        store_knowledge["corrections"], knowledge["links"], product
+    ) or section_of(store_knowledge["suggestions"], knowledge["links"], product)
     if any(section[CONF_ID] == section_id for section in store.data[CONF_SECTIONS]):
         return section_id
     return SECTION_OTHER

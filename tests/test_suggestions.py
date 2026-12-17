@@ -1,0 +1,219 @@
+"""AI suggests sections for products a store does not know."""
+
+from typing import TYPE_CHECKING
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+from .helpers import (
+    FakeAI,
+    add,
+    choose_ai,
+    correct,
+    items,
+    link,
+    message,
+    restart,
+    sort,
+    suggest,
+)
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
+
+
+@pytest.fixture
+async def ai(hass: HomeAssistant, stores: ConfigEntry) -> FakeAI:
+    """Choose a fake AI for Smart Groceries."""
+    return await choose_ai(hass, stores)
+
+
+async def test_unknown_products_are_sorted_into_the_suggested_section(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The list is sorted when the answers come."""
+    ai.sections = {"cheese 500 g": "Dairy", "rolls": "Bakery"}
+    await add(hass, "cheese 500 g", "apples", "rolls")
+
+    await suggest(hass)
+
+    assert await items(hass) == ["apples", "rolls", "cheese 500 g"]
+
+
+async def test_each_product_is_only_asked_about_once_per_store(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Also when the AI said "Other", and when the product is written differently."""
+    ai.sections = {"cheese": "Dairy", "candles": "Other"}
+    await add(hass, "cheese", "candles", "cheese")
+    await suggest(hass)
+
+    await add(hass, "Cheese 2 x 500 g", "rolls")
+    await suggest(hass)
+
+    assert ai.asked_about == [["cheese", "candles"], ["rolls"]]
+
+
+async def test_products_the_store_knows_are_not_asked_about(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Corrections, also to "Other" and of a linked spelling, are known."""
+    await correct(hass, "candles", "Other")
+    await link(hass, "apple", "apples")
+    await add(hass, "milk", "candles", "apple", "rolls")
+
+    await suggest(hass)
+
+    assert ai.asked_about == [["rolls"]]
+
+
+async def test_without_anything_unknown_the_ai_is_not_asked(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Checked-off items are not asked about."""
+    await add(hass, "milk", "candles")
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": "todo.groceries", "item": "candles", "status": "completed"},
+        blocking=True,
+    )
+
+    await suggest(hass)
+
+    assert ai.requests == []
+
+
+async def test_corrections_beat_suggestions(hass: HomeAssistant, ai: FakeAI) -> None:
+    """The user can always move what the AI placed."""
+    ai.sections = {"cheese": "Bakery"}
+    await add(hass, "cheese", "apples")
+    await suggest(hass)
+
+    await correct(hass, "cheese", "Dairy")
+    await add(hass, "bread")
+    await sort(hass)
+
+    assert await items(hass) == ["apples", "bread", "cheese"]
+
+
+async def test_suggestions_only_apply_to_their_store(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The AI chooses among the sections of each store."""
+    ai.sections = {"cheese": "Dairy"}
+    await add(hass, "cheese", "apples")
+    await suggest(hass)
+
+    ai.sections = {"cheese": "Stalls"}
+    await suggest(hass, store="Market")
+
+    assert ai.asked_about == [["cheese"], ["apples", "cheese"]]
+    assert await items(hass) == ["cheese", "apples"]
+
+
+async def test_the_ai_only_chooses_among_the_sections_of_the_store(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """It is told the store's sections and "Other", in the store's language."""
+    await add(hass, "cheese")
+
+    await suggest(hass)
+
+    (request,) = ai.requests
+    assert request["entity_id"] == "ai_task.fake"
+    assert request["structure"]["item_1"]["selector"] == {
+        "select": {"options": ["Fruit and vegetables", "Bakery", "Dairy", "Other"]}
+    }
+
+
+async def test_answers_that_are_not_a_section_are_not_remembered(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The product stays under "Other" and is asked about again next time."""
+    ai.sections = {"cheese": "Cheese counter"}
+    await add(hass, "cheese", "apples")
+    await suggest(hass)
+
+    assert await items(hass) == ["cheese", "apples"]
+    ai.sections = {"cheese": "Dairy"}
+    await suggest(hass)
+    assert await items(hass) == ["apples", "cheese"]
+
+
+async def test_if_the_ai_fails_the_list_is_left_as_it_is(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Nothing is remembered, so it can be tried again."""
+    ai.sections = {"cheese": "Dairy"}
+    ai.failure = HomeAssistantError("Out of credits")
+    await add(hass, "cheese", "apples")
+
+    with pytest.raises(HomeAssistantError) as error:
+        await suggest(hass)
+
+    assert error.value.translation_key == "ai_failed"
+    assert await items(hass) == ["cheese", "apples"]
+    ai.failure = None
+    await suggest(hass)
+    assert await items(hass) == ["apples", "cheese"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_without_a_chosen_ai_nothing_is_asked(hass: HomeAssistant) -> None:
+    """The user is told to choose one."""
+    ai = FakeAI(hass)
+    await add(hass, "cheese")
+
+    with pytest.raises(ServiceValidationError) as error:
+        await suggest(hass)
+
+    assert await message(hass, error.value, "en") == (
+        "Choose an AI Task in the options of Smart Groceries first."
+    )
+    assert ai.requests == []
+
+
+async def test_suggestions_are_remembered_after_a_restart(
+    hass: HomeAssistant, stores: ConfigEntry, ai: FakeAI
+) -> None:
+    """So the AI is not asked again."""
+    ai.sections = {"cheese": "Dairy"}
+    await add(hass, "cheese", "apples")
+    await suggest(hass)
+
+    await restart(hass, stores)
+    await add(hass, "bread")
+    await sort(hass)
+    await suggest(hass)
+
+    assert await items(hass) == ["apples", "bread", "cheese"]
+    assert len(ai.requests) == 1
+
+
+async def test_removing_a_section_forgets_what_was_suggested_for_it(
+    hass: HomeAssistant, stores: ConfigEntry, ai: FakeAI
+) -> None:
+    """Its products can be asked about again, among the sections that are left."""
+    ai.sections = {"rolls": "Bakery"}
+    await add(hass, "rolls")
+    await suggest(hass)
+
+    corner_shop = stores.subentries["corner-shop"]
+    hass.config_entries.async_update_subentry(
+        stores,
+        corner_shop,
+        data={
+            **corner_shop.data,
+            "sections": [
+                section
+                for section in corner_shop.data["sections"]
+                if section["id"] != "bakery"
+            ],
+        },
+    )
+    await hass.async_block_till_done()
+    await suggest(hass)
+
+    assert ai.asked_about == [["rolls"], ["rolls"]]

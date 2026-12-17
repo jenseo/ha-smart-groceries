@@ -1,7 +1,10 @@
 """What a user does with a real local to-do list."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import probatio
+from homeassistant.components.ai_task.services import STRUCTURE_FIELD_SCHEMA
+from homeassistant.core import ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -12,7 +15,7 @@ from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-    from homeassistant.exceptions import ServiceValidationError
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 LIST = "todo.groceries"
 OTHER_LIST = "todo.summer_house"
@@ -128,4 +131,67 @@ async def message(
     """Return an error as it is shown in a language."""
     texts = await async_get_translations(hass, language, "exceptions", [DOMAIN])
     text = texts[f"component.{DOMAIN}.exceptions.{error.translation_key}.message"]
-    return text.format(**error.translation_placeholders)
+    return text.format(**(error.translation_placeholders or {}))
+
+
+class FakeAI:
+    """
+    An AI Task that answers with a section for each item it knows.
+
+    Each field it is asked to fill is described by the text of the item.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Answer instead of a real AI Task."""
+        self.sections: dict[str, str] = {}
+        """Item text to the section name to answer."""
+        self.failure: HomeAssistantError | None = None
+        self.requests: list[dict[str, Any]] = []
+        hass.services.async_register(
+            "ai_task",
+            "generate_data",
+            self._async_answer,
+            supports_response=SupportsResponse.ONLY,
+        )
+
+    async def _async_answer(self, call: ServiceCall) -> ServiceResponse:
+        """Answer what it knows, and leave out the rest."""
+        # As Home Assistant's own AI Task checks it.
+        probatio.Schema({str: STRUCTURE_FIELD_SCHEMA})(call.data["structure"])
+        self.requests.append(dict(call.data))
+        if self.failure:
+            raise self.failure
+        return {
+            "conversation_id": "fake",
+            "data": {
+                field: self.sections[spec["description"]]
+                for field, spec in call.data["structure"].items()
+                if spec["description"] in self.sections
+            },
+        }
+
+    @property
+    def asked_about(self) -> list[list[str]]:
+        """Return the items in each request, as the AI saw them."""
+        return [
+            [spec["description"] for spec in request["structure"].values()]
+            for request in self.requests
+        ]
+
+
+async def choose_ai(hass: HomeAssistant, entry: ConfigEntry) -> FakeAI:
+    """Choose a fake AI Task in the options."""
+    ai = FakeAI(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={"ai_task_entity": "ai_task.fake"}
+    )
+    await hass.async_block_till_done()
+    return ai
+
+
+async def suggest(hass: HomeAssistant, store: str | None = "Corner Shop") -> None:
+    """Ask the AI about the products a store does not know, on the list."""
+    data = {"entity_id": LIST}
+    if store is not None:
+        data["store"] = store
+    await hass.services.async_call(DOMAIN, "suggest_sections", data, blocking=True)

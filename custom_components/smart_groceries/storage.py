@@ -25,6 +25,13 @@ class StoreKnowledge(TypedDict):
     corrections: dict[str, str]
     """Product key to section id. Ids, so that sections can be renamed."""
 
+    suggestions: dict[str, str]
+    """
+    Product key to the section id that the AI suggested, which can be "Other".
+
+    Corrections always count before these.
+    """
+
 
 class Knowledge(TypedDict):
     """Everything that is remembered."""
@@ -62,7 +69,10 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
 async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
     """Load what is remembered so far."""
     # Older files do not have everything that is remembered now.
-    return _nothing() | (await _storage(hass).async_load() or {})
+    knowledge = _nothing() | (await _storage(hass).async_load() or {})
+    for store in knowledge["stores"].values():
+        store.setdefault("suggestions", {})
+    return knowledge
 
 
 async def _async_save(hass: HomeAssistant) -> None:
@@ -96,7 +106,7 @@ async def async_remember_correction(
     Returns what was known before for each of them, to be able to restore it.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
-    store = knowledge["stores"].setdefault(store_id, StoreKnowledge(corrections={}))
+    store = _store_knowledge(knowledge, store_id)
     chosen = dict.fromkeys(all_spellings(knowledge["links"], product), section_id)
     before = {spelling: store["corrections"].get(spelling) for spelling in chosen}
     if not chosen.items() <= store["corrections"].items():
@@ -110,13 +120,29 @@ async def async_restore_corrections(
 ) -> None:
     """Restore what was known before a correction, which may have been nothing."""
     knowledge = hass.data[DATA_KNOWLEDGE]
-    store = knowledge["stores"].setdefault(store_id, StoreKnowledge(corrections={}))
+    store = _store_knowledge(knowledge, store_id)
     for spelling, section_id in before.items():
         if section_id is None:
             store["corrections"].pop(spelling, None)
         else:
             store["corrections"][spelling] = section_id
     await _async_save(hass)
+
+
+async def async_remember_suggestions(
+    hass: HomeAssistant, store_id: str, suggestions: dict[str, str]
+) -> None:
+    """Remember the sections the AI suggested for products in a store."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    _store_knowledge(knowledge, store_id)["suggestions"] |= suggestions
+    await _async_save(hass)
+
+
+def _store_knowledge(knowledge: Knowledge, store_id: str) -> StoreKnowledge:
+    """Return what is known about a store, which may be nothing yet."""
+    return knowledge["stores"].setdefault(
+        store_id, StoreKnowledge(corrections={}, suggestions={})
+    )
 
 
 async def async_remember_link(hass: HomeAssistant, spelling: str, product: str) -> None:
@@ -160,7 +186,13 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 # the product goes to "Other" and not to a section the link hid.
                 if {section_id, section_of(store["corrections"], links, product)}
                 <= section_ids[store_id]
-            }
+            },
+            # Products whose suggested section is gone are asked about again.
+            suggestions={
+                product: section_id
+                for product, section_id in store["suggestions"].items()
+                if section_id in section_ids[store_id]
+            },
         )
         for store_id, store in knowledge["stores"].items()
         if store_id in section_ids

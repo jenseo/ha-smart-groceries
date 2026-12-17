@@ -47,6 +47,7 @@ from .storage import (
     async_remember_correction,
     async_remember_link,
 )
+from .suggestions import async_suggest_sections
 
 if TYPE_CHECKING:
     from homeassistant.components.todo import TodoItem, TodoListEntity
@@ -81,6 +82,8 @@ SORT_SCHEMA = probatio.Schema(
     }
 )
 
+SERVICE_SUGGEST_SECTIONS = "suggest_sections"
+
 SERVICE_CORRECT_SECTION = "correct_section"
 CORRECT_SECTION_SCHEMA = probatio.Schema(
     {
@@ -114,6 +117,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(DOMAIN, SERVICE_SORT, _async_sort, SORT_SCHEMA)
+    hass.services.async_register(
+        DOMAIN, SERVICE_SUGGEST_SECTIONS, _async_suggest_sections, SORT_SCHEMA
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_CORRECT_SECTION,
@@ -208,6 +214,17 @@ async def _async_sort(call: ServiceCall) -> None:
     else:
         store = find_current_store(hass, entity)
     await async_sort_for(hass, entity, store)
+
+
+async def _async_suggest_sections(call: ServiceCall) -> None:
+    """Ask the AI about products a store does not know, and sort the list."""
+    hass = call.hass
+    entity = find_list(hass, call.data[CONF_ENTITY_ID])
+    if name := call.data.get(ATTR_STORE):
+        store = _find_store(hass, name)
+    else:
+        store = find_current_store(hass, entity)
+    await async_suggest_sections(hass, entity, store, call.context)
 
 
 async def _async_correct_section(call: ServiceCall) -> None:
