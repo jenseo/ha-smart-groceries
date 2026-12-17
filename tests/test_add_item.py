@@ -69,15 +69,31 @@ async def test_all_similar_items_are_in_the_answer(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
-async def test_checked_off_items_do_not_count(hass: HomeAssistant) -> None:
-    """What was bought last time can be needed again."""
-    await add(hass, "milk")
-    await check_off(hass, "milk")
+async def test_a_checked_off_item_is_unchecked_with_the_new_text(
+    hass: HomeAssistant,
+) -> None:
+    """What was bought last time can be needed again, and is never there twice."""
+    await add(hass, "milk 1 l")
+    await check_off(hass, "milk 1 l")
 
-    assert await add_once(hass, "milk") == (True, [])
+    assert await add_once(hass, "Milk") == (True, [])
 
-    assert await items(hass) == ["milk"]
-    assert await items(hass, "completed") == ["milk"]
+    assert await items(hass) == ["Milk"]
+    assert await items(hass, "completed") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_checked_off_item_is_unchecked_beside_another_amount(
+    hass: HomeAssistant,
+) -> None:
+    """When the user chose to add it too."""
+    await add(hass, "milk 1 l", "milk 2 l")
+    await check_off(hass, "milk 2 l")
+
+    assert await add_once(hass, "milk 3 l") == (True, ["milk 1 l"])
+
+    assert await items(hass) == ["milk 1 l", "milk 3 l"]
+    assert await items(hass, "completed") == []
 
 
 @pytest.mark.usefixtures("stores")

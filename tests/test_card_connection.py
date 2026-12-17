@@ -456,6 +456,33 @@ async def test_a_store_can_be_chosen_for_a_list_that_cannot_be_reordered(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_choosing_a_store_makes_a_list_that_cannot_be_reordered_shopping(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its duplicates are removed from then on, as for lists that are sorted."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+                | TodoListEntityFeature.DELETE_TODO_ITEM
+            )
+        ),
+    )
+    card = await show(hass, hass_ws_client)
+    await card.use_store("market")
+
+    await add(hass, "milk", "milk")
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["milk"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_choosing_a_store_that_was_just_removed_is_explained(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -787,7 +814,8 @@ async def test_an_item_that_is_gone_is_not_replaced(
     assert answer["result"] == "similar"
     assert [item["summary"] for item in answer["similar"]] == ["milk x3"]
     assert await items(hass) == ["milk x3"]
-    assert await items(hass, "completed") == ["milk 2 l"]
+    # Not kept as checked off either, since the product is left to buy.
+    assert await items(hass, "completed") == []
 
 
 @pytest.mark.usefixtures("stores")

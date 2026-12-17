@@ -13,6 +13,7 @@ from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
 from .helpers import (
     OTHER_LIST,
     add,
+    add_once,
     check_off,
     choose_ai,
     items,
@@ -78,6 +79,19 @@ async def test_different_amounts_left_to_buy_are_left_alone(
     await hass.async_block_till_done()
 
     assert await items(hass) == ["milk 1 l", "milk 2 l", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_adding_with_smart_groceries_makes_a_list_shopping(
+    hass: HomeAssistant,
+) -> None:
+    """Also without a current store, when nothing is sorted."""
+    await add_once(hass, "bread")
+
+    await add(hass, "milk", "milk")
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["bread", "milk"]
 
 
 @pytest.mark.usefixtures("stores", "other_list")

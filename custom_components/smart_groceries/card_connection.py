@@ -39,6 +39,7 @@ from .storage import (
     SIGNAL_KNOWLEDGE_CHANGED,
     async_remember_correction,
     async_remember_current_store,
+    async_remember_shopping_list,
     async_restore_corrections,
 )
 from .suggestions import async_suggest_sections, chosen_ai_task, products_to_ask_about
@@ -121,6 +122,7 @@ async def _async_use_store(
         await async_sort_for(hass, entity, store)
     else:
         await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+        await async_remember_shopping_list(hass, list_id(entity))
     connection.send_result(msg[CONF_ID])
 
 

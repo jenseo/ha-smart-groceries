@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
-from homeassistant.components.todo.const import ATTR_ITEM, ATTR_RENAME, TodoServices
+from homeassistant.components.todo import TodoItemStatus
+from homeassistant.components.todo.const import (
+    ATTR_ITEM,
+    ATTR_RENAME,
+    ATTR_STATUS,
+    TodoServices,
+)
 from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME
 from homeassistant.core import (
     HomeAssistant,
@@ -27,6 +33,7 @@ from .const import (
     CONF_SECTIONS,
     DOMAIN,
 )
+from .duplicates import async_remove_duplicates
 from .links import is_circular
 from .lists import (
     async_sort_after_change,
@@ -37,7 +44,9 @@ from .lists import (
     find_similar,
     get_current_store,
     get_stores,
+    is_left_to_buy,
     list_id,
+    product_of,
 )
 from .products import amount_key, product_key
 from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
@@ -46,6 +55,7 @@ from .storage import (
     async_forget_link,
     async_remember_correction,
     async_remember_link,
+    async_remember_shopping_list,
 )
 from .suggestions import async_suggest_sections
 
@@ -168,21 +178,32 @@ async def async_add_item(  # noqa: PLR0913
     Add an item and sort for a store, unless the same thing is left to buy already.
 
     The same product with another amount is only added if asked to, or replaces one
-    of those items. Returns what was done, and what was left to buy of the product.
+    of those items. A checked-off item of the product is unchecked instead of adding
+    another. Returns what was done, and what was left to buy of the product.
     """
     async with hass.data[DATA_ADD_LOCKS][list_id(entity)]:
         similar = find_similar(hass, entity, text)
         amount = amount_key(text)
         if any(amount_key(item.summary or "") == amount for item in similar):
+            # Such as a checked-off item of it that the user unchecked.
+            await _async_remove_duplicates(hass, entity)
             return ALREADY_THERE, similar
         # An item that is gone or checked off since the user chose it is not replaced.
         replaced = next((item for item in similar if item.uid == replace), None)
         if similar and not replaced and not add_too:
+            await _async_remove_duplicates(hass, entity)
             return SIMILAR, similar
         # The actions check what the list supports and what the user may change.
         if replaced:
             service = TodoServices.UPDATE_ITEM
             data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
+        elif checked_off := _find_checked_off(hass, entity, text):
+            service = TodoServices.UPDATE_ITEM
+            data = {
+                ATTR_ITEM: checked_off.uid,
+                ATTR_RENAME: text,
+                ATTR_STATUS: TodoItemStatus.NEEDS_ACTION,
+            }
         else:
             service, data = TodoServices.ADD_ITEM, {ATTR_ITEM: text}
         await hass.services.async_call(
@@ -192,8 +213,34 @@ async def async_add_item(  # noqa: PLR0913
             blocking=True,
             context=context,
         )
+        await _async_remove_duplicates(hass, entity)
         await async_sort_after_change(hass, entity, store)
     return (REPLACED if replaced else ADDED), similar
+
+
+async def _async_remove_duplicates(hass: HomeAssistant, entity: TodoListEntity) -> None:
+    """
+    Remove duplicates now, and from then on whenever the list changes.
+
+    Only after the change, so that a checked-off item it reuses is still there.
+    """
+    await async_remember_shopping_list(hass, list_id(entity))
+    await async_remove_duplicates(hass, entity)
+
+
+def _find_checked_off(
+    hass: HomeAssistant, entity: TodoListEntity, text: str
+) -> TodoItem | None:
+    """Find a checked-off item of the same product, whatever the amount."""
+    product = product_of(hass, text)
+    return next(
+        (
+            item
+            for item in entity.todo_items or ()
+            if not is_left_to_buy(item) and product_of(hass, item.summary) == product
+        ),
+        None,
+    )
 
 
 def similar_view(similar: list[TodoItem]) -> list[dict[str, str | None]]:
