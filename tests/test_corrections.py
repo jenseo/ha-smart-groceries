@@ -124,15 +124,19 @@ async def test_a_correction_to_other_is_remembered(
             "en",
             "Diary",
             "Corner Shop",
-            "Corner Shop has no section named Diary. "
-            "Choose one of these: Fruit and vegetables, Bakery, Dairy, Other.",
+            (
+                "Corner Shop has no section named Diary. "
+                "Choose one of these: Fruit and vegetables, Bakery, Dairy, Other."
+            ),
         ),
         (
             "sv",
             "Mejeri",
             "Corner Shop",
-            "Corner Shop har ingen avdelning som heter Mejeri. "
-            "Välj någon av dessa: Fruit and vegetables, Bakery, Dairy, Övrigt.",
+            (
+                "Corner Shop har ingen avdelning som heter Mejeri. "
+                "Välj någon av dessa: Fruit and vegetables, Bakery, Dairy, Övrigt."
+            ),
         ),
     ],
 )
