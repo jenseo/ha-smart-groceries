@@ -456,6 +456,33 @@ async def test_a_store_can_be_chosen_for_a_list_that_cannot_be_reordered(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_choosing_a_store_makes_a_list_that_cannot_be_reordered_shopping(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its duplicates are removed from then on, as for lists that are sorted."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+                | TodoListEntityFeature.DELETE_TODO_ITEM
+            )
+        ),
+    )
+    card = await show(hass, hass_ws_client)
+    await card.use_store("market")
+
+    await add(hass, "milk", "milk")
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["milk"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_choosing_a_store_that_was_just_removed_is_explained(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -538,18 +565,22 @@ async def test_undoing_a_move_forgets_what_was_not_known(
 async def test_undoing_a_move_restores_each_linked_spelling(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    """They can have different sections, which shows when the link is undone."""
+    """
+    They can have different sections, which shows when the link is undone.
+
+    With different amounts, since the same product is otherwise kept once.
+    """
     await link(hass, "bread", "milk")
-    await add(hass, "bread", "milk")
+    await add(hass, "bread", "milk 1 l")
     card = await show(hass, hass_ws_client)
 
     moved = await card.move("bread", "produce")
-    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk"]}
+    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk 1 l"]}
     await card.undo_move(moved)
-    assert await card.sections() == {"Dairy": ["bread", "milk"]}
+    assert await card.sections() == {"Dairy": ["bread", "milk 1 l"]}
 
     await unlink(hass, "bread")
-    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk 1 l"]}
 
 
 async def test_a_section_that_is_removed_before_undo_stays_forgotten(
@@ -783,7 +814,40 @@ async def test_an_item_that_is_gone_is_not_replaced(
     assert answer["result"] == "similar"
     assert [item["summary"] for item in answer["similar"]] == ["milk x3"]
     assert await items(hass) == ["milk x3"]
-    assert await items(hass, "completed") == ["milk 2 l"]
+    # Not kept as checked off either, since the product is left to buy.
+    assert await items(hass, "completed") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_item_that_is_brought_back_is_the_one_tapped(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Lists that cannot remove items can have more than one checked off."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+            )
+        ),
+    )
+    await add(hass, "milk", "milk 2 l")
+    await check_off(hass, "milk")
+    await check_off(hass, "milk 2 l")
+    card = await show(hass, hass_ws_client, with_checked_off=True)
+    tapped = next(
+        item for item in (await card.view())["items"] if item["summary"] == "milk 2 l"
+    )
+
+    answer = await card.add("milk 2 l", uncheck=tapped["uid"])
+
+    assert answer["result"]["result"] == "added"
+    assert await items(hass) == ["milk 2 l"]
+    assert await items(hass, "completed") == ["milk"]
 
 
 @pytest.mark.usefixtures("stores")

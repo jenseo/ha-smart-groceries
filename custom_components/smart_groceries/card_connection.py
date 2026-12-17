@@ -39,6 +39,7 @@ from .storage import (
     SIGNAL_KNOWLEDGE_CHANGED,
     async_remember_correction,
     async_remember_current_store,
+    async_remember_shopping_list,
     async_restore_corrections,
 )
 from .suggestions import async_suggest_sections, chosen_ai_task, products_to_ask_about
@@ -55,6 +56,8 @@ if TYPE_CHECKING:
 ATTR_ADD_TOO = "add_too"
 ATTR_REPLACE = "replace"
 """The uid of the item that the user chose to replace."""
+ATTR_UNCHECK = "uncheck"
+"""The uid of the checked-off item that the user brings back by adding it."""
 
 ATTR_BEFORE = "before"
 """What was known before a move, by spelling. The card sends it back to undo it."""
@@ -121,6 +124,7 @@ async def _async_use_store(
         await async_sort_for(hass, entity, store)
     else:
         await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+        await async_remember_shopping_list(hass, list_id(entity))
     connection.send_result(msg[CONF_ID])
 
 
@@ -188,6 +192,7 @@ async def _async_undo_move(
         # What the user chose when asked about the same product with another amount.
         probatio.Exclusive(ATTR_ADD_TOO, "choice"): True,
         probatio.Exclusive(ATTR_REPLACE, "choice"): cv.string,
+        probatio.Optional(ATTR_UNCHECK): cv.string,
     }
 )
 @websocket_api.async_response
@@ -208,6 +213,7 @@ async def _async_add_item(
         connection.context(msg),
         add_too=msg.get(ATTR_ADD_TOO, False),
         replace=msg.get(ATTR_REPLACE),
+        uncheck=msg.get(ATTR_UNCHECK),
     )
     connection.send_result(
         msg[CONF_ID],

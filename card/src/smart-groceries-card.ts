@@ -61,6 +61,8 @@ interface AddAnswer {
 interface Question {
   text: string;
   similar: SimilarItem[];
+  /** The checked-off item that is brought back, if it is one. */
+  uncheck?: string;
 }
 
 /** The user chose this when asked about the same product with another amount. */
@@ -335,7 +337,8 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /** Replace, beside each item of the same product, Add too, or Cancel. */
-  private _renderQuestion({ text, similar }: Question) {
+  private _renderQuestion(asked: Question) {
+    const { text, similar } = asked;
     const canReplace = this._supports(CAN_UPDATE_ITEMS);
     const question = this._texts.add_question(text);
     return html`<div class="question" role="group" aria-label=${question}>
@@ -349,7 +352,7 @@ export class SmartGroceriesCard extends LitElement {
                 ? html`<ha-button
                     appearance="plain"
                     aria-label=${this._texts.replace_item(item.summary)}
-                    @click=${() => this._answer(text, { replace: item.uid })}
+                    @click=${() => this._answer(asked, { replace: item.uid })}
                   >
                     ${this._texts.replace}
                   </ha-button>`
@@ -364,7 +367,7 @@ export class SmartGroceriesCard extends LitElement {
         </ha-button>
         <ha-button
           appearance="filled"
-          @click=${() => this._answer(text, { add_too: true })}
+          @click=${() => this._answer(asked, { add_too: true })}
         >
           ${this._texts.add_too}
         </ha-button>
@@ -548,15 +551,16 @@ export class SmartGroceriesCard extends LitElement {
     );
   }
 
-  /** Check an item off, or bring it back. */
+  /**
+   * Check an item off, or bring it back. Bringing it back works like adding it, so that
+   * a product that is left to buy already is not there twice.
+   */
   private async _toggle(item: Item): Promise<void> {
     if (this._toggling.has(item.uid)) return;
     this._toggling = new Set(this._toggling).add(item.uid);
     try {
-      await this._callTodo("update_item", {
-        item: item.uid,
-        status: item.completed ? "needs_action" : "completed",
-      });
+      if (item.completed) await this._add(item.summary, undefined, item.uid);
+      else await this._callTodo("update_item", { item: item.uid, status: "completed" });
     } finally {
       const toggling = new Set(this._toggling);
       toggling.delete(item.uid);
@@ -620,16 +624,16 @@ export class SmartGroceriesCard extends LitElement {
     if (!(await this._add(text)) && !field.value) field.value = text;
   }
 
-  private async _answer(text: string, choice: Choice): Promise<void> {
+  private async _answer({ text, uncheck }: Question, choice: Choice): Promise<void> {
     this._question = undefined;
-    await this._add(text, choice);
+    await this._add(text, choice, uncheck);
   }
 
   /**
    * Add an item, sorted for the store that is shown, unless it is there already.
    * Returns whether the integration answered.
    */
-  private async _add(text: string, choice?: Choice): Promise<boolean> {
+  private async _add(text: string, choice?: Choice, uncheck?: string): Promise<boolean> {
     const view = this._view;
     if (!view || view === "not_available") return false;
     try {
@@ -639,8 +643,9 @@ export class SmartGroceriesCard extends LitElement {
         ...(view.store ? { store: view.store } : {}),
         item: text,
         ...choice,
+        ...(uncheck ? { uncheck } : {}),
       });
-      if (result === "similar") this._question = { text, similar };
+      if (result === "similar") this._question = { text, similar, uncheck };
       if (result === "already_there") {
         this._notify({ message: this._texts.already_there(text) });
       }

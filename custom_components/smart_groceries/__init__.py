@@ -7,6 +7,7 @@ from homeassistant.helpers import config_validation as cv
 from .card_connection import async_setup_card_connection
 from .card_files import async_setup_card_files
 from .const import DOMAIN
+from .duplicates import async_follow_shopping_lists
 from .services import async_setup_services
 from .storage import (
     DATA_KNOWLEDGE,
@@ -37,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Stores can also be removed while Smart Groceries is disabled.
     await async_forget_removed(hass, entry)
     entry.async_on_unload(entry.add_update_listener(async_forget_removed))
+    async_follow_shopping_lists(hass, entry)
     return True
 
 

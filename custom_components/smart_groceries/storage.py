@@ -62,6 +62,14 @@ class Knowledge(TypedDict):
     Only used for sorting, never for duplicates. Links and corrections count before it.
     """
 
+    shopping_lists: list[str]
+    """
+    Lists that Smart Groceries has sorted, been used to add to, or had a store chosen
+    for, whose duplicates are removed. Other to-do lists are never touched.
+
+    By registry id, as the current stores.
+    """
+
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
 SIGNAL_KNOWLEDGE_CHANGED: SignalType[()] = SignalType(f"{DOMAIN}_knowledge_changed")
@@ -90,7 +98,21 @@ async def _async_save(hass: HomeAssistant) -> None:
 
 def _nothing() -> Knowledge:
     """Return what is remembered before anything is learned."""
-    return Knowledge(stores={}, current_stores={}, links={}, suggested_spellings={})
+    return Knowledge(
+        stores={},
+        current_stores={},
+        links={},
+        suggested_spellings={},
+        shopping_lists=[],
+    )
+
+
+async def async_remember_shopping_list(hass: HomeAssistant, list_id: str) -> None:
+    """Remember that a list is used for shopping, so that its duplicates are removed."""
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    if list_id not in knowledge["shopping_lists"]:
+        knowledge["shopping_lists"].append(list_id)
+        await _async_save(hass)
 
 
 async def async_remember_current_store(

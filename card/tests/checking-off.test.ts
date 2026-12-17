@@ -89,9 +89,62 @@ test("checked-off items are in a collapsed group, where they can be brought back
 
   await page.getByText("Checked off (1)").tap();
   await expect(page.getByRole("checkbox", { name: "bread" })).toBeChecked();
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
   await page.getByRole("checkbox", { name: "bread" }).tap();
 
-  await expect.poll(() => dashboard.asked()).toEqual([checkedOff("bread", "needs_action")]);
+  // As when it is added, so that the product is never on the list twice.
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      [
+        "smart_groceries/list/add_item",
+        {
+          entity_id: "todo.groceries",
+          store: "shop",
+          item: "bread",
+          uncheck: "uid-bread",
+        },
+      ],
+    ]);
+});
+
+test("bringing back what is left to buy asks or says so, as when adding", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await page.getByText("Checked off (1)").tap();
+  const similar = [{ uid: "uid-bread 2", summary: "bread 2 st" }];
+
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "already_there", similar },
+  });
+  await page.getByRole("checkbox", { name: "bread" }).tap();
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["bread is already on the list"]);
+
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "similar", similar },
+  });
+  await page.getByRole("checkbox", { name: "bread" }).tap();
+  await page.getByRole("button", { name: "Add too" }).tap();
+
+  // Still the item that was tapped.
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual([
+      "smart_groceries/list/add_item",
+      {
+        entity_id: "todo.groceries",
+        store: "shop",
+        item: "bread",
+        add_too: true,
+        uncheck: "uid-bread",
+      },
+    ]);
 });
 
 test("the group stays open when the list changes", async ({ dashboard, page }) => {
