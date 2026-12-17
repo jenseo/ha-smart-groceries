@@ -69,9 +69,8 @@ entity: todo.shopping_list
 
 The card is installed with the integration, so there is nothing else to add.
 In the card, choose the store at the top. When the list is not in order, a sort
-button is shown. Drag an item to another section, pressing and holding it first on a
-touch screen, or use
-**Move to** in its menu.
+button is shown. Drag an item to another section, or use **Move to** in its
+menu. On a touch screen, press and hold the item first.
 
 ### Actions
 
@@ -106,8 +105,8 @@ while the list has products that the store does not know and that the AI has not
 been asked about. The answers are remembered, so each product is normally only
 asked about once per store.
 
-What is sent to the provider: the store's name, its sections, and the text of
-the items with those products. The AI only chooses among the store's sections. It never
+The provider is sent the store's name, its sections, and the text of the items
+with those products. The AI only chooses among the store's sections. It never
 changes your list, and your own choices always win over the AI's.
 
 ## Credits
