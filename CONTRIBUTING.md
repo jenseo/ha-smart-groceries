@@ -60,7 +60,7 @@ file.
 
 The tests run on the oldest Home Assistant that Smart Groceries supports, the `homeassistant` version in [`hacs.json`](./hacs.json). Each day, and for each pull request, they also run on the newest release and beta, when those are newer. A failure there means a new Home Assistant breaks something before users get it.
 
-The minimum only changes by hand, never by Renovate. To raise it, change `hacs.json` and `pytest-homeassistant` in `requirements_dev.txt` to the new version. Then update the pins below them with what `scripts/home_assistant_test_requirements.py` prints for that version. The tests fail if the installed Home Assistant is not the one in `hacs.json`.
+The minimum only changes by hand, never by Renovate. To raise it, change `hacs.json` and `pytest-homeassistant` in `requirements_dev.txt` to the new version. Then update the pins below them with what `scripts/home_assistant_test_requirements.py` prints for that version. If that release runs on a newer Python, also change `python-version` in the workflows, the devcontainer, and `target-version` in `.ruff.toml`. The tests fail if the installed Home Assistant is not the one in `hacs.json`.
 
 ## License
 
