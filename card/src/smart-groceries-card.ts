@@ -68,6 +68,15 @@ interface Question {
 /** The user chose this when asked about the same product with another amount. */
 type Choice = { add_too: true } | { replace: string };
 
+/** Where stores are added and edited. Only administrators can open it. */
+const SETUP_SCREENS = "/config/integrations/integration/smart_groceries";
+
+/** Go to the setup screens without loading the page again, as Home Assistant does. */
+function openSetupScreens(): void {
+  history.pushState(null, "", SETUP_SCREENS);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -235,12 +244,19 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderHeader(view: ListView, store: Store) {
+    // Administrators always get the menu, so that they can add another store.
+    const canAddStore = !!this.hass?.user?.is_admin;
     return html`<header>
       ${
-        view.stores.length > 1
+        view.stores.length > 1 || canAddStore
           ? html`<ha-dropdown
-              @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
-                this._useStore(event.detail.item.value)}
+              @wa-select=${(
+                event: CustomEvent<{ item: HTMLElement & { value: string } }>,
+              ) => {
+                const chosen = event.detail.item;
+                if (chosen.dataset.action === "add-store") openSetupScreens();
+                else this._useStore(chosen.value);
+              }}
             >
               <ha-button
                 slot="trigger"
@@ -259,6 +275,14 @@ export class SmartGroceriesCard extends LitElement {
                   </ha-dropdown-item>
                 `,
               )}
+              ${
+                canAddStore
+                  ? html`<ha-dropdown-item data-action="add-store">
+                      <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
+                      ${this._texts.add_store}
+                    </ha-dropdown-item>`
+                  : nothing
+              }
             </ha-dropdown>`
           : html`<div class="store">
               <ha-svg-icon .path=${mdiStoreOutline}></ha-svg-icon>
@@ -308,7 +332,7 @@ export class SmartGroceriesCard extends LitElement {
           ${this._texts.no_stores}
           <ha-button
             appearance="plain"
-            href="/config/integrations/integration/smart_groceries"
+            href=${SETUP_SCREENS}
           >
             ${this._texts.add_store}
           </ha-button>
