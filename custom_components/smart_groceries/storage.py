@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 STORAGE_VERSION = 1
-# 2: product keys without the accents that people mix up.
 STORAGE_MINOR_VERSION = 2
+MINOR_VERSION_IGNORING_ACCENTS = 2
+"""The first version whose product keys are without the accents people mix up."""
 
 
 class StoreKnowledge(TypedDict):
@@ -91,8 +92,11 @@ class _KnowledgeFile(Store[Knowledge]):
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> Knowledge:
         """Return what an older version saved, as it is used now."""
-        if old_major_version == 1 and old_minor_version < 2:  # noqa: PLR2004
-            old_data = _without_ignored_accents(old_data)
+        if (
+            old_major_version == 1
+            and old_minor_version < MINOR_VERSION_IGNORING_ACCENTS
+        ):
+            old_data = _with_keys_ignoring_accents(old_data)
         return cast("Knowledge", old_data)
 
 
@@ -104,12 +108,13 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
     )
 
 
-def _without_ignored_accents(saved: dict[str, Any]) -> dict[str, Any]:
+def _with_keys_ignoring_accents(saved: dict[str, Any]) -> dict[str, Any]:
     """
-    Return what was saved with product keys from before some accents were ignored.
+    Return what was saved before some accents were ignored, with today's product keys.
 
-    Products that now have the same key keep what was saved last. Links that would
-    lead back to their own spelling are dropped.
+    Saved keys are already cleaned up in every other way. Of products that now have
+    the same key, the one later in the file is kept. Links that would lead back to
+    their own spelling are dropped.
     """
     key = without_ignored_accents
     stores = {
