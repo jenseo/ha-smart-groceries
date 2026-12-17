@@ -1,16 +1,15 @@
 """
-One product once on each shopping list, with checked-off items as its history.
+One product once on each list used for shopping, with checked-off items as history.
 
-Duplicates that bypass Smart Groceries are removed when nothing is lost. Products are
-the same only by their name after cleanup or by a link, never by what the AI said.
+Duplicates that bypass Smart Groceries are removed when nothing is lost. Items are the
+same product only if their product keys are, or by a link, never by what the AI said.
 """
 
-import asyncio
 import logging
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.todo import TodoItemStatus, TodoListEntityFeature
+from homeassistant.components.todo import TodoItemStatus
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -19,7 +18,14 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
-from .lists import get_list, is_left_to_buy, list_id, product_of
+from .lists import (
+    can_delete,
+    change_lock,
+    get_list,
+    is_left_to_buy,
+    list_id,
+    product_of,
+)
 from .products import amount_key
 from .storage import DATA_KNOWLEDGE, SIGNAL_KNOWLEDGE_CHANGED
 
@@ -43,7 +49,8 @@ def duplicates(
     """
     Return the items to remove, since another item says the same.
 
-    Known is whether each item was left to buy when the list was last cleaned up. Of
+    Known is the status of each item after duplicates were last removed, or None if
+    they have not been since the list was loaded. Of
     items left to buy with the same amount, the one that was there first stays. Of
     checked-off items, the one checked off last stays. A checked-off item goes if its
     product is left to buy. Items left to buy with different amounts all stay.
@@ -140,7 +147,11 @@ def async_follow_shopping_lists(hass: HomeAssistant, entry: ConfigEntry) -> None
 
 
 async def async_remove_duplicates(hass: HomeAssistant, entity: TodoListEntity) -> None:
-    """Remove duplicates from a list now, if it is used for shopping."""
+    """
+    Remove duplicates from a list now, if it is used for shopping.
+
+    Only while holding its change lock, as when an item is added.
+    """
     if shopping_list := hass.data.get(DATA_FOLLOWED, {}).get(list_id(entity)):
         await shopping_list.async_remove_duplicates()
 
@@ -155,7 +166,6 @@ class _FollowedList:
         self._entity: TodoListEntity | None = None
         self._stop_following_items: CALLBACK_TYPE | None = None
         self._known: dict[str, TodoItemStatus] | None = None
-        self._lock = asyncio.Lock()
         self._waiting = False
         self._stop_following_state = async_track_state_change_event(
             hass, entity_id, self._async_changed
@@ -184,36 +194,35 @@ class _FollowedList:
         if entity and not self._waiting:
             self._waiting = True
             # Not while the list is still telling about the change.
-            self._hass.async_create_task(
-                self.async_remove_duplicates(), eager_start=False
-            )
+            self._hass.async_create_task(self._async_soon(entity), eager_start=False)
+
+    async def _async_soon(self, entity: TodoListEntity) -> None:
+        """Remove duplicates once nothing else changes the items."""
+        async with change_lock(self._hass, entity):
+            await self.async_remove_duplicates()
 
     async def async_remove_duplicates(self) -> None:
         """Remove what says the same as another item, and remember the rest."""
-        async with self._lock:
-            self._waiting = False
-            entity = self._entity
-            if entity is None or entity.todo_items is None:
-                return
-            items = list(entity.todo_items)
-            removed = duplicates(
-                items, lambda text: product_of(self._hass, text), self._known
-            )
-            features = entity.supported_features or 0
-            if not features & TodoListEntityFeature.DELETE_TODO_ITEM:
-                removed = []
-            removed_uids = [item.uid for item in removed if item.uid]
-            self._known = {
-                item.uid: item.status
-                for item in items
-                if item.uid and item.uid not in removed_uids
-            }
-            if removed_uids:
-                try:
-                    await entity.async_delete_todo_items(removed_uids)
-                except HomeAssistantError as error:
-                    _LOGGER.warning(
-                        "Duplicates on %s could not be removed: %s",
-                        self.entity_id,
-                        error,
-                    )
+        self._waiting = False
+        entity = self._entity
+        if entity is None or entity.todo_items is None:
+            return
+        items = list(entity.todo_items)
+        removed = (
+            duplicates(items, lambda text: product_of(self._hass, text), self._known)
+            if can_delete(entity)
+            else []
+        )
+        removed_uids = [item.uid for item in removed if item.uid]
+        self._known = {
+            item.uid: item.status
+            for item in items
+            if item.uid and item.uid not in removed_uids
+        }
+        if removed_uids:
+            try:
+                await entity.async_delete_todo_items(removed_uids)
+            except HomeAssistantError as error:
+                _LOGGER.warning(
+                    "Duplicates on %s could not be removed: %s", self.entity_id, error
+                )

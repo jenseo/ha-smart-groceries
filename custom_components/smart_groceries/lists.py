@@ -38,6 +38,14 @@ DATA_SORT_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(
 )
 """By list, so that sorting it twice at the same time does not mix the orders."""
 
+DATA_CHANGE_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(
+    f"{DOMAIN}_change_locks"
+)
+"""
+By list, so that an item is not added twice at once, and duplicates are not removed
+while an item is added.
+"""
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -152,6 +160,27 @@ def find_similar(
     ]
 
 
+def find_checked_off(
+    hass: HomeAssistant, entity: TodoListEntity, text: str, uid: str | None = None
+) -> TodoItem | None:
+    """Find a checked-off item of the same product, the one with the uid if there."""
+    product = product_of(hass, text)
+    checked_off = [
+        item
+        for item in entity.todo_items or ()
+        if not is_left_to_buy(item) and product_of(hass, item.summary) == product
+    ]
+    return next(
+        (item for item in checked_off if item.uid == uid), next(iter(checked_off), None)
+    )
+
+
+def change_lock(hass: HomeAssistant, entity: TodoListEntity) -> asyncio.Lock:
+    """Return the lock that is held while Smart Groceries changes the items."""
+    locks = hass.data.setdefault(DATA_CHANGE_LOCKS, defaultdict(asyncio.Lock))
+    return locks[list_id(entity)]
+
+
 def is_left_to_buy(item: TodoItem) -> bool:
     """Return whether an item is not checked off."""
     return item.status == TodoItemStatus.NEEDS_ACTION
@@ -229,6 +258,12 @@ def get_list(hass: HomeAssistant, entity_id: str) -> TodoListEntity | None:
     if entity is None or not entity.available or entity.todo_items is None:
         return None
     return entity
+
+
+def can_delete(entity: TodoListEntity) -> bool:
+    """Return whether items can be removed."""
+    features = entity.supported_features or 0
+    return bool(features & TodoListEntityFeature.DELETE_TODO_ITEM)
 
 
 def can_be_sorted(entity: TodoListEntity) -> bool:

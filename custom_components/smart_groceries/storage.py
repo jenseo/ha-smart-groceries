@@ -64,8 +64,8 @@ class Knowledge(TypedDict):
 
     shopping_lists: list[str]
     """
-    Lists that Smart Groceries has sorted, added to or shown, whose duplicates are
-    cleaned up. Other to-do lists are never touched.
+    Lists that Smart Groceries has sorted, been used to add to, or had a store chosen
+    for, whose duplicates are removed. Other to-do lists are never touched.
 
     By registry id, as the current stores.
     """

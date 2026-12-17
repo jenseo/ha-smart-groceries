@@ -100,7 +100,12 @@ test("checked-off items are in a collapsed group, where they can be brought back
     .toEqual([
       [
         "smart_groceries/list/add_item",
-        { entity_id: "todo.groceries", store: "shop", item: "bread" },
+        {
+          entity_id: "todo.groceries",
+          store: "shop",
+          item: "bread",
+          uncheck: "uid-bread",
+        },
       ],
     ]);
 });
@@ -125,9 +130,21 @@ test("bringing back what is left to buy asks or says so, as when adding", async 
     "smart_groceries/list/add_item": { result: "similar", similar },
   });
   await page.getByRole("checkbox", { name: "bread" }).tap();
-  await expect(
-    page.getByRole("group", { name: "Also add bread? The list already has:" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Add too" }).tap();
+
+  // Still the item that was tapped.
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual([
+      "smart_groceries/list/add_item",
+      {
+        entity_id: "todo.groceries",
+        store: "shop",
+        item: "bread",
+        add_too: true,
+        uncheck: "uid-bread",
+      },
+    ]);
 });
 
 test("the group stays open when the list changes", async ({ dashboard, page }) => {

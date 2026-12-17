@@ -1,7 +1,5 @@
 """Actions."""
 
-import asyncio
-from collections import defaultdict
 from typing import TYPE_CHECKING
 
 import probatio
@@ -23,7 +21,6 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
-from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     ATTR_PRODUCT,
@@ -39,14 +36,14 @@ from .lists import (
     async_sort_after_change,
     async_sort_for,
     can_be_sorted,
+    change_lock,
+    find_checked_off,
     find_current_store,
     find_list,
     find_similar,
     get_current_store,
     get_stores,
-    is_left_to_buy,
     list_id,
-    product_of,
 )
 from .products import amount_key, product_key
 from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
@@ -63,9 +60,6 @@ if TYPE_CHECKING:
     from homeassistant.components.todo import TodoItem, TodoListEntity
     from homeassistant.config_entries import ConfigSubentry
     from homeassistant.core import Context
-
-DATA_ADD_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_add_locks")
-"""By list, so that two of the same thing cannot be added at the same time."""
 
 ADDED = "added"
 REPLACED = "replaced"
@@ -118,7 +112,6 @@ UNLINK_SPELLING_SCHEMA = probatio.Schema({probatio.Required(ATTR_SPELLING): NOT_
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
-    hass.data[DATA_ADD_LOCKS] = defaultdict(asyncio.Lock)
     hass.services.async_register(
         DOMAIN,
         SERVICE_ADD_ITEM,
@@ -173,31 +166,33 @@ async def async_add_item(  # noqa: PLR0913
     *,
     add_too: bool,
     replace: str | None = None,
+    uncheck: str | None = None,
 ) -> tuple[str, list[TodoItem]]:
     """
     Add an item and sort for a store, unless the same thing is left to buy already.
 
     The same product with another amount is only added if asked to, or replaces one
     of those items. A checked-off item of the product is unchecked instead of adding
-    another. Returns what was done, and what was left to buy of the product.
+    another, the one with the uid to uncheck if it is there. Returns what was done,
+    and what was left to buy of the product.
     """
-    async with hass.data[DATA_ADD_LOCKS][list_id(entity)]:
+    async with change_lock(hass, entity):
         similar = find_similar(hass, entity, text)
         amount = amount_key(text)
         if any(amount_key(item.summary or "") == amount for item in similar):
             # Such as a checked-off item of it that the user unchecked.
-            await _async_remove_duplicates(hass, entity)
+            await _async_use_for_shopping(hass, entity)
             return ALREADY_THERE, similar
         # An item that is gone or checked off since the user chose it is not replaced.
         replaced = next((item for item in similar if item.uid == replace), None)
         if similar and not replaced and not add_too:
-            await _async_remove_duplicates(hass, entity)
+            await _async_use_for_shopping(hass, entity)
             return SIMILAR, similar
         # The actions check what the list supports and what the user may change.
         if replaced:
             service = TodoServices.UPDATE_ITEM
             data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
-        elif checked_off := _find_checked_off(hass, entity, text):
+        elif checked_off := find_checked_off(hass, entity, text, uncheck):
             service = TodoServices.UPDATE_ITEM
             data = {
                 ATTR_ITEM: checked_off.uid,
@@ -213,34 +208,19 @@ async def async_add_item(  # noqa: PLR0913
             blocking=True,
             context=context,
         )
-        await _async_remove_duplicates(hass, entity)
+        await _async_use_for_shopping(hass, entity)
         await async_sort_after_change(hass, entity, store)
     return (REPLACED if replaced else ADDED), similar
 
 
-async def _async_remove_duplicates(hass: HomeAssistant, entity: TodoListEntity) -> None:
+async def _async_use_for_shopping(hass: HomeAssistant, entity: TodoListEntity) -> None:
     """
-    Remove duplicates now, and from then on whenever the list changes.
+    Remember that a list is used for shopping, and remove its duplicates now.
 
     Only after the change, so that a checked-off item it reuses is still there.
     """
     await async_remember_shopping_list(hass, list_id(entity))
     await async_remove_duplicates(hass, entity)
-
-
-def _find_checked_off(
-    hass: HomeAssistant, entity: TodoListEntity, text: str
-) -> TodoItem | None:
-    """Find a checked-off item of the same product, whatever the amount."""
-    product = product_of(hass, text)
-    return next(
-        (
-            item
-            for item in entity.todo_items or ()
-            if not is_left_to_buy(item) and product_of(hass, item.summary) == product
-        ),
-        None,
-    )
 
 
 def similar_view(similar: list[TodoItem]) -> list[dict[str, str | None]]:

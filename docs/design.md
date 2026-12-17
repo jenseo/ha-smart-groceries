@@ -68,7 +68,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Checking an item off removes an older checked-off item of the same product. The one checked off last stays, written as it was.
 - Unchecking an item whose product is left to buy works like adding: with the same amount the checked-off item is removed, since the product is already there. With a different amount the card asks first, as when adding.
 - On lists used for shopping, duplicates that bypass Smart Groceries are removed automatically when nothing is lost: extra checked-off items of a product (the one checked off last stays), the same amount left to buy twice, and a checked-off item of a product that is left to buy. Two items left to buy with different amounts are left alone, since that is what "Add too" makes.
-- A list is used for shopping once Smart Groceries has sorted it, added to it, or had a store chosen for it in the card. This is remembered. Other to-do lists, such as chores, are never touched. Showing a list in the card is not enough, since anyone who may see it can do that.
+- A list is used for shopping once Smart Groceries has sorted it, been used to add to it (also if the user then cancels), or had a store chosen for it in the card. This is remembered. Other to-do lists, such as chores, are never touched. Showing a list in the card is not enough, since anyone who may see it can do that.
 - Duplicates are found when the list changes, never by asking the AI.
 - Lists that cannot delete items keep their duplicates.
 - Delete removes an item in either state, and nothing about it is kept.

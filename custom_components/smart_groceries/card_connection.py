@@ -56,6 +56,8 @@ if TYPE_CHECKING:
 ATTR_ADD_TOO = "add_too"
 ATTR_REPLACE = "replace"
 """The uid of the item that the user chose to replace."""
+ATTR_UNCHECK = "uncheck"
+"""The uid of the checked-off item that the user brings back by adding it."""
 
 ATTR_BEFORE = "before"
 """What was known before a move, by spelling. The card sends it back to undo it."""
@@ -190,6 +192,7 @@ async def _async_undo_move(
         # What the user chose when asked about the same product with another amount.
         probatio.Exclusive(ATTR_ADD_TOO, "choice"): True,
         probatio.Exclusive(ATTR_REPLACE, "choice"): cv.string,
+        probatio.Optional(ATTR_UNCHECK): cv.string,
     }
 )
 @websocket_api.async_response
@@ -210,6 +213,7 @@ async def _async_add_item(
         connection.context(msg),
         add_too=msg.get(ATTR_ADD_TOO, False),
         replace=msg.get(ATTR_REPLACE),
+        uncheck=msg.get(ATTR_UNCHECK),
     )
     connection.send_result(
         msg[CONF_ID],

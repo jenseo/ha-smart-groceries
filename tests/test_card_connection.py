@@ -819,6 +819,38 @@ async def test_an_item_that_is_gone_is_not_replaced(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_the_item_that_is_brought_back_is_the_one_tapped(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Lists that cannot remove items can have more than one checked off."""
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+            )
+        ),
+    )
+    await add(hass, "milk", "milk 2 l")
+    await check_off(hass, "milk")
+    await check_off(hass, "milk 2 l")
+    card = await show(hass, hass_ws_client, with_checked_off=True)
+    tapped = next(
+        item for item in (await card.view())["items"] if item["summary"] == "milk 2 l"
+    )
+
+    answer = await card.add("milk 2 l", uncheck=tapped["uid"])
+
+    assert answer["result"]["result"] == "added"
+    assert await items(hass) == ["milk 2 l"]
+    assert await items(hass, "completed") == ["milk"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_only_those_who_may_change_the_list_can_add_in_the_card(
     hass: HomeAssistant,
     hass_ws_client: WebSocketGenerator,
