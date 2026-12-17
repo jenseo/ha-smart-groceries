@@ -32,6 +32,7 @@ export interface HomeAssistant {
 }
 
 /** From TodoListEntityFeature in Home Assistant. */
+export const CAN_CREATE_ITEMS = 1;
 export const CAN_DELETE_ITEMS = 2;
 export const CAN_UPDATE_ITEMS = 4;
 
@@ -65,6 +66,17 @@ interface CardHelpers {
       destructive: boolean;
     },
   ): Promise<boolean>;
+  /** What the user typed, or null if they cancelled. */
+  showPromptDialog(
+    element: HTMLElement,
+    dialog: {
+      title: string;
+      inputLabel: string;
+      defaultValue: string;
+      confirmText: string;
+      dismissText: string;
+    },
+  ): Promise<string | null>;
 }
 
 declare global {

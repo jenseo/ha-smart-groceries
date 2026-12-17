@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
-from homeassistant.components.todo.const import ATTR_ITEM, TodoServices
+from homeassistant.components.todo.const import ATTR_ITEM, ATTR_RENAME, TodoServices
 from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME
 from homeassistant.core import (
     HomeAssistant,
@@ -49,10 +49,19 @@ from .storage import (
 )
 
 if TYPE_CHECKING:
+    from homeassistant.components.todo import TodoItem, TodoListEntity
     from homeassistant.config_entries import ConfigSubentry
+    from homeassistant.core import Context
 
 DATA_ADD_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(f"{DOMAIN}_add_locks")
 """By list, so that two of the same thing cannot be added at the same time."""
+
+ADDED = "added"
+REPLACED = "replaced"
+ALREADY_THERE = "already_there"
+"""The same product with the same amount, which is not added again."""
+SIMILAR = "similar"
+"""The same product with another amount, which the user is asked about first."""
 
 NOT_EMPTY = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
@@ -126,25 +135,62 @@ async def _async_add_item(call: ServiceCall) -> ServiceResponse:
     """Add an item to a list, unless the same thing is left to buy already."""
     hass = call.hass
     entity = find_list(hass, call.data[CONF_ENTITY_ID])
-    text = call.data[ATTR_ITEM]
+    result, similar = await async_add_item(
+        hass,
+        entity,
+        call.data[ATTR_ITEM],
+        get_current_store(hass, entity),
+        call.context,
+        add_too=True,
+    )
+    return {"added": result == ADDED, "similar": similar_view(similar)}
+
+
+async def async_add_item(  # noqa: PLR0913
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    text: str,
+    store: ConfigSubentry | None,
+    context: Context,
+    *,
+    add_too: bool,
+    replace: str | None = None,
+) -> tuple[str, list[TodoItem]]:
+    """
+    Add an item and sort for a store, unless the same thing is left to buy already.
+
+    The same product with another amount is only added if asked to, or replaces one
+    of those items. Returns what was done, and what was left to buy of the product.
+    """
     async with hass.data[DATA_ADD_LOCKS][list_id(entity)]:
         similar = find_similar(hass, entity, text)
         amount = amount_key(text)
-        is_new = all(amount_key(item.summary or "") != amount for item in similar)
-        if is_new:
-            # The action checks what the list supports and what the user may change.
-            await hass.services.async_call(
-                TODO_DOMAIN,
-                TodoServices.ADD_ITEM,
-                {CONF_ENTITY_ID: entity.entity_id, ATTR_ITEM: text},
-                blocking=True,
-                context=call.context,
-            )
-            await async_sort_after_change(hass, entity, get_current_store(hass, entity))
-    return {
-        "added": is_new,
-        "similar": [{"uid": item.uid, "summary": item.summary} for item in similar],
-    }
+        if any(amount_key(item.summary or "") == amount for item in similar):
+            return ALREADY_THERE, similar
+        # An item that is gone or checked off since the user chose it is not replaced.
+        replaced = next((item for item in similar if item.uid == replace), None)
+        if similar and not replaced and not add_too:
+            return SIMILAR, similar
+        # The actions check what the list supports and what the user may change.
+        if replaced:
+            service = TodoServices.UPDATE_ITEM
+            data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
+        else:
+            service, data = TodoServices.ADD_ITEM, {ATTR_ITEM: text}
+        await hass.services.async_call(
+            TODO_DOMAIN,
+            service,
+            {CONF_ENTITY_ID: entity.entity_id, **data},
+            blocking=True,
+            context=context,
+        )
+        await async_sort_after_change(hass, entity, store)
+    return (REPLACED if replaced else ADDED), similar
+
+
+def similar_view(similar: list[TodoItem]) -> list[dict[str, str | None]]:
+    """Return what is left to buy of a product, as answers tell it."""
+    return [{"uid": item.uid, "summary": item.summary} for item in similar]
 
 
 async def _async_sort(call: ServiceCall) -> None:

@@ -1,0 +1,173 @@
+import { expect, test, view, withoutStores, type Dashboard } from "./card";
+
+const items = [
+  { summary: "apples", section: "produce" },
+  { summary: "milk 2 l", section: "dairy" },
+  { summary: "milk x3", section: "dairy" },
+];
+const similar = [
+  { uid: "uid-milk 2 l", summary: "milk 2 l" },
+  { uid: "uid-milk x3", summary: "milk x3" },
+];
+const request = { entity_id: "todo.groceries", store: "shop" };
+
+async function add({ page }: Dashboard, item: string) {
+  await page.getByRole("textbox", { name: "Add item" }).fill(item);
+  await page.getByRole("textbox", { name: "Add item" }).press("Enter");
+}
+
+async function answer(dashboard: Dashboard, result: string, found = similar) {
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result, similar: found },
+  });
+}
+
+test("an item is added for the store that is shown", async ({ dashboard, page }) => {
+  await answer(dashboard, "added", []);
+  await dashboard.show(view(items));
+
+  await add(dashboard, "bread");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([["smart_groceries/list/add_item", { ...request, item: "bread" }]]);
+  await expect(page.getByRole("textbox", { name: "Add item" })).toHaveValue("");
+});
+
+test("the same item is not added, and the card says so", async ({
+  dashboard,
+  page,
+}) => {
+  await answer(dashboard, "already_there");
+  await dashboard.show(view(items));
+
+  await add(dashboard, "2L Milk");
+
+  await expect.poll(() => dashboard.get("messages")).toEqual([
+    "2L Milk is already on the list",
+  ]);
+  await expect(page.getByRole("group")).toHaveCount(0);
+});
+
+test("another amount asks first, with Replace beside each similar item", async ({
+  dashboard,
+  page,
+}) => {
+  await answer(dashboard, "similar");
+  await dashboard.show(view(items));
+
+  await add(dashboard, "milk 1 l");
+
+  const question = page.getByRole("group", {
+    name: "Also add milk 1 l? The list already has:",
+  });
+  await expect(question.getByRole("listitem")).toHaveText([/milk 2 l/, /milk x3/]);
+  await expect(question.getByRole("button")).toHaveText([
+    "Replace",
+    "Replace",
+    "Cancel",
+    "Add too",
+  ]);
+  expect(await dashboard.get("messages")).toEqual([]);
+});
+
+test("only the chosen item is replaced", async ({ dashboard, page }) => {
+  await answer(dashboard, "similar");
+  await dashboard.show(view(items));
+  await add(dashboard, "milk 1 l");
+  await answer(dashboard, "replaced");
+
+  await page.getByRole("button", { name: "Replace milk x3" }).tap();
+
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual([
+      "smart_groceries/list/add_item",
+      { ...request, item: "milk 1 l", replace: "uid-milk x3" },
+    ]);
+  await expect(page.getByRole("group")).toHaveCount(0);
+});
+
+test("another amount can be added too", async ({ dashboard, page }) => {
+  await answer(dashboard, "similar");
+  await dashboard.show(view(items));
+  await add(dashboard, "milk 1 l");
+  await answer(dashboard, "added");
+
+  await page.getByRole("button", { name: "Add too" }).tap();
+
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual([
+      "smart_groceries/list/add_item",
+      { ...request, item: "milk 1 l", add_too: true },
+    ]);
+  await expect(page.getByRole("group")).toHaveCount(0);
+});
+
+test("cancelling changes nothing", async ({ dashboard, page }) => {
+  await answer(dashboard, "similar");
+  await dashboard.show(view(items));
+  await add(dashboard, "milk 1 l");
+
+  await page.getByRole("button", { name: "Cancel" }).tap();
+
+  await expect(page.getByRole("group")).toHaveCount(0);
+  expect(await dashboard.asked()).toHaveLength(1);
+});
+
+test("without stores, items are still added", async ({ dashboard }) => {
+  await answer(dashboard, "added", []);
+  await dashboard.show(view(items, withoutStores));
+
+  await add(dashboard, "bread");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      ["smart_groceries/list/add_item", { entity_id: "todo.groceries", item: "bread" }],
+    ]);
+});
+
+test("adding is explained if it does not work", async ({ dashboard, page }) => {
+  await dashboard.fail("smart_groceries/list/add_item");
+  await dashboard.show(view(items));
+
+  await add(dashboard, "bread");
+
+  await expect.poll(() => dashboard.get("messages")).toEqual(["It did not work"]);
+  // So that it can be tried again without typing it.
+  await expect(page.getByRole("textbox", { name: "Add item" })).toHaveValue("bread");
+});
+
+test("what the list does not support is not offered", async ({ dashboard, page }) => {
+  await answer(dashboard, "similar");
+  // Only checking off.
+  await dashboard.show(view(items), {
+    states: { "todo.groceries": { state: "0", attributes: { supported_features: 4 } } },
+  });
+
+  await expect(page.getByRole("textbox", { name: "Add item" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu for apples" }).tap();
+  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, "Rename"]);
+});
+
+test("only Add too and Cancel are offered if items cannot be renamed", async ({
+  dashboard,
+  page,
+}) => {
+  await answer(dashboard, "similar");
+  // Adding and deleting.
+  await dashboard.show(view(items), {
+    states: { "todo.groceries": { state: "0", attributes: { supported_features: 3 } } },
+  });
+
+  await add(dashboard, "milk 1 l");
+
+  await expect(page.getByRole("group").getByRole("button")).toHaveText([
+    "Cancel",
+    "Add too",
+  ]);
+  await page.getByRole("button", { name: "Menu for apples" }).tap();
+  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, "Delete"]);
+});
