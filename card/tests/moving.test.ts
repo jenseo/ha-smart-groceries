@@ -69,7 +69,7 @@ test("moving an item can be undone", async ({ dashboard, page }) => {
   await moveInMenu(dashboard, "milk 2 l", "Bakery");
   await expect
     .poll(() => dashboard.get("messages"))
-    .toEqual(["milk 2 l moved to Bakery"]);
+    .toEqual(["milk 2 l goes under Bakery at Corner Shop from now on"]);
   await expect.poll(() => dashboard.sections()).toContainEqual(["Bakery", ["milk 2 l"]]);
 
   await page.evaluate(() => (window as any).notification.action.action());
