@@ -26,6 +26,8 @@ export interface ListView {
   stores: Store[];
   store: string | null;
   needs_sorting: boolean;
+  /** Whether there are products to ask the AI about. Not known in older views. */
+  can_suggest?: boolean;
   /** How many items are checked off, also when they are not sent. */
   checked_off: number;
   /**
