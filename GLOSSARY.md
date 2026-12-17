@@ -43,3 +43,7 @@ _Avoid_: Merge, match
 **Correction**:
 A section the user chose for a product in a store. "Other" can be chosen too.
 _Avoid_: Override, rule
+
+**Suggestion**:
+A section the AI chose for a product in a store, when the user asked it to. "Other" can be suggested too. Corrections always count before it.
+_Avoid_: Guess, prediction

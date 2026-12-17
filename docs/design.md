@@ -7,6 +7,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Works with existing lists.** We never create our own list or copy items. Removing the integration leaves the list intact.
 - **Only sorting and what supports it.** No prices, offers or store lookups.
 - **AI is optional** and goes through Home Assistant's AI Task, so any provider works. Without one, sections are learned from the user's corrections.
+- **The AI is only asked when the user asks for it,** with a button in the card or an action, so that nobody pays for calls they did not choose. The AI Task is chosen in Smart Groceries' options, and none is chosen at first.
 - **The AI only picks a section from the store's own list.** It never edits, adds or removes items. Anything unknown goes last, under "Other". If the AI fails, the list is left untouched.
 - **Corrections always beat the AI.** They are remembered per store and survive restarts and renamed sections. AI answers are remembered too, so each item is normally only asked about once per store.
 - **Names are matched through an index** shared by all stores. Cleanup (case, spaces, hyphens, stray question marks) is automatic. Other spellings come from the AI or the user.
@@ -40,6 +41,15 @@ Sort the to-do list you already have in the order you walk through a store.
 - After undoing a link, each spelling has the sections it had before, except where a section was chosen while they were linked. Both keep that one. Removing the section they share forgets the sections of both in that store.
 - A correction to "Other" is remembered like any other, so AI is not asked about it.
 
+**Suggestions**
+
+- The AI is asked about products left to buy that the store knows nothing about: no correction and no suggestion for any spelling. At most 50 at a time.
+- It is told the store's name, its sections and "Other" in the store's language, and the text of the first item of each product. It can only answer with one of those sections.
+- An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are not a section of the store are not remembered.
+- Corrections of any spelling count before suggestions of any spelling.
+- Removing a section forgets what was suggested for it, so its products can be asked about again.
+- If the AI fails, nothing is remembered and the list is left as it is. Otherwise the list is sorted, if it can be.
+
 **Adding**
 
 - The same product with the same amount, or both without one, is not added again, and the list is not sorted.
@@ -70,6 +80,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Letting go where no section is outlined, in the item's own section, or pressing Escape, puts the item back, and it stays where it was on the screen. The item fades while letting go would put it back. A finger that slips off the side of the card still counts, but a mouse that leaves the card puts the item back.
 - With a mouse, pressing and moving is enough to drag, since a mouse does not scroll. Hovering a row highlights it like Home Assistant's own lists, and a row that can be dragged shows a hand and a faint drag icon. Touch screens show none of this.
 - Dragging only changes the section. There is no order by hand within a section.
+- A "Suggest sections" button is shown when an AI Task is chosen and the list has products the AI can be asked about. Pressing it asks once for all of them, and the button is gone when they are answered. Only those who may change the list can use it. While the AI is asked, the rest of the card is dimmed and cannot be used, and says that sections are being suggested.
 - Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
 
 ## Words we use
@@ -100,6 +111,8 @@ Everything up to step 6 works without AI.
    3. "Move to" menu with Undo (done)
    4. Dragging between sections (done)
 7. AI for unknown items and spellings, with remembered answers
+   1. Sections for unknown products, from a button in the card (done)
+   2. Spellings
 8. Frequently bought items, counted from history
 9. Duplicate cleanup
 10. Optional: choose the store from the zone you are in
