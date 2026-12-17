@@ -5,7 +5,7 @@ through the store.
 
 ## What it does
 
-Choose your store, tap sort, and your list follows your route through the shop.
+Choose your store, tap sort, and your list follows your route through the store.
 
 - **Keeps your list.** Works with your existing Home Assistant to-do list.
   Remove the integration and your list is still there.
@@ -34,7 +34,7 @@ Requires Home Assistant 2026.12.2 or later.
 
 ### Updating
 
-Updates are offered in **Settings > Updates**. Restart Home Assistant after an
+Updates are shown at the top of **Settings**. Restart Home Assistant after an
 update, otherwise the old version keeps running. A repair under
 **Settings > System > Repairs** reminds you and can restart for you.
 
@@ -44,7 +44,8 @@ update, otherwise the old version keeps running. A repair under
 
 1. Go to **Settings > Devices & services > Smart Groceries** and select
    **Add store**.
-2. Start from common sections, or from a store you already have.
+2. If you already have a store, choose whether to start from common sections
+   or from that store.
 3. Name the store, and put the sections in the order you walk through it.
    Rename, reorder and remove as you like. Items whose section is not known go
    last, under "Other".
@@ -55,7 +56,7 @@ store. Select a store to edit it later.
 ### Add the card
 
 1. Open a dashboard, select the pencil to edit it, and select **Add card**.
-2. Choose **Smart Groceries** and pick your shopping list.
+2. Choose **Smart Groceries** and pick your list.
 
 Or in YAML:
 
@@ -66,7 +67,8 @@ entity: todo.shopping_list
 
 The card is installed with the integration, so there is nothing else to add.
 In the card, choose the store at the top. When the list is not in order, a sort
-button is shown. Press and hold an item to drag it to another section, or use
+button is shown. Drag an item to another section, pressing and holding it first on a
+touch screen, or use
 **Move to** in its menu.
 
 ### Actions
