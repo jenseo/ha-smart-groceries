@@ -47,3 +47,7 @@ _Avoid_: Override, rule
 **Suggestion**:
 A section the AI chose for a product in a store, when the user asked it to. "Other" can be suggested too. Corrections always count before it.
 _Avoid_: Guess, prediction
+
+**Suggested spelling**:
+The AI's answer that a spelling is a product the user has corrected in some store. It only counts for sorting, never for duplicates, and can be undone like a link.
+_Avoid_: Guessed alias, AI link
