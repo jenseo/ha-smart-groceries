@@ -7,13 +7,37 @@ on:
   pull_request:
     branches:
       - "main"
+  schedule:
+    # Daily, to find out when a new Home Assistant release or beta breaks something.
+    - cron: "17 5 * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
-  pytest:
-    name: "Pytest"
+  versions:
+    name: "Home Assistant versions"
     runs-on: "ubuntu-latest"
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Find the versions to test
+        id: versions
+        run: echo "matrix=$(python3 scripts/home_assistant_versions.py)" >> "$GITHUB_OUTPUT"
+
+  pytest:
+    name: "Pytest (${{ matrix.home-assistant.name }} ${{ matrix.home-assistant.version }})"
+    needs: versions
+    runs-on: "ubuntu-latest"
+    strategy:
+      fail-fast: false
+      matrix:
+        home-assistant: ${{ fromJSON(needs.versions.outputs.matrix) }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -30,11 +54,31 @@ jobs:
       - name: Install requirements
         run: python3 -m pip install -r requirements_dev.txt
 
+      # requirements_dev.txt pins the minimum. Newer versions replace those pins.
+      - name: Install a newer Home Assistant
+        if: matrix.home-assistant.name != 'minimum'
+        env:
+          VERSION: ${{ matrix.home-assistant.version }}
+        run: |
+          python3 -m pip install "pytest-homeassistant==$VERSION"
+          python3 scripts/home_assistant_test_requirements.py > "$RUNNER_TEMP/requirements.txt"
+          python3 -m pip install -r "$RUNNER_TEMP/requirements.txt"
+
+      - name: Check the Home Assistant version
+        env:
+          VERSION: ${{ matrix.home-assistant.version }}
+        run: |
+          installed=$(python3 -c "from homeassistant.const import __version__; print(__version__)")
+          echo "Home Assistant $installed, expected $VERSION"
+          test "$installed" = "$VERSION"
+
       - name: Test
         run: python3 -m pytest --cov --cov-report=term-missing
 
   card:
     name: "Card"
+    # The card is tested with a pretend Home Assistant, so new releases change nothing.
+    if: github.event_name != 'schedule'
     runs-on: "ubuntu-latest"
     defaults:
       run:
