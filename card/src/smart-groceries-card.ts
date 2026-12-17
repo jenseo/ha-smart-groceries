@@ -7,6 +7,7 @@ import {
   mdiChevronDown,
   mdiDeleteSweep,
   mdiDotsVertical,
+  mdiDragVertical,
   mdiSort,
   mdiStoreOutline,
 } from "@mdi/js";
@@ -306,6 +307,15 @@ export class SmartGroceriesCard extends LitElement {
               ></ha-checkbox>
             </div>
             <span>${item.summary}</span>
+            ${
+              canBeDragged
+                ? html`<ha-svg-icon
+                    class="drag-hint"
+                    aria-hidden="true"
+                    .path=${mdiDragVertical}
+                  ></ha-svg-icon>`
+                : nothing
+            }
             ${store ? this._renderMenu(item, store) : nothing}
           </li>
         `,
@@ -328,13 +338,19 @@ export class SmartGroceriesCard extends LitElement {
       ></ha-icon-button>
       <ha-dropdown-item>
         ${this._texts.move_to}
-        ${this._menuOpenFor === item.uid ? this._renderMoveTo(item, store) : nothing}
+        ${this._renderMoveTo(item, store)}
       </ha-dropdown-item>
     </ha-dropdown>`;
   }
 
+  /**
+   * The sections an item can be moved to. Until its menu opens, only its own one, since
+   * Home Assistant only gives "Move to" its arrow if it has a submenu from the start.
+   */
   private _renderMoveTo(item: Item, store: Store) {
-    return store.sections.map(
+    const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
+    const sections = this._menuOpenFor === item.uid ? store.sections : [own];
+    return sections.map(
       (section) => html`
         <ha-dropdown-item
           slot="submenu"
@@ -579,10 +595,35 @@ export class SmartGroceriesCard extends LitElement {
       user-select: none;
     }
 
+    .drag-hint {
+      color: var(--secondary-text-color);
+      display: none;
+      flex: none;
+      height: 24px;
+      width: 24px;
+    }
+
+    /* Only with a mouse, since a hover would stay behind after a tap. */
+    @media (hover: hover) {
+      li:not(.lifted):hover {
+        background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
+        border-radius: var(--ha-border-radius-sm, 4px);
+      }
+
+      .draggable {
+        cursor: grab;
+      }
+
+      .draggable:hover .drag-hint {
+        display: block;
+      }
+    }
+
     .lifted {
       background: var(--card-background-color);
       border-radius: var(--ha-border-radius-md, 8px);
       box-shadow: var(--ha-box-shadow-l, 0 4px 16px);
+      cursor: grabbing;
       position: relative;
       z-index: 1;
     }

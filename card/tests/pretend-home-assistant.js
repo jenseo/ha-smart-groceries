@@ -83,10 +83,12 @@ define("ha-dropdown", function () {
   });
 });
 // Those in a submenu are shown when the item they are in is clicked.
+// Like the real one, it only knows that it has a submenu if it has one when it is added.
 define("ha-dropdown-item", function () {
   this.setAttribute("role", "menuitem");
   this.tabIndex = -1;
   if (this.shadowRoot) return;
+  if (this.querySelector(":scope > [slot=submenu]")) this.setAttribute("aria-haspopup", "menu");
   this.attachShadow({ mode: "open" }).innerHTML =
     `<slot></slot><div hidden><slot name="submenu"></slot></div>`;
 });

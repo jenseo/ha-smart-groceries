@@ -47,6 +47,7 @@ test("a long list of items to buy builds the sections of a menu only when it ope
   await dashboard.show(view(many));
   await expect(page.getByRole("checkbox")).toHaveCount(100);
 
-  // A row has its checkbox, its text and a menu button, but not every section yet.
-  expect(await builtInCard(page)).toBeLessThan(100 * 8);
+  // A row has its checkbox, its text, a drag hint and a menu with its own section, but
+  // not every section yet. With all four, it would be twelve elements.
+  expect(await builtInCard(page)).toBeLessThan(100 * 10);
 });

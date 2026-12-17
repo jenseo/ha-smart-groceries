@@ -130,3 +130,14 @@ test("focus is not taken back when a slow list has been sorted", async ({
   await expect.poll(() => dashboard.get("messages")).toHaveLength(1);
   await expect(apples).toBeFocused();
 });
+
+test("Move to shows that it opens a submenu", async ({ dashboard, page }) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Menu for apples" }).tap();
+
+  await expect(page.getByRole("menuitem", { name: "Move to" })).toHaveAttribute(
+    "aria-haspopup",
+    "menu",
+  );
+});
