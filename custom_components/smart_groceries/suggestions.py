@@ -99,7 +99,9 @@ async def async_suggest_sections(
         section[CONF_NAME]: section[CONF_ID] for section in store.data[CONF_SECTIONS]
     } | {other: SECTION_OTHER}
     fields = {f"item_{index}": item for index, item in enumerate(unknown, 1)}
-    offered = _known_products_like(hass, [product for product, _ in unknown])
+    offered = await _async_known_products_like(
+        hass, [product for product, _ in unknown]
+    )
     try:
         response = await hass.services.async_call(
             "ai_task",
@@ -148,7 +150,7 @@ async def async_suggest_sections(
     await async_sort_after_change(hass, entity, store)
 
 
-def _known_products_like(
+async def _async_known_products_like(
     hass: HomeAssistant, products: list[str]
 ) -> dict[str, list[str]]:
     """
@@ -165,12 +167,22 @@ def _known_products_like(
             for store in knowledge["stores"].values()
             for product in store["corrections"]
         }
+        # An item can be written like that, but the AI would mean none of them.
         - {NONE_OF_THEM}
     )
+    to_match = [
+        product
+        for product in products
+        if product not in knowledge["suggested_spellings"]
+    ]
+    # Comparing with thousands of products takes long enough to hold up everything.
+    return await hass.async_add_executor_job(_most_alike, to_match, known)
+
+
+def _most_alike(products: list[str], known: list[str]) -> dict[str, list[str]]:
+    """Return the known products that look most like each product, if any."""
     offered = {}
     for product in products:
-        if product in knowledge["spellings"]:
-            continue
         others = [other for other in known if other != product]
         if alike := get_close_matches(product, others, MAX_SAME_AS, LOOKS_ALIKE):
             offered[product] = alike

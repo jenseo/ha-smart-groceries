@@ -336,3 +336,19 @@ async def test_only_products_that_were_offered_count_as_spellings(
     await suggest(hass)
 
     assert await items(hass) == ["bread", "apple", "milk"]
+
+
+async def test_undoing_a_link_does_not_bring_back_a_suggested_spelling(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Both are undone, so the product has the section the AI suggested for it."""
+    ai.sections = {"apple": "Dairy"}
+    ai.spellings = {"apple": "apples"}
+    await add(hass, "milk", "bread", "apple")
+    await suggest(hass)
+    await link(hass, "apple", "cheese")
+
+    await unlink(hass, "apple")
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "apple", "milk"]

@@ -123,7 +123,7 @@ def known_section(
     return (
         section_of(corrections, links, product)
         or (
-            (same_as := knowledge["spellings"].get(product))
+            (same_as := knowledge["suggested_spellings"].get(product))
             and section_of(corrections, links, linked_product(links, same_as))
         )
         or section_of(store_knowledge["suggestions"], links, product)

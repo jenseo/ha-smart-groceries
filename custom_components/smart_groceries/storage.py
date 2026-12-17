@@ -55,7 +55,7 @@ class Knowledge(TypedDict):
     so that each link can be undone on its own.
     """
 
-    spellings: dict[str, str]
+    suggested_spellings: dict[str, str]
     """
     Product key to the product key that the AI said it is a spelling of, for all stores.
 
@@ -90,7 +90,7 @@ async def _async_save(hass: HomeAssistant) -> None:
 
 def _nothing() -> Knowledge:
     """Return what is remembered before anything is learned."""
-    return Knowledge(stores={}, current_stores={}, links={}, spellings={})
+    return Knowledge(stores={}, current_stores={}, links={}, suggested_spellings={})
 
 
 async def async_remember_current_store(
@@ -149,7 +149,7 @@ async def async_remember_spellings(
     hass: HomeAssistant, spellings: dict[str, str]
 ) -> None:
     """Remember which known products the AI said products are spellings of."""
-    hass.data[DATA_KNOWLEDGE]["spellings"] |= spellings
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"] |= spellings
     await _async_save(hass)
 
 
@@ -177,9 +177,10 @@ async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
     Returns whether there was anything to forget.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
-    if knowledge["links"].pop(spelling, None) is None and (
-        knowledge["spellings"].pop(spelling, None) is None
-    ):
+    # Both, so that undoing a link never brings back what the AI said before it.
+    linked = knowledge["links"].pop(spelling, None)
+    suggested = knowledge["suggested_spellings"].pop(spelling, None)
+    if linked is None and suggested is None:
         return False
     await _async_save(hass)
     return True
