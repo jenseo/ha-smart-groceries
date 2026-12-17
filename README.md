@@ -86,7 +86,9 @@ cd card && npm run watch # in another terminal: rebuilds the card on each save
 ```
 
 Then open <http://localhost:8123/smart-groceries>. The login is in
-`config/login.txt`. Reload the page after a change to the card, and restart
+`config/login.txt`. To try suggesting sections, add an AI integration with an
+AI Task in Settings > Devices & services, and choose it under Configure in Smart
+Groceries. Reload the page after a change to the card, and restart
 `scripts/develop` after a change to the Python code. A phone on the same
 network can open it at the computer's address, port 8123.
 
