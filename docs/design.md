@@ -14,7 +14,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Never merge on spelling similarity alone.** In Swedish, "mjöl" (flour) and "mjölk" (milk) are closer than "tomat" and "tomater".
 - **Sorting may use AI guesses about names. Duplicate handling may not:** only exact matches after cleanup, or pairs the user approved.
 - **The user's text is never rewritten.** "grädde 2 x 5 dl" keeps its amount but is recognised as "grädde".
-- **Automatic removal of duplicates is off by default.** Count purchase history before removing anything.
+- **A product is on a list at most once,** unless the user added it again on purpose with a different amount. Checked-off items are the list's only history, with one per product, to uncheck when planning. Duplicates are only removed automatically when nothing is lost.
 - **Code, comments and docs are in English.** English and Swedish translations ship from the start.
 
 ## How it behaves
@@ -58,8 +58,15 @@ Sort the to-do list you already have in the order you walk through a store.
 - Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
 - The same product with a different amount is added beside the first. The card asks first, see below.
 - An item is only ever replaced after the user said yes in the card. Actions cannot replace.
-- Checked-off items do not count as duplicates.
-- Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for step 9.
+- Adding a product that is checked off unchecks that item, with the text just typed. A product is never both left to buy and checked off.
+- Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for the cleanup.
+
+**Checked off and duplicates**
+
+- Checking an item off removes an older checked-off item of the same product. The one checked off last stays, written as it was.
+- Unchecking an item whose product is left to buy works like adding: with the same amount the checked-off item is removed, since the product is already there. With a different amount the card asks first, as when adding.
+- Duplicates that bypass Smart Groceries are removed automatically when nothing is lost: extra checked-off items of a product (the one checked off last stays), the same amount left to buy twice, and a checked-off item of a product that is left to buy. Two items left to buy with different amounts are left alone, since that is what "Add too" makes.
+- Delete removes an item in either state, and nothing about it is kept.
 
 **The card**
 
@@ -67,7 +74,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Uses Home Assistant's own components, icons and theme colours, and none of its own, so that it works with any theme. Those components may change, so a Home Assistant update can require a fix.
 - Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ until the next sort.
 - Empty sections are only shown while dragging. They are always in the "Move to" menu.
-- A large area at the checkbox checks an item off, not the whole row, so that scrolling does not do it by accident. Checked-off items go to a collapsed group at the bottom. Clearing that group asks first.
+- A large area at the checkbox checks an item off, not the whole row, so that scrolling does not do it by accident. Checked-off items go to a collapsed group at the bottom, which shows them under section headings when opened. Clearing that group asks first.
 - Checked-off items are only counted until their group is opened, since there can be hundreds. Only then are they sent to the card and kept up to date.
 - The card shows the list as it was last time at once, also after the page is reloaded, and updates it when the integration answers. Each to-do list is remembered on its own in the browser, without its checked-off items. It is forgotten when the list is gone, but not while Home Assistant restarts.
 - Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
@@ -113,10 +120,10 @@ Everything up to step 6 works without AI.
 7. AI for unknown items and spellings, with remembered answers
    1. Sections for unknown products, from a button in the card (done)
    2. Spellings
-8. Frequently bought items, counted from history
-9. Duplicate cleanup
+8. One product once: checked-off items as history, and duplicate cleanup
+9. Checked-off items by section in the card
 10. Optional: choose the store from the zone you are in
 
-Later ideas: link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: frequently bought items, link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.
