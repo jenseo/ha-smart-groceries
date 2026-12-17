@@ -1,5 +1,5 @@
 -r requirements_lint.txt
-colorlog==6.10.1
+colorlog==6.12.0
 pytest-cov
 # Keep this on the same version as Home Assistant. It installs the matching one.
 pytest-homeassistant==2026.12.2
