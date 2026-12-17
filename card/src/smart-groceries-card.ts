@@ -64,6 +64,12 @@ export class SmartGroceriesCard extends LitElement {
 
   @state() private _switching = false;
 
+  /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
+  @state() private _checkedOffOpen = false;
+
+  /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
+  @state() private _menuOpenFor?: string;
+
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
 
@@ -240,12 +246,15 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderCheckedOff(items: Item[], store?: Store) {
-    return html`<details>
+    return html`<details
+      @toggle=${(event: Event) =>
+        (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary>
         ${this._texts.checked_off} (${items.length})
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
-      ${this._renderItems(items, store)}
+      ${this._checkedOffOpen ? this._renderItems(items, store) : nothing}
       ${
         this._supports(CAN_DELETE_ITEMS)
           ? html`<ha-button
@@ -308,6 +317,7 @@ export class SmartGroceriesCard extends LitElement {
     return html`<ha-dropdown
       class="menu"
       placement="bottom-end"
+      @wa-show=${() => (this._menuOpenFor = item.uid)}
       @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
         this._moveFromMenu(item, event.detail.item.value, store)}
     >
@@ -318,20 +328,24 @@ export class SmartGroceriesCard extends LitElement {
       ></ha-icon-button>
       <ha-dropdown-item>
         ${this._texts.move_to}
-        ${store.sections.map(
-          (section) => html`
-            <ha-dropdown-item
-              slot="submenu"
-              .value=${section.id}
-              .selected=${section.id === item.section}
-              aria-current=${section.id === item.section}
-            >
-              ${this._nameOf(section)}
-            </ha-dropdown-item>
-          `,
-        )}
+        ${this._menuOpenFor === item.uid ? this._renderMoveTo(item, store) : nothing}
       </ha-dropdown-item>
     </ha-dropdown>`;
+  }
+
+  private _renderMoveTo(item: Item, store: Store) {
+    return store.sections.map(
+      (section) => html`
+        <ha-dropdown-item
+          slot="submenu"
+          .value=${section.id}
+          .selected=${section.id === item.section}
+          aria-current=${section.id === item.section}
+        >
+          ${this._nameOf(section)}
+        </ha-dropdown-item>
+      `,
+    );
   }
 
   /** Check an item off, or bring it back. */

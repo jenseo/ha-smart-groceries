@@ -68,7 +68,10 @@ define("ha-dropdown", function () {
   const menu = this.shadowRoot.querySelector("div");
   this.shadowRoot
     .querySelector("[name=trigger]")
-    .addEventListener("click", () => (menu.hidden = !menu.hidden));
+    .addEventListener("click", () => {
+      if (menu.hidden) this.dispatchEvent(new Event("wa-show", { bubbles: true }));
+      menu.hidden = !menu.hidden;
+    });
   menu.addEventListener("click", (event) => {
     const item = event.target.closest("ha-dropdown-item");
     if (item.querySelector("[slot=submenu]")) {
