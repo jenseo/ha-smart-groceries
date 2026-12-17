@@ -14,6 +14,7 @@ interface Press {
   item: Item;
   row: HTMLElement;
   pointerId: number;
+  pointerType: string;
   x: number;
   y: number;
 }
@@ -32,7 +33,8 @@ interface Lift extends Press {
 }
 
 /**
- * Lets items be dragged to another section by pressing and holding their row.
+ * Lets items be dragged to another section by pressing and holding their row. With a
+ * mouse, pressing and moving is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
  * while `item` is set, and must keep the row in the page until then.
@@ -83,6 +85,7 @@ export class Dragging implements ReactiveController {
       item,
       row: event.currentTarget as HTMLElement,
       pointerId: event.pointerId,
+      pointerType: event.pointerType,
       x: event.clientX,
       y: event.clientY,
     };
@@ -129,12 +132,17 @@ export class Dragging implements ReactiveController {
       this._lifted.hasMoved ||= distance > MEANT_PIXELS;
       this._lifted.y = event.clientY;
       this._place();
+    } else if (distance > STEADY_PIXELS && pressed.pointerType === "mouse") {
+      // A mouse does not scroll the page, so moving it while pressed is dragging.
+      clearTimeout(this._holding);
+      this._lift(event.clientY, distance > MEANT_PIXELS);
     } else if (distance > STEADY_PIXELS) {
       this._end(false);
     }
   }
 
-  private async _lift(): Promise<void> {
+  /** Lift the row, with the pointer where it is now. */
+  private async _lift(y = this._pressed!.y, hasMoved = false): Promise<void> {
     const pressed = this._pressed!;
     if (!pressed.row.isConnected) {
       this._end(false);
@@ -143,9 +151,10 @@ export class Dragging implements ReactiveController {
     const lifted = {
       ...pressed,
       scroller: scrollerOf(pressed.row),
+      y,
       grip: pressed.y - pressed.row.getBoundingClientRect().top,
       offset: 0,
-      hasMoved: false,
+      hasMoved,
     };
     this._lifted = lifted;
     this._card.dispatchEvent(

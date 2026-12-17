@@ -23,12 +23,15 @@ class Finger {
   private _y = 0;
   private _target?: Locator;
 
-  constructor(private readonly _page: Page) {}
+  constructor(
+    private readonly _page: Page,
+    private readonly _pointerType: "touch" | "mouse" = "touch",
+  ) {}
 
   private async _send(type: string, changes: object = {}) {
     const event = {
       pointerId: 7,
-      pointerType: "touch",
+      pointerType: this._pointerType,
       isPrimary: true,
       button: 0,
       clientX: this._x,
@@ -97,6 +100,37 @@ test("an item that is pressed and held can be dropped in another section", async
   await finger.release();
 
   await expect.poll(() => dashboard.asked()).toEqual([movedTo("dairy")]);
+});
+
+test("with a mouse, an item is dragged at once, without holding", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const mouse = new Finger(page, "mouse");
+
+  await mouse.press(row(page, "apples"));
+  await mouse.moveBy(12);
+  await expect(page.getByRole("heading")).toHaveCount(4);
+  await mouse.moveTo(section(page, "Dairy"));
+  await mouse.release();
+
+  await expect.poll(() => dashboard.asked()).toEqual([movedTo("dairy")]);
+});
+
+test("with a mouse, a press that hardly moves is not a drag", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const mouse = new Finger(page, "mouse");
+
+  await mouse.press(row(page, "apples"));
+  await mouse.moveBy(4);
+  await mouse.release();
+
+  await expect(page.getByRole("heading")).toHaveCount(2);
+  expect(await dashboard.asked()).toEqual([]);
 });
 
 test("the row is lifted with a shadow and follows the finger", async ({
