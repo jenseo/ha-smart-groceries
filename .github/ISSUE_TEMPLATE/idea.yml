@@ -1,0 +1,24 @@
+name: Idea
+description: Suggest something new, or a change
+labels: [enhancement, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: Please search the [existing issues](https://github.com/jenseo/ha-smart-groceries/issues) first, in case someone has had the same idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: What you are trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How you would like it to work. Screenshots or sketches are welcome.
+  - type: textarea
+    id: shopping
+    attributes:
+      label: How you shop
+      description: Optional. Who uses the list, on which devices, and how many stores, if it helps to explain the idea.

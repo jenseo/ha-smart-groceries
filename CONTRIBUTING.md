@@ -1,60 +1,67 @@
-# Contribution guidelines
+# Contributing
 
-Contributing to this project should be as easy and transparent as possible, whether it's:
+Bug reports, questions, ideas and fixes are all welcome, in
+[GitHub issues](../../issues) and pull requests.
 
-- Reporting a bug
-- Discussing the current state of the code
-- Submitting a fix
-- Proposing new features
+## Pull requests
 
-## Github is used for everything
+1. Fork the repository and branch from `main`.
+2. Update the documentation if your change affects it.
+3. Run `scripts/lint`, which formats and checks the code with ruff.
+4. Run the tests, see below.
+5. Open the pull request.
 
-Github is used to host code, to track issues and feature requests, as well as accept pull requests.
+## Bug reports and ideas
 
-Pull requests are the best way to propose changes to the codebase.
+[Open an issue](../../issues/new/choose) and choose a form. Each form asks for
+what is needed to look into it, such as the versions and where your to-do list
+comes from.
 
-1. Fork the repo and create your branch from `main`.
-2. If you've changed something, update the documentation.
-3. Make sure your code lints (using `scripts/lint`).
-4. Test you contribution.
-5. Issue that pull request!
+## Development
 
-## Any contributions you make will be under the MIT Software License
+Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
-In short, when you submit code changes, your submissions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
+```shell
+uv venv --python 3.14
+uv pip install -r requirements_dev.txt
+.venv/bin/pytest
+```
 
-## Report bugs using Github's [issues](../../issues)
+The card is in `card` and requires [Node.js](https://nodejs.org/). It is built for
+each release, so build it yourself to try it from the source code.
 
-GitHub issues are used to track public bugs.
-Report a bug by [opening a new issue](../../issues/new/choose); it's that easy!
+```shell
+cd card
+npm ci
+npx playwright install chromium webkit
+npm test
+```
 
-## Write bug reports with detail, background, and sample code
+`npm test` also builds the card. `npm run build` only builds it.
 
-**Great Bug Reports** tend to have:
+### A Home Assistant to try changes in
 
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can.
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
+`scripts/develop` starts a Home Assistant that loads the integration from this
+folder, with its settings in `config`. The first time, set it up with a login,
+a to-do list with made-up items, two stores and a dashboard with the card:
 
-People *love* thorough bug reports. I'm not even kidding.
+```shell
+scripts/develop          # keep it running
+cd card && npm run watch # in another terminal: rebuilds the card on each save
+.venv/bin/python scripts/develop-setup  # once, in a third terminal
+```
 
-## Use a Consistent Coding Style
+Then open <http://localhost:8123/smart-groceries>. The login is in
+`config/login.txt`. To try suggesting sections, add an AI integration with an
+AI Task in Settings > Devices & services, and choose it under Configure in Smart
+Groceries. Reload the page after a change to the card, and restart
+`scripts/develop` after a change to the Python code. A phone on the same
+network can open it at the computer's address, port 8123.
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+To start over, stop it and remove everything in `config` except
+`configuration.yaml`.
 
-## Test your code modification
-
-This custom component is based on [integration_blueprint template](https://github.com/ludeeus/integration_blueprint).
-
-It comes with development environment in a container, easy to launch
-if you use Visual Studio Code. With this container you will have a stand alone
-Home Assistant instance running and already configured with the included
-[`configuration.yaml`](./config/configuration.yaml)
-file.
+See [the design document](docs/design.md) for decisions and the order of work.
 
 ## Home Assistant versions
 
@@ -64,4 +71,4 @@ The minimum only changes by hand, never by Renovate. To raise it, change `hacs.j
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under its MIT License.
+Contributions are released under the project's [MIT License](LICENSE).
