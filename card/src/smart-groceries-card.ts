@@ -77,6 +77,17 @@ function openSetupScreens(): void {
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
 
+/** Items by the id of their section, in one pass, since there can be hundreds. */
+function itemsBySection(items: Item[]): Map<string | null, Item[]> {
+  const bySection = new Map<string | null, Item[]>();
+  for (const item of items) {
+    const inSection = bySection.get(item.section);
+    if (inSection) inSection.push(item);
+    else bySection.set(item.section, [item]);
+  }
+  return bySection;
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -401,8 +412,9 @@ export class SmartGroceriesCard extends LitElement {
 
   private _renderSections(store: Store, left: Item[]) {
     const dragged = this._dragging.item;
+    const bySection = itemsBySection(left);
     return store.sections.map((section) => {
-      const items = left.filter((item) => item.section === section.id);
+      const items = bySection.get(section.id) ?? [];
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
@@ -451,16 +463,11 @@ export class SmartGroceriesCard extends LitElement {
    * from. Not `section` elements, since those are where items can be dragged to.
    */
   private _renderCheckedOffSections(store: Store, items: Item[]) {
-    const bySection = new Map<string | null, Item[]>();
-    for (const item of items) {
-      const inSection = bySection.get(item.section);
-      if (inSection) inSection.push(item);
-      else bySection.set(item.section, [item]);
-    }
+    const bySection = itemsBySection(items);
     return store.sections.map((section) => {
       const inSection = bySection.get(section.id);
       return inSection
-        ? html`<div role="group" aria-label=${this._nameOf(section)}>
+        ? html`<div class="checked-off-section">
             <h3>${this._nameOf(section)}</h3>
             ${this._renderItems(inSection, store)}
           </div>`
