@@ -33,12 +33,29 @@ async def entry(hass: HomeAssistant) -> ConfigEntry:
 
 
 async def open_add_store(hass: HomeAssistant, entry: ConfigEntry) -> SubentryFlowResult:
-    """Open the screen for adding a store."""
+    """Open the screen for adding a store, starting from common sections."""
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "store"), context={"source": SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
+    if result["step_id"] == "start_from":
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"start_from": "common"}
+        )
     return result
+
+
+async def start_from(
+    hass: HomeAssistant, entry: ConfigEntry, store_id: str
+) -> SubentryFlowResult:
+    """Open the screen for adding a store, and start from another store or "common"."""
+    screen = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "store"), context={"source": SOURCE_USER}
+    )
+    assert screen["step_id"] == "start_from"
+    return await hass.config_entries.subentries.async_configure(
+        screen["flow_id"], {"start_from": store_id}
+    )
 
 
 async def open_edit_store(
@@ -515,3 +532,33 @@ def test_other_is_known_in_all_languages() -> None:
     files = Path(sections.__file__).parent.glob("translations/*.json")
 
     assert {file.stem for file in files} == set(sections.LANGUAGES)
+
+
+async def test_a_new_store_can_start_from_the_sections_of_another(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """They are in the same order, and can be changed before saving."""
+    screen = await start_from(hass, stores, "corner-shop")
+
+    assert screen["step_id"] == "user"
+    rows = filled_in(screen)["sections"]
+    assert [row["name"] for row in rows] == ["Fruit and vegetables", "Bakery", "Dairy"]
+
+    result = await save(hass, screen, "Village Shop", [rows[2], rows[0]])
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert saved_stores(stores)["Village Shop"] == ["Dairy", "Fruit and vegetables"]
+    assert saved_stores(stores)["Corner Shop"] == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+    ]
+
+
+async def test_a_new_store_can_start_from_common_sections_when_there_are_stores(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """As when it is the first store."""
+    screen = await start_from(hass, stores, "common")
+
+    assert filled_in(screen)["sections"][0] == {"name": "Fruit and vegetables"}

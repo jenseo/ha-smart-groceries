@@ -18,6 +18,9 @@ from homeassistant.helpers.selector import (
     ObjectSelector,
     ObjectSelectorConfig,
     ObjectSelectorField,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
 )
 from homeassistant.util.ulid import ulid_now
@@ -26,7 +29,9 @@ from .const import (
     CONF_AI_TASK_ENTITY,
     CONF_LANGUAGE,
     CONF_SECTIONS,
+    CONF_START_FROM,
     DOMAIN,
+    START_FROM_COMMON,
     SUBENTRY_STORE,
 )
 from .person import async_language_of_person
@@ -135,14 +140,64 @@ class SmartGroceriesOptionsFlow(OptionsFlow):
 class StoreFlow(ConfigSubentryFlow):
     """Add or edit a store."""
 
+    _start_from: ConfigSubentry | None = None
+    """The store that a new store starts from, if not from common sections."""
+
+    _started = False
+    """Whether it has been chosen what a new store starts from."""
+
+    async def async_step_start_from(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Choose whether a new store starts from common sections or another store."""
+        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
+        if user_input is None:
+            options = [
+                # Translated, and store ids are never the same.
+                SelectOptionDict(value=START_FROM_COMMON, label=START_FROM_COMMON),
+                *(
+                    SelectOptionDict(value=store.subentry_id, label=store.title)
+                    for store in stores
+                ),
+            ]
+            schema = probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_START_FROM, default=START_FROM_COMMON
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, translation_key=CONF_START_FROM
+                        )
+                    )
+                }
+            )
+            return self.async_show_form(step_id="start_from", data_schema=schema)
+        self._started = True
+        self._start_from = next(
+            (
+                store
+                for store in stores
+                if store.subentry_id == user_input[CONF_START_FROM]
+            ),
+            None,
+        )
+        return await self.async_step_user()
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Add a store, starting with common sections."""
+        """Add a store, starting with common sections or those of another store."""
+        if not self._started and self._get_entry().get_subentries_of_type(
+            SUBENTRY_STORE
+        ):
+            return await self.async_step_start_from()
         language = await async_language_of_person(self.hass)
         if user_input is None:
-            names = await async_suggested_sections(self.hass, language)
-            suggested = [{CONF_NAME: name} for name in names]
+            if self._start_from:
+                suggested = list(self._start_from.data[CONF_SECTIONS])
+            else:
+                names = await async_suggested_sections(self.hass, language)
+                suggested = [{CONF_NAME: name} for name in names]
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
         stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
