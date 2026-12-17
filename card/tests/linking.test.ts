@@ -149,3 +149,78 @@ test("a problem with linking or unlinking is explained", async ({ dashboard, pag
   await page.getByRole("menuitem", { name: "Not the same as tomato" }).tap();
   await expect.poll(() => dashboard.get("messages")).toEqual(["No link", "No unlink"]);
 });
+
+const asked = view(
+  [
+    { summary: "tomato", section: "produce" },
+    { summary: "tomatos", section: "produce", same_as: "tomato" },
+    { summary: "tomatoe", section: "produce", same_as: "tomato" },
+  ],
+  {
+    questions: [
+      { item: "tomatos", same_as: "tomato" },
+      { item: "tomatoe", same_as: "tomato" },
+    ],
+  },
+);
+
+test("the card asks whether a spelling the AI suggested is the same, one at a time", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(asked);
+
+  const question = page.getByRole("group", { name: "Is tomatos the same as tomato?" });
+  await expect(question.getByRole("button")).toHaveText(["Not the same", "Same"]);
+  await expect(page.getByRole("group", { name: /tomatoe/ })).toHaveCount(0);
+});
+
+test("saying it is the same links it, which can be undone", async ({ dashboard, page }) => {
+  await dashboard.show(asked);
+
+  await page.getByRole("button", { name: "Same", exact: true }).tap();
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      ["smart_groceries/list/link_item", { ...request, item: "tomatos", same_as: "tomato" }],
+    ]);
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["tomatos is now the same as tomato"]);
+  await page.evaluate(() => (window as any).notification.action.action());
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual(["smart_groceries/list/unlink_item", { ...request, item: "tomatos" }]);
+});
+
+test("saying it is not the same undoes the spelling without a message", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(asked);
+
+  await page.getByRole("button", { name: "Not the same" }).tap();
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([["smart_groceries/list/unlink_item", { ...request, item: "tomatos" }]]);
+  expect(await dashboard.get("messages")).toEqual([]);
+});
+
+test("the question waits while the card asks about adding", async ({ dashboard, page }) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": {
+      result: "similar",
+      similar: [{ uid: "uid-tomato", summary: "tomato" }],
+    },
+  });
+  await dashboard.show(asked);
+
+  const field = page.getByRole("textbox", { name: "Add item" });
+  await field.fill("tomato 2 kg");
+  await field.press("Enter");
+
+  await expect(page.getByRole("group", { name: /^Also add/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Is tomatos/ })).toHaveCount(0);
+});

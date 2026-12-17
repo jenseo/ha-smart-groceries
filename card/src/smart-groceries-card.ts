@@ -29,6 +29,7 @@ import {
   type Item,
   type ListView,
   type Section,
+  type SpellingQuestion,
   type Store,
 } from "./list-view";
 import { textsIn } from "./texts";
@@ -262,6 +263,7 @@ export class SmartGroceriesCard extends LitElement {
         aria-busy=${this._suggesting}
       >
         ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
+        ${this._renderSpellingQuestion(view, store)}
         ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
         ${store ? this._renderSections(store, left) : this._renderItems(left)}
         ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
@@ -420,6 +422,30 @@ export class SmartGroceriesCard extends LitElement {
           @click=${() => this._answer(asked, { add_too: true })}
         >
           ${this._texts.add_too}
+        </ha-button>
+      </div>
+    </div>`;
+  }
+
+  /**
+   * Whether a spelling the AI suggested is the same product, one at a time. Not while
+   * the card asks about adding, which the user is waiting for.
+   */
+  private _renderSpellingQuestion(view: ListView, store?: Store) {
+    const asked: SpellingQuestion | undefined = view.questions?.[0];
+    if (!asked || this._question) return nothing;
+    const question = this._texts.is_same(asked.item, asked.same_as);
+    return html`<div class="question" role="group" aria-label=${question}>
+      <div>${question}</div>
+      <div class="answers">
+        <ha-button appearance="plain" @click=${() => this._unlink(asked.item, store)}>
+          ${this._texts.not_same}
+        </ha-button>
+        <ha-button
+          appearance="filled"
+          @click=${() => this._link(asked.item, asked.same_as, store)}
+        >
+          ${this._texts.same}
         </ha-button>
       </div>
     </div>`;
@@ -732,9 +758,10 @@ export class SmartGroceriesCard extends LitElement {
   ): Promise<void> {
     const action = chosen.dataset.action;
     if (action === "rename") await this._rename(item);
-    else if (action === "link") await this._keepFocus(item, this._link(item, chosen.value, store));
-    else if (action === "unlink") {
-      await this._keepFocus(item, this._unlink(item, store, item.same_as!));
+    else if (action === "link") {
+      await this._keepFocus(item, this._link(item.summary, chosen.value, store, item));
+    } else if (action === "unlink") {
+      await this._keepFocus(item, this._unlink(item.summary, store, item.same_as!));
     } else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
     else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
   }
@@ -825,21 +852,32 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  /** Make an item's spelling mean the product of another item, in all stores. */
-  private async _link(item: Item, sameAs: string, store?: Store): Promise<void> {
+  /**
+   * Make an item's spelling mean the product of another item, in all stores. Undo
+   * keeps the focus at the item it was linked from, if it was from its menu.
+   */
+  private async _link(
+    text: string,
+    sameAs: string,
+    store?: Store,
+    item?: Item,
+  ): Promise<void> {
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/link_item",
-        ...this._linkRequest(item, store),
+        ...this._linkRequest(text, store),
         same_as: sameAs,
       });
       this._notify({
         id: "smart-groceries-linked",
-        message: this._texts.linked(item.summary, sameAs),
+        message: this._texts.linked(text, sameAs),
         duration: 8000,
         action: {
           text: this._texts.undo,
-          action: () => this._keepFocus(item, this._unlink(item, store)),
+          action: () => {
+            const undo = this._unlink(text, store);
+            return item ? this._keepFocus(item, undo) : undo;
+          },
         },
       });
     } catch (error) {
@@ -848,24 +886,24 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /** Make an item's spelling a product of its own again. Says so if told what it was. */
-  private async _unlink(item: Item, store?: Store, sameAs?: string): Promise<void> {
+  private async _unlink(text: string, store?: Store, sameAs?: string): Promise<void> {
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/unlink_item",
-        ...this._linkRequest(item, store),
+        ...this._linkRequest(text, store),
       });
-      if (sameAs) this._notify({ message: this._texts.unlinked(item.summary, sameAs) });
+      if (sameAs) this._notify({ message: this._texts.unlinked(text, sameAs) });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
   }
 
   /** With the store that is shown, so that the list is sorted for it if none is current. */
-  private _linkRequest(item: Item, store?: Store) {
+  private _linkRequest(text: string, store?: Store) {
     return {
       entity_id: this._config!.entity,
       ...(store ? { store: store.id } : {}),
-      item: item.summary,
+      item: text,
     };
   }
 

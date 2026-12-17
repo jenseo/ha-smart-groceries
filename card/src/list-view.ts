@@ -25,6 +25,12 @@ export interface Item {
   same_as?: string | null;
 }
 
+/** A spelling the AI suggested, to ask the user whether it is the same product. */
+export interface SpellingQuestion {
+  item: string;
+  same_as: string;
+}
+
 /** What the integration tells the card about a list. */
 export interface ListView {
   stores: Store[];
@@ -32,6 +38,8 @@ export interface ListView {
   needs_sorting: boolean;
   /** Whether there are products to ask the AI about. Not known in older views. */
   can_suggest?: boolean;
+  /** Not known in older views. */
+  questions?: SpellingQuestion[];
   /** How many items are checked off, also when they are not sent. */
   checked_off: number;
   /**
