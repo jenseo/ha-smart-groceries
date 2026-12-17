@@ -339,13 +339,11 @@ export class SmartGroceriesCard extends LitElement {
     const dragged = this._dragging.item;
     return store.sections.map((section) => {
       const items = left.filter((item) => item.section === section.id);
-      // While dragging, only the headings are drop targets, so that all fit on the screen.
-      const shown = dragged ? items.filter(({ uid }) => uid === dragged.uid) : items;
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
-            ${shown.length ? this._renderItems(shown, store, true) : nothing}
+            ${items.length ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
     });
@@ -388,6 +386,7 @@ export class SmartGroceriesCard extends LitElement {
             class=${classMap({
               draggable: canBeDragged,
               lifted: this._dragging.item?.uid === item.uid,
+              "menu-open": this._menuOpenFor === item.uid,
               // Letting go would put it back where it was.
               "going-back":
                 this._dragging.item?.uid === item.uid && !this._dragging.over,
@@ -800,6 +799,21 @@ export class SmartGroceriesCard extends LitElement {
       padding-inline-end: var(--ha-space-1, 4px);
     }
 
+    /*
+     * The browser skips rows that are off screen, so that long lists are cheap to lay out
+     * and update. A skipped row is as tall as it was last shown, or as an ordinary row.
+     */
+    li[data-uid] {
+      contain-intrinsic-block-size: auto 48px;
+      content-visibility: auto;
+    }
+
+    /* Nothing in them may be cut off, such as the label above an item that is dragged. */
+    li.lifted,
+    li.menu-open {
+      content-visibility: visible;
+    }
+
     .draggable {
       -webkit-touch-callout: none;
       -webkit-user-select: none;
@@ -848,6 +862,14 @@ export class SmartGroceriesCard extends LitElement {
     .target {
       border-radius: var(--ha-border-radius-sm, 4px);
       position: relative;
+    }
+
+    /*
+     * While dragging, only the headings are drop targets, so that all fit on the screen.
+     * The other rows are hidden rather than removed, so that they come back as they were.
+     */
+    .target li:not(.lifted) {
+      display: none;
     }
 
     /* Tall enough to aim at with a finger. */

@@ -73,3 +73,28 @@ test("a long list of items to buy builds the sections of a menu only when it ope
   // not every section yet. With all four, it would be twelve elements.
   expect(await builtInCard(page)).toBeLessThan(100 * 10);
 });
+
+test("rows off screen are skipped by the browser until they are scrolled to", async ({
+  dashboard,
+  page,
+}) => {
+  const many: Item[] = Array.from({ length: 300 }, (_, index) => ({
+    summary: `item ${index}`,
+    section: "dairy",
+  }));
+  await dashboard.show(view(many));
+  const row = (summary: string) =>
+    page.getByRole("listitem").filter({ has: page.getByText(summary, { exact: true }) });
+  const isRendered = (summary: string) =>
+    // Only what is in a row is skipped, not the row itself.
+    page
+      .getByText(summary, { exact: true })
+      .evaluate((element) => element.checkVisibility({ contentVisibilityAuto: true }));
+  await expect(row("item 0")).toBeVisible();
+
+  expect(await isRendered("item 0")).toBe(true);
+  await expect.poll(() => isRendered("item 299")).toBe(false);
+
+  await row("item 299").scrollIntoViewIfNeeded();
+  await expect.poll(() => isRendered("item 299")).toBe(true);
+});

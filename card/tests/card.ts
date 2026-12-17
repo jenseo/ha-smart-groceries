@@ -109,12 +109,14 @@ export class Dashboard {
     return asked.filter(([name]) => name === "smart_groceries/list/subscribe");
   }
 
-  /** The items under each heading that is shown. */
+  /** The items that are shown under each heading that is shown. */
   sections() {
     return this.page.locator("smart-groceries-card section").evaluateAll((sections) =>
       sections.map((section) => [
         section.querySelector("h2")?.textContent?.trim(),
-        [...section.querySelectorAll("li")].map(
+        [...section.querySelectorAll("li")]
+          .filter((row) => getComputedStyle(row).display !== "none")
+          .map(
           (row) => row.querySelector("span")?.textContent,
         ),
       ]),
