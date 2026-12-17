@@ -266,14 +266,12 @@ async def _async_link_spelling(call: ServiceCall) -> None:
 async def _async_unlink_spelling(call: ServiceCall) -> None:
     """Make a spelling a product of its own again."""
     hass = call.hass
-    spelling = product_key(call.data[ATTR_SPELLING])
-    if spelling not in hass.data[DATA_KNOWLEDGE]["links"]:
+    if not await async_forget_link(hass, product_key(call.data[ATTR_SPELLING])):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="not_linked",
             translation_placeholders={"spelling": call.data[ATTR_SPELLING]},
         )
-    await async_forget_link(hass, spelling)
 
 
 def _chosen_store(call: ServiceCall, entity: TodoListEntity) -> ConfigSubentry:

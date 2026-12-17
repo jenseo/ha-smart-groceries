@@ -174,7 +174,7 @@
     },
     "suggest_sections": {
       "name": "Föreslå avdelningar",
-      "description": "Frågar AI-uppgiften som valts i inställningarna vilken avdelning varje vara på en lista hör till, för varor som butiken inte känner till än. Svaren sparas, så varje vara frågas bara om en gång per butik. Dina egna val gäller alltid först. Sedan sorteras listan, om det går.",
+      "description": "Frågar AI-uppgiften som valts i inställningarna vilken avdelning varje vara på en lista hör till, för varor som butiken inte känner till än, och om en vara är en annan stavning av en som du har placerat. Svaren sparas, så varje vara frågas bara om en gång per butik. Dina egna val gäller alltid först. Sedan sorteras listan, om det går.",
       "fields": {
         "entity_id": {
           "name": "Lista",
@@ -188,7 +188,7 @@
     },
     "unlink_spelling": {
       "name": "Ångra länk",
-      "description": "Gör en länkad stavning till en egen produkt igen, i alla butiker. Avdelningar som valdes medan de var länkade behålls för båda.",
+      "description": "Gör en länkad stavning till en egen produkt igen, i alla butiker. Avdelningar som valdes medan de var länkade behålls för båda. Ångrar även en stavning som AI:n föreslog.",
       "fields": {
         "spelling": {
           "name": "Stavning",

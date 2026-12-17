@@ -47,6 +47,8 @@ Sort the to-do list you already have in the order you walk through a store.
 - It is told the store's name, its sections and "Other" in the store's language, and the text of the first item of each product. It can only answer with one of those sections.
 - An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are missing or not a section of the store count as "Other".
 - Corrections of any spelling count before suggestions of any spelling.
+- Each product asked about is also offered up to five products that look like it and have a correction in any store, as the short form they are saved in ("wholemilk"). The AI may answer that the item is one of them. Looking alike only decides what is offered, never what is the same, so "courgette" and "zucchini" stay two products, each with its section.
+- A suggested spelling applies in all stores, but only to sorting, never to duplicates. In a store where the product it points to has a correction, that correction counts before the suggestion. Elsewhere the spelling is unknown and can be asked about. Links count before it, and undoing a link also undoes a suggested spelling.
 - Removing a section forgets what was suggested for it, so its products can be asked about again.
 - If the AI fails or answers in the wrong form, nothing is remembered, the list is left as it is, and the user is told. Otherwise the list is sorted, if it can be.
 
@@ -112,7 +114,7 @@ Everything up to step 6 works without AI.
    4. Dragging between sections (done)
 7. AI for unknown items and spellings, with remembered answers
    1. Sections for unknown products, from a button in the card (done)
-   2. Spellings
+   2. Spellings (done)
 8. Frequently bought items, counted from history
 9. Duplicate cleanup
 10. Optional: choose the store from the zone you are in

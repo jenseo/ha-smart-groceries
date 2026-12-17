@@ -111,15 +111,22 @@ def known_section(
     """
     Return the section id known for a product in a store, which can be "Other".
 
-    Corrections of any spelling count before what the AI suggested for any spelling.
+    Corrections of any spelling count before those of the product the AI said it is a
+    spelling of, and those before what the AI suggested for any spelling.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
     store_knowledge = knowledge["stores"].get(store.subentry_id)
     if store_knowledge is None:
         return None
     links = knowledge["links"]
-    return section_of(store_knowledge["corrections"], links, product) or section_of(
-        store_knowledge["suggestions"], links, product
+    corrections = store_knowledge["corrections"]
+    return (
+        section_of(corrections, links, product)
+        or (
+            (same_as := knowledge["suggested_spellings"].get(product))
+            and section_of(corrections, links, linked_product(links, same_as))
+        )
+        or section_of(store_knowledge["suggestions"], links, product)
     )
 
 
