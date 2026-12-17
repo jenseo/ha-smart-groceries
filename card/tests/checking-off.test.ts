@@ -198,3 +198,31 @@ test("clearing the group asks first", async ({ dashboard, page }) => {
     .poll(() => dashboard.asked())
     .toEqual([["todo.remove_completed_items", { entity_id: "todo.groceries" }]]);
 });
+
+test("checked-off items are shown by section, in the store's order", async ({
+  dashboard,
+  page,
+}) => {
+  // In the order the integration sends them, with unknown products under "Other".
+  await dashboard.show(
+    view([
+      { summary: "apples", section: "produce", completed: true },
+      { summary: "bread", section: "bakery", completed: true },
+      { summary: "rolls", section: "bakery", completed: true },
+      { summary: "milk", section: "dairy" },
+      { summary: "candles", section: "other", completed: true },
+    ]),
+  );
+
+  await page.getByText("Checked off (4)").tap();
+
+  // Dairy has nothing checked off, so it is not shown.
+  await expect
+    .poll(() => dashboard.checkedOffSections())
+    .toEqual([
+      ["Fruit and vegetables", ["apples"]],
+      ["Bakery", ["bread", "rolls"]],
+      ["Other", ["candles"]],
+    ]);
+  await expect(page.getByRole("checkbox", { name: "milk" })).not.toBeChecked();
+});

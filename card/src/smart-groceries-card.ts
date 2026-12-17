@@ -423,7 +423,13 @@ export class SmartGroceriesCard extends LitElement {
         ${this._texts.checked_off} (${count})
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
-      ${items.length ? this._renderItems(items, store) : nothing}
+      ${
+        !items.length
+          ? nothing
+          : store
+            ? this._renderCheckedOffSections(store, items)
+            : this._renderItems(items)
+      }
       ${
         this._supports(CAN_DELETE_ITEMS)
           ? html`<ha-button
@@ -438,6 +444,28 @@ export class SmartGroceriesCard extends LitElement {
           : nothing
       }
     </details>`;
+  }
+
+  /**
+   * Under headings in the store's order, so that the group works as a list to plan
+   * from. Not `section` elements, since those are where items can be dragged to.
+   */
+  private _renderCheckedOffSections(store: Store, items: Item[]) {
+    const bySection = new Map<string | null, Item[]>();
+    for (const item of items) {
+      const inSection = bySection.get(item.section);
+      if (inSection) inSection.push(item);
+      else bySection.set(item.section, [item]);
+    }
+    return store.sections.map((section) => {
+      const inSection = bySection.get(section.id);
+      return inSection
+        ? html`<div role="group" aria-label=${this._nameOf(section)}>
+            <h3>${this._nameOf(section)}</h3>
+            ${this._renderItems(inSection, store)}
+          </div>`
+        : nothing;
+    });
   }
 
   private _renderItems(items: Item[], store?: Store, canBeDragged = false) {
@@ -874,13 +902,15 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     h2,
+    h3,
     summary {
       color: var(--secondary-text-color);
       font-size: var(--ha-font-size-m, 14px);
       font-weight: var(--ha-font-weight-medium, 500);
     }
 
-    h2 {
+    h2,
+    h3 {
       margin: 0;
       padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0;
     }
