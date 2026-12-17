@@ -30,6 +30,7 @@ export const view = (items: Item[] | null, changes: object = {}) => ({
   stores: [shop, market],
   store: "shop",
   needs_sorting: false,
+  can_suggest: false,
   checked_off: items?.filter((item) => item.completed).length ?? 0,
   items:
     items?.map((item) => ({
@@ -91,6 +92,15 @@ export class Dashboard {
       name,
       error,
     ] as const);
+  }
+
+  /** Let what the card asks for wait for an answer, until it is released. */
+  hold(name: string) {
+    return this.page.evaluate((key) => (window as any).held.set(key, []), name);
+  }
+
+  release(name: string) {
+    return this.page.evaluate((key) => (window as any).release(key), name);
   }
 
   recover(name: string) {

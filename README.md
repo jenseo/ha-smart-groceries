@@ -32,12 +32,24 @@ once, and it is sorted automatically in that store from then on.
 | Items you have placed before | Sorted automatically | Sorted automatically |
 | New items | You place them once | AI suggests a section |
 | Capitals, spaces, hyphens and amounts | Handled | Handled |
-| Different spellings, such as tomato and tomatoes | You link them once | AI suggests the link |
+| Different spellings, such as tomato and tomatoes | You link them once | You link them once (AI suggestions are planned) |
 
-With AI, you use a provider you have connected to Home Assistant through
-[AI Task](https://www.home-assistant.io/integrations/ai_task/). The names of new
-items, your sections, and similar items or earlier corrections are sent to that
-provider. Your own choices always win over the AI's.
+With AI, you use any provider you have connected to Home Assistant through
+[AI Task](https://www.home-assistant.io/integrations/ai_task/), such as Anthropic,
+OpenAI, Google or a local Ollama. To turn it on:
+
+1. Add the provider's integration in Home Assistant, and an AI Task to it.
+2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
+
+The AI is only asked when someone presses **Suggest sections** in the card, or
+uses the `smart_groceries.suggest_sections` action. The button is only shown
+while the list has products that the store does not know and that the AI has not
+been asked about. The answers are remembered, so each product is normally only
+asked about once per store.
+
+What is sent to the provider: the store's name, its sections, and the text of
+the items with those products. The AI only chooses among the store's sections. It never
+changes your list, and your own choices always win over the AI's.
 
 ## Development
 
@@ -74,7 +86,9 @@ cd card && npm run watch # in another terminal: rebuilds the card on each save
 ```
 
 Then open <http://localhost:8123/smart-groceries>. The login is in
-`config/login.txt`. Reload the page after a change to the card, and restart
+`config/login.txt`. To try suggesting sections, add an AI integration with an
+AI Task in Settings > Devices & services, and choose it under Configure in Smart
+Groceries. Reload the page after a change to the card, and restart
 `scripts/develop` after a change to the Python code. A phone on the same
 network can open it at the computer's address, port 8123.
 

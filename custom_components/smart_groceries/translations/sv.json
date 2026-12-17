@@ -6,6 +6,17 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI",
+        "description": "Välj en AI-uppgift som föreslår avdelningar för varor som en butik inte känner till än. Den tillfrågas bara när någon trycker på \"Föreslå avdelningar\" i kortet, och bara en gång per vara och butik. Lämna tomt för att inte använda AI.",
+        "data": {
+          "ai_task_entity": "AI-uppgift"
+        }
+      }
+    }
+  },
   "config_subentries": {
     "store": {
       "entry_type": "Butik",
@@ -41,6 +52,9 @@
     }
   },
   "exceptions": {
+    "ai_failed": {
+      "message": "AI:n kunde inte föreslå avdelningar, så listan lämnas som den är: {error}"
+    },
     "already_same_product": {
       "message": "{spelling} och {product} är redan samma produkt."
     },
@@ -49,6 +63,9 @@
     },
     "list_not_available": {
       "message": "{list} är inte tillgänglig just nu."
+    },
+    "no_ai": {
+      "message": "Välj först en AI-uppgift i inställningarna för Smart Groceries."
     },
     "no_current_store": {
       "message": "Välj vilken butik {list} ska sorteras för: {stores}."
@@ -152,6 +169,20 @@
         "store": {
           "name": "Butik",
           "description": "Namnet på butiken du vill sortera för. Lämna tomt för att använda den som listan senast sorterades för."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Föreslå avdelningar",
+      "description": "Frågar AI-uppgiften som valts i inställningarna vilken avdelning varje vara på en lista hör till, för varor som butiken inte känner till än. Svaren sparas, så varje vara frågas bara om en gång per butik. Dina egna val gäller alltid först. Sedan sorteras listan, om det går.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "Att göra-listan med varorna att fråga om."
+        },
+        "store": {
+          "name": "Butik",
+          "description": "Namnet på butiken att fråga för. Lämna tomt för att använda den som listan senast sorterades för."
         }
       }
     },

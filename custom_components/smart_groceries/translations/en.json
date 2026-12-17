@@ -6,6 +6,17 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI",
+        "description": "Choose an AI Task to suggest sections for products a store does not know yet. It is only asked when someone presses \"Suggest sections\" in the card, and only once per product and store. Leave it empty to not use AI.",
+        "data": {
+          "ai_task_entity": "AI Task"
+        }
+      }
+    }
+  },
   "config_subentries": {
     "store": {
       "entry_type": "Store",
@@ -41,6 +52,9 @@
     }
   },
   "exceptions": {
+    "ai_failed": {
+      "message": "The AI could not suggest sections, so the list is left as it is: {error}"
+    },
     "already_same_product": {
       "message": "{spelling} and {product} are already the same product."
     },
@@ -49,6 +63,9 @@
     },
     "list_not_available": {
       "message": "{list} is not available right now."
+    },
+    "no_ai": {
+      "message": "Choose an AI Task in the options of Smart Groceries first."
     },
     "no_current_store": {
       "message": "Choose which store to sort {list} for: {stores}."
@@ -152,6 +169,20 @@
         "store": {
           "name": "Store",
           "description": "The name of the store to sort for. Leave empty to use the one the list was last sorted for."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Suggest sections",
+      "description": "Asks the AI Task chosen in the options which section each product on a list belongs to, for products the store does not know yet. The answers are remembered, so each product is only asked about once per store. Your own choices always count first. The list is then sorted, if possible.",
+      "fields": {
+        "entity_id": {
+          "name": "List",
+          "description": "The to-do list with the products to ask about."
+        },
+        "store": {
+          "name": "Store",
+          "description": "The name of the store to ask for. Leave empty to use the one the list was last sorted for."
         }
       }
     },

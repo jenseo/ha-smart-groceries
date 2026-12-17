@@ -127,6 +127,12 @@ window.asked = [];
 window.messages = [];
 window.answer = true;
 window.failing = new Map();
+// Answers that wait until a test lets them come, by what was asked for.
+window.held = new Map();
+window.release = (name) => {
+  for (const answer of window.held.get(name) ?? []) answer();
+  window.held.delete(name);
+};
 window.answers = {};
 // What changes in the list because the card asked for something.
 window.changes = {};
@@ -154,6 +160,9 @@ const listeners = new Set();
 let subscriptions = [];
 const ask = async (name, data) => {
   window.asked.push([name, data]);
+  if (window.held.has(name)) {
+    await new Promise((answer) => window.held.get(name).push(answer));
+  }
   if (window.failing.has(name)) throw window.failing.get(name);
   if (window.changes[name]) window.send(window.changes[name]);
   return window.answers[name];
