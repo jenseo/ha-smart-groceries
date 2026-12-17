@@ -8,11 +8,13 @@ import {
   mdiDeleteSweep,
   mdiDotsVertical,
   mdiDragVertical,
+  mdiPlus,
   mdiSort,
   mdiStoreOutline,
 } from "@mdi/js";
 import { Dragging } from "./dragging";
 import {
+  CAN_CREATE_ITEMS,
   CAN_DELETE_ITEMS,
   CAN_UPDATE_ITEMS,
   type HomeAssistant,
@@ -39,6 +41,27 @@ interface Undo {
   /** Section ids by spelling, as the integration told when the item was moved. */
   before: Record<string, string | null>;
 }
+
+interface SimilarItem {
+  uid: string;
+  summary: string;
+}
+
+/** What the integration answers when an item is added. */
+interface AddAnswer {
+  result: "added" | "replaced" | "already_there" | "similar";
+  /** What was left to buy of the same product already. */
+  similar: SimilarItem[];
+}
+
+/** An item that has the same product with another amount on the list. */
+interface Question {
+  text: string;
+  similar: SimilarItem[];
+}
+
+/** The user chose this when asked about the same product with another amount. */
+type Choice = { add_too: true } | { replace: string };
 
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
@@ -70,6 +93,8 @@ export class SmartGroceriesCard extends LitElement {
 
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
+
+  @state() private _question?: Question;
 
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
@@ -166,6 +191,7 @@ export class SmartGroceriesCard extends LitElement {
     const store = view.stores.find(({ id }) => id === view.store);
     return html`<ha-card>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
+      ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
       ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
       ${store ? this._renderSections(store, left) : this._renderItems(left)}
       ${checkedOff.length ? this._renderCheckedOff(checkedOff, store) : nothing}
@@ -226,6 +252,64 @@ export class SmartGroceriesCard extends LitElement {
           </ha-button>
         </div>`
       : nothing;
+  }
+
+  private _renderAdd() {
+    return html`<div class="add">
+        <ha-input
+          .placeholder=${this._texts.add_item}
+          enterkeyhint="done"
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === "Enter" && !event.isComposing) this._addFromField();
+          }}
+        >
+          <ha-icon-button
+            slot="end"
+            .label=${this._texts.add_item}
+            .path=${mdiPlus}
+            @click=${this._addFromField}
+          ></ha-icon-button>
+        </ha-input>
+      </div>
+      ${this._question ? this._renderQuestion(this._question) : nothing}`;
+  }
+
+  /** Replace, beside each item of the same product, Add too, or Cancel. */
+  private _renderQuestion({ text, similar }: Question) {
+    const canReplace = this._supports(CAN_UPDATE_ITEMS);
+    const question = this._texts.add_question(text);
+    return html`<div class="question" role="group" aria-label=${question}>
+      <div>${question}</div>
+      <ul>
+        ${similar.map(
+          (item) => html`<li>
+            <span>${item.summary}</span>
+            ${
+              canReplace
+                ? html`<ha-button
+                    appearance="plain"
+                    aria-label=${this._texts.replace_item(item.summary)}
+                    @click=${() => this._answer(text, { replace: item.uid })}
+                  >
+                    ${this._texts.replace}
+                  </ha-button>`
+                : nothing
+            }
+          </li>`,
+        )}
+      </ul>
+      <div class="answers">
+        <ha-button appearance="plain" @click=${() => (this._question = undefined)}>
+          ${this._texts.cancel}
+        </ha-button>
+        <ha-button
+          appearance="filled"
+          @click=${() => this._answer(text, { add_too: true })}
+        >
+          ${this._texts.add_too}
+        </ha-button>
+      </div>
+    </div>`;
   }
 
   private _renderSections(store: Store, left: Item[]) {
@@ -322,7 +406,7 @@ export class SmartGroceriesCard extends LitElement {
                   ></ha-svg-icon>`
                 : nothing
             }
-            ${store ? this._renderMenu(item, store) : nothing}
+            ${this._renderMenu(item, store)}
           </li>
         `,
       )}
@@ -337,23 +421,49 @@ export class SmartGroceriesCard extends LitElement {
     </div>`;
   }
 
-  private _renderMenu(item: Item, store: Store) {
+  /**
+   * Only with what the list supports. Rename and Delete are only built when the menu
+   * opens, since every row has a menu.
+   */
+  private _renderMenu(item: Item, store?: Store) {
+    const canRename = this._supports(CAN_UPDATE_ITEMS);
+    const canDelete = this._supports(CAN_DELETE_ITEMS);
+    if (!store && !canRename && !canDelete) return nothing;
+    const open = this._menuOpenFor === item.uid;
     return html`<ha-dropdown
       class="menu"
       placement="bottom-end"
       @wa-show=${() => (this._menuOpenFor = item.uid)}
-      @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
-        this._moveFromMenu(item, event.detail.item.value, store)}
+      @wa-select=${(event: CustomEvent<{ item: HTMLElement & { value: string } }>) =>
+        this._selectFromMenu(item, event.detail.item, store)}
     >
       <ha-icon-button
         slot="trigger"
         .label=${this._texts.menu_for(item.summary)}
         .path=${mdiDotsVertical}
       ></ha-icon-button>
-      <ha-dropdown-item>
-        ${this._texts.move_to}
-        ${this._renderMoveTo(item, store)}
-      </ha-dropdown-item>
+      ${
+        store
+          ? html`<ha-dropdown-item>
+              ${this._texts.move_to}
+              ${this._renderMoveTo(item, store)}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        open && canRename
+          ? html`<ha-dropdown-item data-action="rename">
+              ${this._texts.rename}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        open && canDelete
+          ? html`<ha-dropdown-item data-action="delete" variant="danger">
+              ${this._texts.delete}
+            </ha-dropdown-item>`
+          : nothing
+      }
     </ha-dropdown>`;
   }
 
@@ -410,8 +520,72 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  private async _moveFromMenu(item: Item, section: string, store: Store) {
-    await this._keepFocus(item, this._move(item, section, store));
+  private async _selectFromMenu(
+    item: Item,
+    chosen: HTMLElement & { value: string },
+    store?: Store,
+  ): Promise<void> {
+    const action = chosen.dataset.action;
+    if (action === "rename") await this._rename(item);
+    else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
+    else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
+  }
+
+  private async _addFromField(): Promise<void> {
+    const field = this.renderRoot.querySelector<HTMLElement & { value: string }>(
+      "ha-input",
+    )!;
+    const text = field.value.trim();
+    if (!text) return;
+    field.value = "";
+    // Back in the field if it was not added, unless something new has been typed.
+    if (!(await this._add(text)) && !field.value) field.value = text;
+  }
+
+  private async _answer(text: string, choice: Choice): Promise<void> {
+    this._question = undefined;
+    await this._add(text, choice);
+  }
+
+  /**
+   * Add an item, sorted for the store that is shown, unless it is there already.
+   * Returns whether the integration answered.
+   */
+  private async _add(text: string, choice?: Choice): Promise<boolean> {
+    const view = this._view;
+    if (!view || view === "not_available") return false;
+    try {
+      const { result, similar } = await this.hass!.callWS<AddAnswer>({
+        type: "smart_groceries/list/add_item",
+        entity_id: this._config!.entity,
+        ...(view.store ? { store: view.store } : {}),
+        item: text,
+        ...choice,
+      });
+      if (result === "similar") this._question = { text, similar };
+      if (result === "already_there") {
+        this._notify({ message: this._texts.already_there(text) });
+      }
+      return true;
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+      return false;
+    }
+  }
+
+  private async _rename(item: Item): Promise<void> {
+    const helpers = await window.loadCardHelpers();
+    const name = await helpers.showPromptDialog(this, {
+      title: this._texts.rename,
+      inputLabel: this._texts.name_label,
+      defaultValue: item.summary,
+      confirmText: this._texts.rename,
+      dismissText: this._texts.cancel,
+    });
+    const text = name?.trim();
+    if (text && text !== item.summary) {
+      await this._callTodo("update_item", { item: item.uid, rename: text });
+    }
   }
 
   /** Put an item's product in another section of a store, from now on. */
@@ -732,6 +906,32 @@ export class SmartGroceriesCard extends LitElement {
 
     .clear {
       margin-inline: var(--ha-space-2, 8px);
+    }
+
+    .add {
+      display: flex;
+      padding: var(--ha-space-2, 8px) var(--ha-space-4, 16px);
+    }
+
+    ha-input {
+      flex-grow: 1;
+    }
+
+    .question {
+      border: 1px solid var(--divider-color);
+      border-radius: var(--ha-border-radius-md, 8px);
+      margin: 0 var(--ha-space-4, 16px) var(--ha-space-2, 8px);
+      padding: var(--ha-space-2, 8px) var(--ha-space-3, 12px);
+    }
+
+    .question li span {
+      color: var(--secondary-text-color);
+    }
+
+    .answers {
+      display: flex;
+      gap: var(--ha-space-2, 8px);
+      justify-content: flex-end;
     }
   `;
 }

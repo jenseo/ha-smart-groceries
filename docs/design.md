@@ -93,7 +93,7 @@ Everything up to step 6 works without AI.
 5. Adding without duplicates (done)
 6. Card, written in TypeScript with Lit, installed with the integration and built for each release
    1. Show by section, check off, switch store and sort (done)
-   2. Add, with the question about duplicates, and rename and delete
+   2. Add, with the question about duplicates, and rename and delete (done)
    3. "Move to" menu with Undo (done)
    4. Dragging between sections (done)
 7. AI for unknown items and spellings, with remembered answers

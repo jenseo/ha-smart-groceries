@@ -88,6 +88,20 @@ class Card:
             }
         )
 
+    async def add(
+        self, item: str, store_id: str | None = "corner-shop", **choice: Any
+    ) -> dict[str, Any]:
+        """Add an item, sorted for the store that is shown, if there is one."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/add_item",
+                "entity_id": LIST,
+                "item": item,
+                **({"store": store_id} if store_id else {}),
+                **choice,
+            }
+        )
+
     async def sections(self) -> dict[str, list[str]]:
         """Return the items under each section that has any."""
         view = await self.view()
@@ -605,3 +619,127 @@ async def test_correcting_a_section_with_the_action_does_not_sort(
     await correct(hass, "milk", "Fruit and vegetables")
 
     assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_adding_an_item_sorts_the_list_for_the_store_that_is_shown(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Also when no store has been used for the list, and the first one is shown."""
+    await add(hass, "milk", "apples")
+    card = await show(hass, hass_ws_client)
+
+    added = await card.add("bread")
+
+    assert added["result"] == {"result": "added", "similar": []}
+    assert await items(hass) == ["apples", "bread", "milk"]
+    assert (await card.view())["store"] == "corner-shop"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_same_amount_is_not_added_in_the_card(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The card says that it is already there."""
+    await add(hass, "milk 2 l", "milk x3")
+    card = await show(hass, hass_ws_client)
+
+    answer = (await card.add("2L Milk"))["result"]
+
+    assert answer["result"] == "already_there"
+    assert [item["summary"] for item in answer["similar"]] == ["milk 2 l", "milk x3"]
+    assert await items(hass) == ["milk 2 l", "milk x3"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_another_amount_is_not_added_before_the_user_chose(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The card asks first, unlike the action."""
+    await add(hass, "milk 2 l")
+    card = await show(hass, hass_ws_client)
+
+    answer = (await card.add("milk 1 l"))["result"]
+
+    assert answer["result"] == "similar"
+    assert [item["summary"] for item in answer["similar"]] == ["milk 2 l"]
+    assert await items(hass) == ["milk 2 l"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_another_amount_can_be_added_too(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The list is then sorted, so the two are together."""
+    await add(hass, "milk 2 l", "apples")
+    card = await show(hass, hass_ws_client)
+
+    answer = (await card.add("milk 1 l", add_too=True))["result"]
+
+    assert answer["result"] == "added"
+    assert await items(hass) == ["apples", "milk 2 l", "milk 1 l"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_the_chosen_item_is_replaced(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It keeps its place in the history of the list, with the new text."""
+    await add(hass, "milk 2 l", "bread", "Milk x3")
+    card = await show(hass, hass_ws_client)
+    similar = (await card.add("milk 1 l"))["result"]["similar"]
+
+    answer = await card.add("milk 1 l", replace=similar[1]["uid"])
+
+    assert answer["result"]["result"] == "replaced"
+    assert await items(hass) == ["bread", "milk 2 l", "milk 1 l"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_that_is_gone_is_not_replaced(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """If it was checked off meanwhile, the user is asked again about what is left."""
+    await add(hass, "milk 2 l", "milk x3")
+    card = await show(hass, hass_ws_client)
+    similar = (await card.add("milk 1 l"))["result"]["similar"]
+    await check_off(hass, "milk 2 l")
+
+    answer = (await card.add("milk 1 l", replace=similar[0]["uid"]))["result"]
+
+    assert answer["result"] == "similar"
+    assert [item["summary"] for item in answer["similar"]] == ["milk x3"]
+    assert await items(hass) == ["milk x3"]
+    assert await items(hass, "completed") == ["milk 2 l"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_add_in_the_card(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """They do not have to be administrators."""
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: True}}})
+    assert (await card.add("milk"))["success"]
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+    assert (await card.add("bread"))["error"]["code"] == "unauthorized"
+    assert await items(hass) == ["milk"]
+
+
+async def test_without_stores_items_are_just_added_in_the_card(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """There is no store to sort for, but duplicates are still found."""
+    for store_id in ("corner-shop", "market"):
+        hass.config_entries.async_remove_subentry(stores, store_id)
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.add("bread", None))["result"]["result"] == "added"
+    assert (await card.add("Milk", None))["result"]["result"] == "already_there"
+    assert await items(hass) == ["milk", "bread"]

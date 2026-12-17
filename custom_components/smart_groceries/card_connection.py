@@ -33,6 +33,7 @@ from .lists import (
 )
 from .products import product_key
 from .sections import SECTION_OTHER
+from .services import NOT_EMPTY, async_add_item, similar_view
 from .storage import (
     SIGNAL_KNOWLEDGE_CHANGED,
     async_remember_correction,
@@ -49,6 +50,10 @@ if TYPE_CHECKING:
         ConfigSubentry,
     )
 
+ATTR_ADD_TOO = "add_too"
+ATTR_REPLACE = "replace"
+"""The uid of the item that the user chose to replace."""
+
 ATTR_BEFORE = "before"
 """What was known before a move, by spelling. The card sends it back to undo it."""
 
@@ -60,6 +65,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_use_store)
     websocket_api.async_register_command(hass, _async_move_item)
     websocket_api.async_register_command(hass, _async_undo_move)
+    websocket_api.async_register_command(hass, _async_add_item)
 
 
 @websocket_api.websocket_command(
@@ -161,6 +167,43 @@ async def _async_undo_move(
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
     await _async_sort_after_move(hass, entity, store)
     connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/add_item",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        # The store that is shown. None without stores.
+        probatio.Optional(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEM): NOT_EMPTY,
+        # What the user chose when asked about the same product with another amount.
+        probatio.Exclusive(ATTR_ADD_TOO, "choice"): True,
+        probatio.Exclusive(ATTR_REPLACE, "choice"): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_add_item(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Add an item and sort the list, or tell what is left to buy of it already."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
+    result, similar = await async_add_item(
+        hass,
+        entity,
+        msg[ATTR_ITEM],
+        get_current_store(hass, entity) or shown,
+        connection.context(msg),
+        add_too=msg.get(ATTR_ADD_TOO, False),
+        replace=msg.get(ATTR_REPLACE),
+    )
+    connection.send_result(
+        msg[CONF_ID],
+        {"result": result, "similar": similar_view(similar)},
+    )
 
 
 async def _async_sort_after_move(

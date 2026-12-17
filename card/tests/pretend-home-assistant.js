@@ -103,6 +103,25 @@ property("ha-icon-button", "label", function (value) {
   this.shadowRoot?.querySelector("button").setAttribute("aria-label", value);
 });
 
+// Its value is that of the text field inside, which is named by its placeholder.
+define("ha-input", function () {
+  if (this.shadowRoot) return;
+  const input = document.createElement("input");
+  input.placeholder = this.placeholder ?? "";
+  this.attachShadow({ mode: "open", delegatesFocus: true }).append(
+    input,
+    document.createElement("slot"),
+  );
+});
+Object.defineProperty(customElements.get("ha-input").prototype, "value", {
+  get() {
+    return this.shadowRoot.querySelector("input").value;
+  },
+  set(value) {
+    this.shadowRoot.querySelector("input").value = value;
+  },
+});
+
 window.asked = [];
 window.messages = [];
 window.answer = true;
@@ -118,6 +137,11 @@ window.loadCardHelpers = async () => ({
   showConfirmationDialog: async (_element, dialog) => {
     window.dialog = dialog;
     return window.answer;
+  },
+  // What the user types, or null if they cancel.
+  showPromptDialog: async (_element, dialog) => {
+    window.dialog = dialog;
+    return window.typed;
   },
 });
 document.addEventListener("hass-notification", (event) => {
