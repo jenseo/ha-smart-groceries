@@ -7,11 +7,14 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
+    OptionsFlow,
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_ID, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     ObjectSelector,
     ObjectSelectorConfig,
     ObjectSelectorField,
@@ -19,7 +22,13 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util.ulid import ulid_now
 
-from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .const import (
+    CONF_AI_TASK_ENTITY,
+    CONF_LANGUAGE,
+    CONF_SECTIONS,
+    DOMAIN,
+    SUBENTRY_STORE,
+)
 from .person import async_language_of_person
 from .sections import async_names_of_other, async_suggested_sections
 
@@ -70,8 +79,23 @@ STORE_SCHEMA = probatio.Schema(
 )
 
 
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional(CONF_AI_TASK_ENTITY): EntitySelector(
+            EntitySelectorConfig(domain="ai_task")
+        ),
+    }
+)
+
+
 class SmartGroceriesConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add Smart Groceries itself. Stores are added to it afterwards."""
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(_config_entry: ConfigEntry) -> SmartGroceriesOptionsFlow:
+        """Return the screen for choosing the AI."""
+        return SmartGroceriesOptionsFlow()
 
     @classmethod
     @callback
@@ -89,6 +113,23 @@ class SmartGroceriesConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(step_id="user")
         return self.async_create_entry(title="Smart Groceries", data={})
+
+
+class SmartGroceriesOptionsFlow(OptionsFlow):
+    """Choose the AI that suggests sections, if any."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the choice, with what is chosen now."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="init",
+                data_schema=self.add_suggested_values_to_schema(
+                    OPTIONS_SCHEMA, self.config_entry.options
+                ),
+            )
+        return self.async_create_entry(data=user_input)
 
 
 class StoreFlow(ConfigSubentryFlow):

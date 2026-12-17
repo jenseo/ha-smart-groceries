@@ -6,6 +6,17 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI",
+        "description": "Choose an AI Task to suggest sections for products a store does not know yet. It is only asked when someone presses \"Suggest sections\" in the card, and only once per product and store. Leave it empty to not use AI.",
+        "data": {
+          "ai_task_entity": "AI Task"
+        }
+      }
+    }
+  },
   "config_subentries": {
     "store": {
       "entry_type": "Store",
