@@ -8,7 +8,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
 
-from .const import CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
+from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, section_of
 from .sections import SECTION_OTHER
 
@@ -230,6 +230,37 @@ async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
             not_same.append(product)
     await _async_save(hass)
     return True
+
+
+async def async_copy_to_new_stores(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """
+    Copy what is known to stores that were started from another store, once.
+
+    After that, the stores are changed separately. Products in sections that were not
+    kept are left for forgetting what was removed.
+    """
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    for store in entry.get_subentries_of_type(SUBENTRY_STORE):
+        if (copy_from := store.data.get(CONF_COPY_FROM)) is None:
+            continue
+        source = knowledge["stores"].get(copy_from["store"])
+        if source is not None and store.subentry_id not in knowledge["stores"]:
+            new_ids = copy_from["sections"]
+            knowledge["stores"][store.subentry_id] = StoreKnowledge(
+                corrections={
+                    product: new_ids.get(section_id, section_id)
+                    for product, section_id in source["corrections"].items()
+                },
+                suggestions={
+                    product: new_ids.get(section_id, section_id)
+                    for product, section_id in source["suggestions"].items()
+                },
+            )
+            await _async_save(hass)
+        data = {
+            key: value for key, value in store.data.items() if key != CONF_COPY_FROM
+        }
+        hass.config_entries.async_update_subentry(entry, store, data=data)
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:

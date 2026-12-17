@@ -12,7 +12,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.smart_groceries import sections
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, items, sort
+from .helpers import add, choose_ai, correct, items, restart, sort, suggest
 
 if TYPE_CHECKING:
     from aiohttp.test_utils import TestClient
@@ -562,3 +562,62 @@ async def test_a_new_store_can_start_from_common_sections_when_there_are_stores(
     screen = await start_from(hass, stores, "common")
 
     assert filled_in(screen)["sections"][0] == {"name": "Fruit and vegetables"}
+
+
+async def test_a_new_store_knows_what_the_store_it_started_from_knows(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Products follow renamed sections, and those of removed sections are unknown."""
+    await correct(hass, "candles", "Other")
+    await add(hass, "milk", "candles", "bread", "apples", "soap")
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+
+    await save(
+        hass,
+        screen,
+        "Village Shop",
+        [dairy, {"name": "Bakery"}, produce | {"name": "Produce"}],
+    )
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples", "bread", "candles", "soap"]
+
+
+async def test_stores_are_changed_separately_after_one_started_from_the_other(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Also when the store it started from knew nothing yet, and after a restart."""
+    await add(hass, "fish", "rolls")
+    screen = await start_from(hass, stores, "market")
+    await save(hass, screen, "Harbour Market", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    await correct(hass, "rolls", "Stalls", store="Market")
+    await restart(hass, stores)
+
+    await sort(hass, store="Harbour Market")
+    assert await items(hass) == ["fish", "rolls"]
+
+    await correct(hass, "fish", "Stalls", store="Harbour Market")
+    await sort(hass, store="Market")
+    assert await items(hass) == ["rolls", "fish"]
+
+
+async def test_a_new_store_knows_what_the_ai_suggested_for_the_other(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """So that the AI is not asked about the same products again."""
+    ai = await choose_ai(hass, stores)
+    ai.sections = {"cheese": "Dairy", "candles": "Other"}
+    await add(hass, "cheese", "candles", "apples")
+    await suggest(hass)
+    screen = await start_from(hass, stores, "corner-shop")
+    await save(hass, screen, "Village Shop", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    await suggest(hass, store="Village Shop")
+
+    assert ai.asked_about == [["cheese", "candles"]]
+    assert await items(hass) == ["apples", "cheese", "candles"]

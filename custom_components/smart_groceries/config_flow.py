@@ -27,6 +27,7 @@ from homeassistant.util.ulid import ulid_now
 
 from .const import (
     CONF_AI_TASK_ENTITY,
+    CONF_COPY_FROM,
     CONF_LANGUAGE,
     CONF_SECTIONS,
     CONF_START_FROM,
@@ -205,13 +206,11 @@ class StoreFlow(ConfigSubentryFlow):
             name, sections, stores, await async_names_of_other(self.hass)
         ):
             return self._show_store("user", user_input, errors)
-        return self.async_create_entry(
-            title=name,
-            data={
-                CONF_LANGUAGE: language,
-                CONF_SECTIONS: _with_ids(sections, known=[]),
-            },
-        )
+        with_ids = _with_ids(sections, known=[])
+        data: dict[str, Any] = {CONF_LANGUAGE: language, CONF_SECTIONS: with_ids}
+        if self._start_from:
+            data[CONF_COPY_FROM] = _copy_from(self._start_from, sections, with_ids)
+        return self.async_create_entry(title=name, data=data)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -307,3 +306,26 @@ def _with_ids(
         }
         for section in sections
     ]
+
+
+def _copy_from(
+    store: ConfigSubentry,
+    sections: list[dict[str, str]],
+    with_ids: list[dict[str, str]],
+) -> dict[str, Any]:
+    """
+    Return what to copy to a new store from the store it started from.
+
+    The store's sections by their new ids, so that what is known follows those that
+    were renamed. The subentry id of a new store is only known once it is saved, so
+    what is known is copied afterwards.
+    """
+    known_ids = {section[CONF_ID] for section in store.data[CONF_SECTIONS]}
+    return {
+        "store": store.subentry_id,
+        "sections": {
+            section[CONF_ID]: new[CONF_ID]
+            for section, new in zip(sections, with_ids, strict=True)
+            if section.get(CONF_ID) in known_ids
+        },
+    }
