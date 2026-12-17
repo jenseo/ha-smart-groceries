@@ -61,6 +61,18 @@ npm test
 
 `npm test` also builds the card. `npm run build` only builds it.
 
+To publish a release, set the version in `manifest.json` on `main` and push a
+tag with the same version, without a "v":
+
+```shell
+git tag 0.5.0
+git push origin 0.5.0
+```
+
+The release workflow builds the card, zips the integration and publishes the
+release with the zip already attached. Do not create the release on GitHub
+yourself, since it would be offered before the zip is there.
+
 See [the design document](docs/design.md) for decisions and the order of work.
 
 ## Credits

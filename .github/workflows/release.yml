@@ -1,15 +1,18 @@
 name: Release
 
+# Pushing a version tag publishes the release, with the zip already attached.
+# Publishing first and attaching afterwards let HACS offer an update whose zip
+# was not there yet.
 on:
-  release:
-    types:
-      - published
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
 
 permissions: {}
 
 jobs:
-  zip:
-    name: "Build the card and attach the integration"
+  release:
+    name: "Build the card and publish the release"
     runs-on: "ubuntu-latest"
     permissions:
       contents: write
@@ -18,6 +21,16 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
+
+      - name: Check that the tag is the version in the manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(jq -r .version custom_components/smart_groceries/manifest.json)
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "::error::The tag is $TAG, but the manifest says $VERSION"
+            exit 1
+          fi
 
       # Without a cache, so that nothing from other runs ends up in a release.
       - name: Set up Node
@@ -36,8 +49,15 @@ jobs:
         working-directory: custom_components/smart_groceries
         run: zip -r "$GITHUB_WORKSPACE/smart_groceries.zip" .
 
-      - name: Attach it to the release
+      # With a file given, gh makes a draft, uploads to it, and only then
+      # publishes, so the release is never seen without the zip.
+      - name: Publish the release with the zip
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" smart_groceries.zip --repo "$GITHUB_REPOSITORY"
+          TAG: ${{ github.ref_name }}
+        run: >
+          gh release create "$TAG" smart_groceries.zip
+          --repo "$GITHUB_REPOSITORY"
+          --verify-tag
+          --title "$TAG"
+          --generate-notes
