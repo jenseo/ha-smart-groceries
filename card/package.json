@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/smart-groceries-card.ts --bundle --minify --format=esm --target=es2022 --outfile=../custom_components/smart_groceries/www/smart-groceries-card.js",
+    "watch": "esbuild src/smart-groceries-card.ts --bundle --minify --format=esm --target=es2022 --outfile=../custom_components/smart_groceries/www/smart-groceries-card.js --watch=forever",
     "check": "tsc",
     "test": "npm run build && playwright test"
   },

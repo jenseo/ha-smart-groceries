@@ -61,6 +61,26 @@ npm test
 
 `npm test` also builds the card. `npm run build` only builds it.
 
+### A Home Assistant to try changes in
+
+`scripts/develop` starts a Home Assistant that loads the integration from this
+folder, with its settings in `config`. The first time, set it up with a login,
+a to-do list with made-up items, two stores and a dashboard with the card:
+
+```shell
+scripts/develop          # keep it running
+cd card && npm run watch # in another terminal: rebuilds the card on each save
+.venv/bin/python scripts/develop-setup  # once, in a third terminal
+```
+
+Then open <http://localhost:8123/smart-groceries>. The login is in
+`config/login.txt`. Reload the page after a change to the card, and restart
+`scripts/develop` after a change to the Python code. A phone on the same
+network can open it at the computer's address, port 8123.
+
+To start over, stop it and remove everything in `config` except
+`configuration.yaml`.
+
 To publish a release, set the version in `manifest.json` on `main` and push a
 tag with the same version, without a "v":
 

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""
+Set up a new development Home Assistant, started with scripts/develop.
+
+Makes a login, a to-do list with made-up items, two stores and a dashboard with the
+card. Run it once, while Home Assistant is running for the first time. To start
+over, stop Home Assistant, empty config/ except configuration.yaml, and run both
+again.
+"""
+
+import asyncio
+import secrets
+from pathlib import Path
+
+import aiohttp
+
+URL = "http://localhost:8123"
+CLIENT_ID = f"{URL}/"
+LOGIN_FILE = Path(__file__).parent.parent / "config" / "login.txt"
+LIST = "todo.groceries"
+ITEMS = [
+    "milk 2 l",
+    "bananas",
+    "sourdough bread",
+    "cheddar",
+    "apples",
+    "dish soap",
+    "pasta",
+    "tomatoes",
+    "coffee",
+    "yoghurt",
+]
+STORES = {
+    "Corner Shop": ["Fruit and vegetables", "Bakery", "Dairy", "Dry goods"],
+    "Market": ["Fruit and vegetables", "Dairy"],
+}
+
+
+async def main() -> None:
+    """Go through the first screens, then add what the card needs."""
+    async with aiohttp.ClientSession(URL) as session:
+        password = secrets.token_urlsafe(12)
+        token = await onboard(session, password)
+        LOGIN_FILE.write_text(f"Username: dev\nPassword: {password}\n")
+        headers = {"Authorization": f"Bearer {token}"}
+
+        await finish_flow(
+            session, headers, "local_todo", {"todo_list_name": "Groceries"}
+        )
+        entry_id = await finish_flow(session, headers, "smart_groceries", {})
+        for name, sections in STORES.items():
+            await add_store(session, headers, entry_id, name, sections)
+        for item in ITEMS:
+            await call(
+                session, headers, "todo/add_item", {"entity_id": LIST, "item": item}
+            )
+        await finish_settings(session, token)
+
+    print(f"Open {URL}/smart-groceries and log in with {LOGIN_FILE}")  # noqa: T201
+
+
+async def onboard(session: aiohttp.ClientSession, password: str) -> str:
+    """Make the login and answer the first screens. Return an access token."""
+    async with session.post(
+        "/api/onboarding/users",
+        json={
+            "client_id": CLIENT_ID,
+            "name": "Developer",
+            "username": "dev",
+            "password": password,
+            "language": "en",
+        },
+    ) as response:
+        response.raise_for_status()
+        code = (await response.json())["auth_code"]
+    async with session.post(
+        "/auth/token",
+        data={"grant_type": "authorization_code", "code": code, "client_id": CLIENT_ID},
+    ) as response:
+        response.raise_for_status()
+        token = (await response.json())["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    for step, data in [
+        ("core_config", {}),
+        ("analytics", {}),
+        ("integration", {"client_id": CLIENT_ID, "redirect_uri": CLIENT_ID}),
+    ]:
+        async with session.post(
+            f"/api/onboarding/{step}", json=data, headers=headers
+        ) as response:
+            response.raise_for_status()
+    return token
+
+
+async def finish_flow(
+    session: aiohttp.ClientSession, headers: dict, handler: str, answer: dict
+) -> str:
+    """Add an integration that asks one question. Return its entry id."""
+    async with session.post(
+        "/api/config/config_entries/flow", json={"handler": handler}, headers=headers
+    ) as response:
+        response.raise_for_status()
+        flow = await response.json()
+    async with session.post(
+        f"/api/config/config_entries/flow/{flow['flow_id']}",
+        json=answer,
+        headers=headers,
+    ) as response:
+        response.raise_for_status()
+        return (await response.json())["result"]["entry_id"]
+
+
+async def add_store(
+    session: aiohttp.ClientSession,
+    headers: dict,
+    entry_id: str,
+    name: str,
+    sections: list[str],
+) -> None:
+    """Add a store with its sections, as in the setup screens."""
+    async with session.post(
+        "/api/config/config_entries/subentries/flow",
+        json={"handler": [entry_id, "store"]},
+        headers=headers,
+    ) as response:
+        response.raise_for_status()
+        flow = await response.json()
+    async with session.post(
+        f"/api/config/config_entries/subentries/flow/{flow['flow_id']}",
+        json={"name": name, "sections": [{"name": section} for section in sections]},
+        headers=headers,
+    ) as response:
+        response.raise_for_status()
+
+
+async def call(
+    session: aiohttp.ClientSession, headers: dict, action: str, data: dict
+) -> None:
+    """Call an action."""
+    async with session.post(
+        f"/api/services/{action}", json=data, headers=headers
+    ) as response:
+        response.raise_for_status()
+
+
+async def finish_settings(session: aiohttp.ClientSession, token: str) -> None:
+    """Set the country, and add a dashboard in the sidebar with only the card."""
+    async with session.ws_connect("/api/websocket") as ws:
+        await ws.receive_json()
+        await ws.send_json({"type": "auth", "access_token": token})
+        await ws.receive_json()
+        for number, message in enumerate(
+            [
+                # Asked for on the first screens. It does not matter here.
+                {"type": "config/core/update", "country": "US"},
+                {
+                    "type": "lovelace/dashboards/create",
+                    "url_path": "smart-groceries",
+                    "title": "Groceries",
+                    "icon": "mdi:cart-outline",
+                    "show_in_sidebar": True,
+                    "require_admin": False,
+                    "mode": "storage",
+                },
+                {
+                    "type": "lovelace/config/save",
+                    "url_path": "smart-groceries",
+                    "config": {
+                        "views": [
+                            {
+                                "title": "Groceries",
+                                "cards": [
+                                    {
+                                        "type": "custom:smart-groceries-card",
+                                        "entity": LIST,
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                },
+            ],
+            start=1,
+        ):
+            await ws.send_json({"id": number, **message})
+            answer = await ws.receive_json()
+            if not answer["success"]:
+                raise RuntimeError(answer["error"])
+
+
+asyncio.run(main())
