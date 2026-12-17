@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/custom_components/smart_groceries/brand/icon.png" alt="" width="96" align="right">
+
 # Smart Groceries for Home Assistant
 
 Sort the shopping list you already have in Home Assistant in the order you walk
