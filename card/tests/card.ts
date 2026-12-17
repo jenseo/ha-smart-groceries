@@ -46,10 +46,16 @@ export const withoutStores = { stores: [], store: null };
 export class Dashboard {
   constructor(readonly page: Page) {}
 
+  /** Also to load the page again, which keeps what the browser has stored. */
   async open() {
-    await this.page.setContent(
-      `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">`,
+    // At an address of its own, since a page without one cannot store anything.
+    await this.page.route("http://home-assistant.test/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">`,
+      }),
     );
+    await this.page.goto("http://home-assistant.test/");
     await this.page.addScriptTag({ path: file("pretend-home-assistant.js") });
     await this.page.addScriptTag({
       path: file(

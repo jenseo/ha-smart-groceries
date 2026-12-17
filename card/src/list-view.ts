@@ -37,6 +37,35 @@ export interface ListView {
 
 const SECONDS_BEFORE_TRYING_AGAIN = 5;
 
+/** With the version of what is stored, so that a new card never reads an old form. */
+const storageKey = (entityId: string) => `smart-groceries-card:1:${entityId}`;
+
+/** What a list looked like last time, also before the page was loaded. */
+export function rememberedView(entityId: string): ListView | undefined {
+  try {
+    const stored = localStorage.getItem(storageKey(entityId));
+    return stored ? JSON.parse(stored) : undefined;
+  } catch {
+    // Storage can be turned off, or full.
+    return undefined;
+  }
+}
+
+/**
+ * Remember what a list looks like, or forget it if it is not available. Without the
+ * checked-off items, since a card starts with them folded.
+ */
+export function rememberView(entityId: string, view: ListView | undefined): void {
+  try {
+    if (view?.items) {
+      const items = view.items.filter((item) => !item.completed);
+      localStorage.setItem(storageKey(entityId), JSON.stringify({ ...view, items }));
+    } else localStorage.removeItem(storageKey(entityId));
+  } catch {
+    // It is only shown until the integration answers.
+  }
+}
+
 /**
  * Follow a list, also after Home Assistant has restarted, with its checked-off items
  * or only how many there are. Undefined means that the integration does not answer.

@@ -23,6 +23,8 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  rememberView,
+  rememberedView,
   type Item,
   type ListView,
   type Section,
@@ -80,7 +82,7 @@ export class SmartGroceriesCard extends LitElement {
 
   @state() private _config?: CardConfig;
 
-  /** Undefined until the integration has answered. */
+  /** What the list looked like last time until the integration has answered, if known. */
   @state() private _view?: ListView | "not_available";
 
   /** What the integration told last. Not shown until an item that is dragged is dropped. */
@@ -156,21 +158,30 @@ export class SmartGroceriesCard extends LitElement {
     this._stopFollowingList();
   }
 
+  protected willUpdate(): void {
+    if (!this._view && this._config) {
+      this._view = this._latestView = rememberedView(this._config.entity);
+    }
+  }
+
   protected updated(): void {
     // The checked-off items are only sent while they are unfolded. Until they come, or
     // go, the list stays as it is.
-    if (this._stopFollowing && this._followingCheckedOff !== this._checkedOffOpen) {
-      this._stopFollowing();
-      this._stopFollowing = undefined;
-    } else if (this._stopFollowing) return;
+    const switching =
+      !!this._stopFollowing && this._followingCheckedOff !== this._checkedOffOpen;
+    if (switching) this._stopFollowing!();
+    else if (this._stopFollowing) return;
+    this._stopFollowing = undefined;
     if (!this.isConnected || !this.hass || !this._config) return;
-    if (!this._latestView) loadComponents(this._config.entity);
+    const { entity } = this._config;
+    if (!switching) loadComponents(entity);
     this._followingCheckedOff = this._checkedOffOpen;
     this._stopFollowing = followList(
       this.hass.connection,
-      this._config.entity,
+      entity,
       this._checkedOffOpen,
       (view) => {
+        rememberView(entity, view);
         this._latestView = view ?? "not_available";
         this._showLatestView();
       },
