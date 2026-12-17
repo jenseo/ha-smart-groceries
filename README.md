@@ -22,6 +22,25 @@ Choose your store, tap sort, and your list follows your route through the store.
   switch store, add, rename and delete.
 - **English and Swedish.** It follows the language of each person.
 
+<table>
+  <tr>
+    <th>Switch store</th>
+    <th>Drag to teach it</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="260"></td>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="260"></td>
+  </tr>
+  <tr>
+    <th>Add an item</th>
+    <th>No duplicates</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, which lands under Meat and fish" width="260"></td>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/duplicates.gif" alt="Adding milk again is refused, and another amount asks whether to replace it" width="260"></td>
+  </tr>
+</table>
+
 ## Install
 
 Requires Home Assistant 2026.12.2 or later.
@@ -54,6 +73,17 @@ update, otherwise the old version keeps running. A repair under
 
 Stores are shared by all your lists, so any to-do list can be sorted for any
 store. Select a store to edit it later.
+
+<table>
+  <tr>
+    <th>Add a store</th>
+    <th>Change the order</th>
+  </tr>
+  <tr>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="260"></td>
+    <td><img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="260"></td>
+  </tr>
+</table>
 
 ### Add the card
 
