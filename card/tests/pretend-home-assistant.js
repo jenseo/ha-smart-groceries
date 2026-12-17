@@ -1,6 +1,7 @@
 // The parts of Home Assistant that the card uses, in their simplest form.
 // It knows nothing about stores. It shows what a test sends, and remembers what the
-// card asks for.
+// card asks for. Like the integration, it only counts the checked-off items unless the
+// card asks for them.
 
 const define = (tag, connected) =>
   customElements.define(
@@ -162,10 +163,11 @@ const connection = {
   removeEventListener: (_type, listener) => listeners.delete(listener),
   subscribeMessage: async (callback, message, options) => {
     if (options?.resubscribe !== false) throw new Error("Not supported here");
-    await ask(message.type, { entity_id: message.entity_id });
-    const subscription = { callback, entity_id: message.entity_id };
+    const { type, ...data } = message;
+    await ask(type, data);
+    const subscription = { callback, ...data };
     subscriptions.push(subscription);
-    if (window.view) callback(window.view);
+    if (window.view) callback(shownIn(subscription, window.view));
     return async () => {
       subscriptions = subscriptions.filter((other) => other !== subscription);
     };
@@ -191,10 +193,17 @@ window.hass = {
       : "",
 };
 
+const shownIn = (subscription, view) =>
+  subscription.with_checked_off || !view.items
+    ? view
+    : { ...view, items: view.items.filter((item) => !item.completed) };
+
 window.subscribedTo = () => subscriptions.map(({ entity_id }) => entity_id);
 window.send = (view) => {
   window.view = view;
-  for (const { callback } of subscriptions) callback(view);
+  for (const subscription of subscriptions) {
+    subscription.callback(shownIn(subscription, view));
+  }
 };
 window.reconnect = () => {
   subscriptions = [];

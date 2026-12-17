@@ -30,6 +30,7 @@ export const view = (items: Item[] | null, changes: object = {}) => ({
   stores: [shop, market],
   store: "shop",
   needs_sorting: false,
+  checked_off: items?.filter((item) => item.completed).length ?? 0,
   items:
     items?.map((item) => ({
       uid: `uid-${item.summary}`,
@@ -45,10 +46,16 @@ export const withoutStores = { stores: [], store: null };
 export class Dashboard {
   constructor(readonly page: Page) {}
 
+  /** Also to load the page again, which keeps what the browser has stored. */
   async open() {
-    await this.page.setContent(
-      `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">`,
+    // At an address of its own, since a page without one cannot store anything.
+    await this.page.route("http://home-assistant.test/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width">`,
+      }),
     );
+    await this.page.goto("http://home-assistant.test/");
     await this.page.addScriptTag({ path: file("pretend-home-assistant.js") });
     await this.page.addScriptTag({
       path: file(
@@ -96,14 +103,20 @@ export class Dashboard {
     return asked.filter(([name]) => name !== "smart_groceries/list/subscribe");
   }
 
-  /** The items under each heading that is shown. */
+  /** Which lists the card follows, and whether it asked for the checked-off items. */
+  async subscriptions() {
+    const asked: [string, object][] = await this.get("asked");
+    return asked.filter(([name]) => name === "smart_groceries/list/subscribe");
+  }
+
+  /** The items that are shown under each heading that is shown. */
   sections() {
     return this.page.locator("smart-groceries-card section").evaluateAll((sections) =>
       sections.map((section) => [
         section.querySelector("h2")?.textContent?.trim(),
-        [...section.querySelectorAll("li")].map(
-          (row) => row.querySelector("span")?.textContent,
-        ),
+        [...section.querySelectorAll("li")]
+          .filter((row) => getComputedStyle(row).display !== "none")
+          .map((row) => row.querySelector("span")?.textContent),
       ]),
     );
   }

@@ -26,15 +26,50 @@ export interface ListView {
   stores: Store[];
   store: string | null;
   needs_sorting: boolean;
-  /** In the order to show them. Null when the list is not available. */
+  /** How many items are checked off, also when they are not sent. */
+  checked_off: number;
+  /**
+   * In the order to show them. Null when the list is not available. Checked-off items
+   * are only there if the card asked for them.
+   */
   items: Item[] | null;
 }
 
 const SECONDS_BEFORE_TRYING_AGAIN = 5;
 
+/** With the version of what is stored, so that a new card never reads an old form. */
+const storageKey = (entityId: string) => `smart-groceries-card:1:${entityId}`;
+
+/** What a list looked like last time, also before the page was loaded. */
+export function rememberedView(entityId: string): ListView | undefined {
+  try {
+    const stored = localStorage.getItem(storageKey(entityId));
+    return stored ? JSON.parse(stored) : undefined;
+  } catch {
+    // Storage can be turned off, or full.
+    return undefined;
+  }
+}
+
 /**
- * Follow a list, also after Home Assistant has restarted. Undefined means that the
- * integration does not answer. Returns a function that stops following.
+ * Remember what a list looks like, or forget it if the list is gone. Without the
+ * checked-off items, since a card starts with them collapsed.
+ */
+export function rememberView(entityId: string, view: ListView): void {
+  try {
+    if (view.items) {
+      const items = view.items.filter((item) => !item.completed);
+      localStorage.setItem(storageKey(entityId), JSON.stringify({ ...view, items }));
+    } else localStorage.removeItem(storageKey(entityId));
+  } catch {
+    // It is only shown until the integration answers.
+  }
+}
+
+/**
+ * Follow a list, also after Home Assistant has restarted, with its checked-off items
+ * or only how many there are. Undefined means that the integration does not answer.
+ * Returns a function that stops following.
  *
  * Home Assistant's own way of following again is not used, since it gives up if the
  * integration has not started yet.
@@ -42,6 +77,7 @@ const SECONDS_BEFORE_TRYING_AGAIN = 5;
 export function followList(
   connection: Connection,
   entityId: string,
+  checkedOff: boolean,
   onChange: (view: ListView | undefined) => void,
 ): () => void {
   let attempt = 0;
@@ -56,7 +92,13 @@ export function followList(
     try {
       const stop = await connection.subscribeMessage<ListView>(
         (view) => thisAttempt === attempt && onChange(view),
-        { type: "smart_groceries/list/subscribe", entity_id: entityId },
+        {
+          type: "smart_groceries/list/subscribe",
+          entity_id: entityId,
+          // Only when wanted, so that the card also works before Home Assistant has
+          // been restarted after an update.
+          ...(checkedOff ? { with_checked_off: true } : {}),
+        },
         { resubscribe: false },
       );
       if (thisAttempt === attempt) unsubscribe = stop;

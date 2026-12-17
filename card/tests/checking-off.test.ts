@@ -109,6 +109,25 @@ test("the group stays open when the list changes", async ({ dashboard, page }) =
   await expect(page.getByText("milk")).toBeVisible();
 });
 
+test("the group is still open when items are checked off again after all were cleared", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await page.getByText("Checked off (1)").tap();
+  await dashboard.send(view([{ summary: "milk", section: "dairy" }]));
+  await expect(page.getByText("Checked off")).toHaveCount(0);
+
+  await dashboard.send(
+    view([
+      { summary: "milk", section: "dairy" },
+      { summary: "bread", section: "bakery", completed: true },
+    ]),
+  );
+
+  await expect(page.getByRole("checkbox", { name: "bread" })).toBeVisible();
+});
+
 test("clearing the group asks first", async ({ dashboard, page }) => {
   await dashboard.show(list);
   await page.getByText("Checked off (1)").tap();

@@ -23,6 +23,8 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  rememberView,
+  rememberedView,
   type Item,
   type ListView,
   type Section,
@@ -80,7 +82,7 @@ export class SmartGroceriesCard extends LitElement {
 
   @state() private _config?: CardConfig;
 
-  /** Undefined until the integration has answered. */
+  /** What the list looked like last time until the integration has answered, if known. */
   @state() private _view?: ListView | "not_available";
 
   /** What the integration told last. Not shown until an item that is dragged is dropped. */
@@ -100,6 +102,9 @@ export class SmartGroceriesCard extends LitElement {
   @state() private _toggling: ReadonlySet<string> = new Set();
 
   private _stopFollowing?: () => void;
+
+  /** Whether the list is followed with its checked-off items. */
+  private _followingCheckedOff = false;
 
   private readonly _dragging = new Dragging(this, (item, section) => {
     const view = this._view as ListView;
@@ -153,18 +158,35 @@ export class SmartGroceriesCard extends LitElement {
     this._stopFollowingList();
   }
 
-  protected updated(): void {
-    if (!this._stopFollowing && this.isConnected && this.hass && this._config) {
-      loadComponents(this._config.entity);
-      this._stopFollowing = followList(
-        this.hass.connection,
-        this._config.entity,
-        (view) => {
-          this._latestView = view ?? "not_available";
-          this._showLatestView();
-        },
-      );
+  protected willUpdate(): void {
+    if (!this._view && this._config) {
+      this._view = this._latestView = rememberedView(this._config.entity);
     }
+  }
+
+  protected updated(): void {
+    // The checked-off items are only sent while their group is open. Until they come, or
+    // go, the list stays as it is.
+    const switching =
+      !!this._stopFollowing && this._followingCheckedOff !== this._checkedOffOpen;
+    if (switching) this._stopFollowing!();
+    else if (this._stopFollowing) return;
+    this._stopFollowing = undefined;
+    if (!this.isConnected || !this.hass || !this._config) return;
+    const { entity } = this._config;
+    if (!switching) loadComponents(entity);
+    this._followingCheckedOff = this._checkedOffOpen;
+    this._stopFollowing = followList(
+      this.hass.connection,
+      entity,
+      this._checkedOffOpen,
+      (view) => {
+        // Not answering, such as while Home Assistant restarts, does not mean it is gone.
+        if (view) rememberView(entity, view);
+        this._latestView = view ?? "not_available";
+        this._showLatestView();
+      },
+    );
   }
 
   private _stopFollowingList(): void {
@@ -187,14 +209,16 @@ export class SmartGroceriesCard extends LitElement {
       </ha-card>`;
     }
     const left = view.items.filter((item) => !item.completed);
-    const checkedOff = view.items.filter((item) => item.completed);
+    const checkedOff = this._checkedOffOpen
+      ? view.items.filter((item) => item.completed)
+      : [];
     const store = view.stores.find(({ id }) => id === view.store);
     return html`<ha-card>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
       ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
       ${store ? this._renderSections(store, left) : this._renderItems(left)}
-      ${checkedOff.length ? this._renderCheckedOff(checkedOff, store) : nothing}
+      ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
     </ha-card>`;
   }
 
@@ -316,28 +340,27 @@ export class SmartGroceriesCard extends LitElement {
     const dragged = this._dragging.item;
     return store.sections.map((section) => {
       const items = left.filter((item) => item.section === section.id);
-      // While dragging, only the headings are drop targets, so that all fit on the screen.
-      const shown = dragged ? items.filter(({ uid }) => uid === dragged.uid) : items;
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
-            ${shown.length ? this._renderItems(shown, store, true) : nothing}
+            ${items.length ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
     });
   }
 
-  private _renderCheckedOff(items: Item[], store?: Store) {
+  private _renderCheckedOff(count: number, items: Item[], store?: Store) {
     return html`<details
+      .open=${this._checkedOffOpen}
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off} (${items.length})
+        ${this._texts.checked_off} (${count})
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
-      ${this._checkedOffOpen ? this._renderItems(items, store) : nothing}
+      ${items.length ? this._renderItems(items, store) : nothing}
       ${
         this._supports(CAN_DELETE_ITEMS)
           ? html`<ha-button
@@ -365,6 +388,7 @@ export class SmartGroceriesCard extends LitElement {
             class=${classMap({
               draggable: canBeDragged,
               lifted: this._dragging.item?.uid === item.uid,
+              "menu-open": this._menuOpenFor === item.uid,
               // Letting go would put it back where it was.
               "going-back":
                 this._dragging.item?.uid === item.uid && !this._dragging.over,
@@ -777,6 +801,21 @@ export class SmartGroceriesCard extends LitElement {
       padding-inline-end: var(--ha-space-1, 4px);
     }
 
+    /*
+     * The browser skips rows that are off screen, so that long lists are cheap to lay out
+     * and update. A skipped row is as tall as it was last shown, or as an ordinary row.
+     */
+    li[data-uid] {
+      contain-intrinsic-block-size: auto 48px;
+      content-visibility: auto;
+    }
+
+    /* Nothing in them may be cut off, such as the label above an item that is dragged. */
+    li.lifted,
+    li.menu-open {
+      content-visibility: visible;
+    }
+
     .draggable {
       -webkit-touch-callout: none;
       -webkit-user-select: none;
@@ -825,6 +864,14 @@ export class SmartGroceriesCard extends LitElement {
     .target {
       border-radius: var(--ha-border-radius-sm, 4px);
       position: relative;
+    }
+
+    /*
+     * While dragging, only the headings are drop targets, so that all fit on the screen.
+     * The other rows are hidden rather than removed, so that they come back as they were.
+     */
+    .target li:not(.lifted) {
+      display: none;
     }
 
     /* Tall enough to aim at with a finger. */

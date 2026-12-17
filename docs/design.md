@@ -58,6 +58,9 @@ Sort the to-do list you already have in the order you walk through a store.
 - Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ until the next sort.
 - Empty sections are only shown while dragging. They are always in the "Move to" menu.
 - A large area at the checkbox checks an item off, not the whole row, so that scrolling does not do it by accident. Checked-off items go to a collapsed group at the bottom. Clearing that group asks first.
+- Checked-off items are only counted until their group is opened, since there can be hundreds. Only then are they sent to the card and kept up to date.
+- The card shows the list as it was last time at once, also after the page is reloaded, and updates it when the integration answers. Each to-do list is remembered on its own in the browser, without its checked-off items. It is forgotten when the list is gone, but not while Home Assistant restarts.
+- Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
 - Each item has a menu with Move to, Rename and Delete. Delete does not ask.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.

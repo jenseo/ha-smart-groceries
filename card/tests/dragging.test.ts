@@ -705,6 +705,8 @@ test("letting go of the mouse long after Escape does not check the item off", as
 
   // The next click counts.
   await page.clock.runFor(1000);
+  // Nobody clicks in the same frame as letting go, before the browser has shown the row.
+  await page.waitForTimeout(50);
   await page.mouse.click(box.x + 3, box.y + 3);
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
 });
