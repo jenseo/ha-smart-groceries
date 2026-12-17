@@ -3,11 +3,7 @@
 Sort the shopping list you already have in Home Assistant in the order you walk
 through the store.
 
-> [!WARNING]
-> In early development. Nothing below works yet, and it is not ready to install.
-> This describes what we are building.
-
-## The idea
+## What it does
 
 Choose your store, tap sort, and your list follows your route through the shop.
 
@@ -15,10 +11,69 @@ Choose your store, tap sort, and your list follows your route through the shop.
   Remove the integration and your list is still there.
 - **One order per store.** You decide which sections a store has and in which
   order you pass them.
-- **Learns from you.** Drag an item to the right section and it is remembered for
-  that store.
+- **Learns from you.** Drag an item to the right section, or choose **Move to**
+  in its menu, and it is remembered for that store.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
-- **English and Swedish** from the start.
+- **No duplicates.** Milk is not added twice. With another amount, the card
+  asks first. Checked-off items are kept once each, to uncheck when you plan.
+- **A card made for the store.** Items by section, check off with one hand,
+  switch store, add, rename and delete.
+- **English and Swedish.** It follows the language of each person.
+
+## Install
+
+Requires Home Assistant 2026.12.2 or later.
+
+1. Go to **Settings > Marketplace**, and select **Add from link** in the
+   upper-right corner.
+2. Enter `jenseo/ha-smart-groceries` and select **Add**. Choose **Integration**
+   as the type if you are asked.
+3. Open Smart Groceries in the list and select **Install**.
+4. Go to **Settings > Devices & services**, select **Add integration**, and
+   choose Smart Groceries.
+
+### Updating
+
+Updates are offered in **Settings > Updates**. Restart Home Assistant after an
+update, otherwise the old version keeps running. A repair under
+**Settings > System > Repairs** reminds you and can restart for you.
+
+## Set up
+
+### Add a store
+
+1. Go to **Settings > Devices & services > Smart Groceries** and select
+   **Add store**.
+2. Start from common sections, or from a store you already have.
+3. Name the store, and put the sections in the order you walk through it.
+   Rename, reorder and remove as you like. Items whose section is not known go
+   last, under "Other".
+
+Stores are shared by all your lists, so any to-do list can be sorted for any
+store. Select a store to edit it later.
+
+### Add the card
+
+1. Open a dashboard, select the pencil to edit it, and select **Add card**.
+2. Choose **Smart Groceries** and pick your shopping list.
+
+Or in YAML:
+
+```yaml
+type: custom:smart-groceries-card
+entity: todo.shopping_list
+```
+
+The card is installed with the integration, so there is nothing else to add.
+In the card, choose the store at the top. When the list is not in order, a sort
+button is shown. Press and hold an item to drag it to another section, or use
+**Move to** in its menu.
+
+### Actions
+
+For automations and scripts: `smart_groceries.sort`, `add_item`,
+`correct_section`, `link_spelling`, `unlink_spelling` and `suggest_sections`.
+They are described under **Actions** in the developer tools.
 
 ## Do I need AI?
 
