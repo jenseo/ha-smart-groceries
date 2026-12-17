@@ -165,7 +165,7 @@ async def _async_move_item(
     before = await async_remember_correction(
         hass, store.subentry_id, product_key(msg[ATTR_ITEM]), msg[ATTR_SECTION]
     )
-    await _async_sort_after_move(hass, entity, store)
+    await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID], {ATTR_BEFORE: before})
 
 
@@ -188,7 +188,7 @@ async def _async_undo_move(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
-    await _async_sort_after_move(hass, entity, store)
+    await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID])
 
 
@@ -276,7 +276,7 @@ async def _async_link_item(
     # They can now be the same product twice, with nothing lost by removing one.
     async with change_lock(hass, entity):
         await async_remove_duplicates(hass, entity)
-    await _async_sort_after_move(hass, entity, shown)
+    await _async_sort_for_current_or_shown(hass, entity, shown)
     connection.send_result(msg[CONF_ID])
 
 
@@ -299,11 +299,11 @@ async def _async_unlink_item(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
     await async_unlink(hass, msg[ATTR_ITEM])
-    await _async_sort_after_move(hass, entity, shown)
+    await _async_sort_for_current_or_shown(hass, entity, shown)
     connection.send_result(msg[CONF_ID])
 
 
-async def _async_sort_after_move(
+async def _async_sort_for_current_or_shown(
     hass: HomeAssistant, entity: TodoListEntity, shown: ConfigSubentry | None
 ) -> None:
     """Sort for the current store, which someone else can just have switched."""
