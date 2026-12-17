@@ -8,10 +8,13 @@ from homeassistant.components.local_todo.todo import LocalTodoListEntity
 from homeassistant.components.todo import TodoListEntityFeature
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
+
 from .helpers import (
     LIST,
     OTHER_LIST,
     add,
+    add_once,
     check_off,
     choose_ai,
     correct,
@@ -102,6 +105,34 @@ class Card:
                 **choice,
             }
         )
+
+    async def link(self, item: str, same_as: str) -> dict[str, Any]:
+        """Choose "Same as" in the menu of an item, and another item."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/link_item",
+                "entity_id": LIST,
+                "store": (await self.view())["store"],
+                "item": item,
+                "same_as": same_as,
+            }
+        )
+
+    async def unlink(self, item: str) -> dict[str, Any]:
+        """Choose "Not the same as" in the menu of an item."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/unlink_item",
+                "entity_id": LIST,
+                "store": (await self.view())["store"],
+                "item": item,
+            }
+        )
+
+    async def item(self, summary: str) -> dict[str, Any]:
+        """Return what the card is told about an item."""
+        view = await self.view()
+        return next(item for item in view["items"] if item["summary"] == summary)
 
     async def suggest(self, entity_id: str = LIST) -> dict[str, Any]:
         """Ask the AI about the unknown products, for the store that is shown."""
@@ -950,3 +981,184 @@ async def test_only_those_who_may_change_the_list_can_ask_the_ai(
 
     assert (await card.suggest())["error"]["code"] == "unauthorized"
     assert ai.requests == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_can_be_linked_to_another_and_sorts_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The item the other is linked to keeps its section."""
+    await add(hass, "bread", "apples", "äpplen x3")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.link("äpplen x3", "apples"))["success"]
+
+    assert await items(hass) == ["apples", "äpplen x3", "bread"]
+    assert await card.sections() == {
+        "Fruit and vegetables": ["apples", "äpplen x3"],
+        "Bakery": ["bread"],
+    }
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_is_told_which_items_are_the_same_product(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """So that "Same as" only offers other products, each once."""
+    await add(hass, "apples", "apples x2", "äpplen x3", "bread")
+    card = await show(hass, hass_ws_client)
+    assert (await card.item("apples"))["product"] == (await card.item("apples x2"))[
+        "product"
+    ]
+    assert (await card.item("apples"))["product"] != (await card.item("äpplen x3"))[
+        "product"
+    ]
+
+    await card.link("äpplen x3", "apples")
+
+    assert (await card.item("apples"))["product"] == (await card.item("äpplen x3"))[
+        "product"
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_card_is_told_what_a_linked_item_is_the_same_as(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """As it is written on the list, so that the menu can offer to undo the link."""
+    await add(hass, "Apples", "äpplen x3")
+    card = await show(hass, hass_ws_client)
+    assert (await card.item("äpplen x3"))["same_as"] is None
+
+    await card.link("äpplen x3", "Apples")
+
+    assert (await card.item("äpplen x3"))["same_as"] == "Apples"
+    assert (await card.item("Apples"))["same_as"] is None
+
+
+@pytest.mark.usefixtures("stores")
+async def test_what_a_linked_item_is_the_same_as_need_not_be_on_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Then it is told as it was saved."""
+    await link(hass, "äpplen", "Apples")
+    await add(hass, "äpplen")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.item("äpplen"))["same_as"] == "apples"
+
+
+@pytest.mark.usefixtures("stores")
+async def test_linking_removes_duplicates_when_nothing_is_lost(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Both are now the same product without an amount."""
+    await add(hass, "apples", "äpplen")
+    await sort(hass)
+    card = await show(hass, hass_ws_client)
+
+    await card.link("äpplen", "apples")
+
+    assert await items(hass) == ["apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_link_can_be_undone_in_the_card(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Each item has the section it had before, and the list is sorted again."""
+    await add(hass, "apples", "bread", "äpplen x3")
+    card = await show(hass, hass_ws_client)
+    await card.link("äpplen x3", "apples")
+
+    assert (await card.unlink("äpplen x3"))["success"]
+
+    assert await items(hass) == ["apples", "bread", "äpplen x3"]
+    assert (await card.item("äpplen x3"))["same_as"] is None
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_suggested_spelling_can_be_undone_in_the_card(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It shows like a link."""
+    hass.data[DATA_KNOWLEDGE]["suggested_spellings"]["äpplen"] = "apples"
+    await add(hass, "äpplen")
+    card = await show(hass, hass_ws_client)
+    assert (await card.item("äpplen"))["same_as"] == "apples"
+
+    assert (await card.unlink("äpplen"))["success"]
+
+    assert (await card.item("äpplen"))["same_as"] is None
+    assert await card.sections() == {"Other": ["äpplen"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_linking_items_that_are_already_the_same_is_explained(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Someone else can have linked them while the menu was open."""
+    await add(hass, "apples", "äpplen x3")
+    await link(hass, "apples", "äpplen")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.link("äpplen x3", "apples")
+
+    assert answer["error"]["message"] == (
+        "äpplen x3 and apples are already the same product"
+    )
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_link_that_is_gone_is_explained(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Someone else can have undone it."""
+    await add(hass, "äpplen")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.unlink("äpplen")
+
+    assert answer["error"]["message"] == "äpplen is not linked to another product"
+
+
+async def test_items_can_be_linked_without_stores(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """Links are about products, so they count for duplicates also without stores."""
+    for store in list(stores.subentries.values()):
+        hass.config_entries.async_remove_subentry(stores, store.subentry_id)
+    await hass.async_block_till_done()
+    await add(hass, "apples", "äpplen")
+    await add_once(hass, "bread")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.ask(
+        {
+            "type": "smart_groceries/list/link_item",
+            "entity_id": LIST,
+            "item": "äpplen",
+            "same_as": "apples",
+        }
+    )
+
+    assert answer["success"], answer
+    assert await items(hass) == ["apples", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_link_items(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """Links count in all stores, as moves are remembered for the store."""
+    await add(hass, "apples", "äpplen x3")
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+
+    assert (await card.link("äpplen x3", "apples"))["error"]["code"] == "unauthorized"
+    await link(hass, "äpplen", "apples")
+    assert (await card.unlink("äpplen x3"))["error"]["code"] == "unauthorized"
+    assert (await card.item("äpplen x3"))["same_as"] == "apples"
