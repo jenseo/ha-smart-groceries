@@ -30,6 +30,7 @@ export const view = (items: Item[] | null, changes: object = {}) => ({
   stores: [shop, market],
   store: "shop",
   needs_sorting: false,
+  checked_off: items?.filter((item) => item.completed).length ?? 0,
   items:
     items?.map((item) => ({
       uid: `uid-${item.summary}`,
@@ -94,6 +95,12 @@ export class Dashboard {
   async asked() {
     const asked: [string, object][] = await this.get("asked");
     return asked.filter(([name]) => name !== "smart_groceries/list/subscribe");
+  }
+
+  /** Which lists the card follows, and whether it asked for the checked-off items. */
+  async subscriptions() {
+    const asked: [string, { checked_off?: boolean }][] = await this.get("asked");
+    return asked.filter(([name]) => name === "smart_groceries/list/subscribe");
   }
 
   /** The items under each heading that is shown. */

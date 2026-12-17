@@ -119,12 +119,15 @@ class Card:
 
 
 async def show(
-    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, entity_id: str = LIST
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    entity_id: str = LIST,
+    **options: Any,
 ) -> Card:
-    """Show a list in a card."""
+    """Show a list in a card, with the checked-off items folded unless asked."""
     card = Card(await hass_ws_client(hass))
     answer = await card.ask(
-        {"type": "smart_groceries/list/subscribe", "entity_id": entity_id}
+        {"type": "smart_groceries/list/subscribe", "entity_id": entity_id, **options}
     )
     assert answer["success"], answer
     return card
@@ -165,6 +168,65 @@ async def test_the_card_follows_the_list(
     await check_off(hass, "milk")
 
     assert await card.sections() == {"Fruit and vegetables": ["apples"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_checked_off_items_are_only_counted_while_folded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """They can be hundreds, and nobody looks at them until they are unfolded."""
+    await add(hass, "milk", "bread", "apples")
+    await check_off(hass, "bread")
+    await check_off(hass, "apples")
+
+    view = await (await show(hass, hass_ws_client)).view()
+
+    assert [item["summary"] for item in view["items"]] == ["milk"]
+    assert view["checked_off"] == len(["bread", "apples"])
+
+
+@pytest.mark.usefixtures("stores")
+async def test_checked_off_items_are_sent_when_unfolded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """And they are kept up to date, in the order to show them."""
+    await add(hass, "milk", "bread", "apples")
+    await check_off(hass, "bread")
+    card = await show(hass, hass_ws_client, checked_off=True)
+
+    await check_off(hass, "apples")
+
+    view = await card.view()
+    assert [
+        (item["summary"], item["section"], item["completed"]) for item in view["items"]
+    ] == [
+        ("apples", "produce", True),
+        ("bread", "bakery", True),
+        ("milk", "dairy", False),
+    ]
+    assert view["checked_off"] == len(["apples", "bread"])
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_folded_card_is_not_told_when_only_checked_off_items_change(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Such as when one is renamed. The count is all it shows of them."""
+    await add(hass, "milk", "bread")
+    await check_off(hass, "bread")
+    card = await show(hass, hass_ws_client)
+    await card.view()
+    before = len(card.updates)
+
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": LIST, "item": "bread", "rename": "rye bread"},
+        blocking=True,
+    )
+    await card.view()
+
+    assert len(card.updates) == before
 
 
 @pytest.mark.usefixtures("stores")

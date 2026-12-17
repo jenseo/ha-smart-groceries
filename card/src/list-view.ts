@@ -26,15 +26,21 @@ export interface ListView {
   stores: Store[];
   store: string | null;
   needs_sorting: boolean;
-  /** In the order to show them. Null when the list is not available. */
+  /** How many items are checked off, also when they are not sent. */
+  checked_off: number;
+  /**
+   * In the order to show them. Null when the list is not available. Checked-off items
+   * are only there if the card asked for them.
+   */
   items: Item[] | null;
 }
 
 const SECONDS_BEFORE_TRYING_AGAIN = 5;
 
 /**
- * Follow a list, also after Home Assistant has restarted. Undefined means that the
- * integration does not answer. Returns a function that stops following.
+ * Follow a list, also after Home Assistant has restarted, with its checked-off items
+ * or only how many there are. Undefined means that the integration does not answer.
+ * Returns a function that stops following.
  *
  * Home Assistant's own way of following again is not used, since it gives up if the
  * integration has not started yet.
@@ -42,6 +48,7 @@ const SECONDS_BEFORE_TRYING_AGAIN = 5;
 export function followList(
   connection: Connection,
   entityId: string,
+  checkedOff: boolean,
   onChange: (view: ListView | undefined) => void,
 ): () => void {
   let attempt = 0;
@@ -56,7 +63,11 @@ export function followList(
     try {
       const stop = await connection.subscribeMessage<ListView>(
         (view) => thisAttempt === attempt && onChange(view),
-        { type: "smart_groceries/list/subscribe", entity_id: entityId },
+        {
+          type: "smart_groceries/list/subscribe",
+          entity_id: entityId,
+          checked_off: checkedOff,
+        },
         { resubscribe: false },
       );
       if (thisAttempt === attempt) unsubscribe = stop;

@@ -101,6 +101,9 @@ export class SmartGroceriesCard extends LitElement {
 
   private _stopFollowing?: () => void;
 
+  /** Whether the list is followed with its checked-off items. */
+  private _followingCheckedOff = false;
+
   private readonly _dragging = new Dragging(this, (item, section) => {
     const view = this._view as ListView;
     const store = view.stores.find(({ id }) => id === view.store)!;
@@ -154,17 +157,24 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   protected updated(): void {
-    if (!this._stopFollowing && this.isConnected && this.hass && this._config) {
-      loadComponents(this._config.entity);
-      this._stopFollowing = followList(
-        this.hass.connection,
-        this._config.entity,
-        (view) => {
-          this._latestView = view ?? "not_available";
-          this._showLatestView();
-        },
-      );
-    }
+    // The checked-off items are only sent while they are unfolded. Until they come, or
+    // go, the list stays as it is.
+    if (this._stopFollowing && this._followingCheckedOff !== this._checkedOffOpen) {
+      this._stopFollowing();
+      this._stopFollowing = undefined;
+    } else if (this._stopFollowing) return;
+    if (!this.isConnected || !this.hass || !this._config) return;
+    if (!this._latestView) loadComponents(this._config.entity);
+    this._followingCheckedOff = this._checkedOffOpen;
+    this._stopFollowing = followList(
+      this.hass.connection,
+      this._config.entity,
+      this._checkedOffOpen,
+      (view) => {
+        this._latestView = view ?? "not_available";
+        this._showLatestView();
+      },
+    );
   }
 
   private _stopFollowingList(): void {
@@ -187,14 +197,16 @@ export class SmartGroceriesCard extends LitElement {
       </ha-card>`;
     }
     const left = view.items.filter((item) => !item.completed);
-    const checkedOff = view.items.filter((item) => item.completed);
+    const checkedOff = this._checkedOffOpen
+      ? view.items.filter((item) => item.completed)
+      : [];
     const store = view.stores.find(({ id }) => id === view.store);
     return html`<ha-card>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
       ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
       ${store ? this._renderSections(store, left) : this._renderItems(left)}
-      ${checkedOff.length ? this._renderCheckedOff(checkedOff, store) : nothing}
+      ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
     </ha-card>`;
   }
 
@@ -328,16 +340,16 @@ export class SmartGroceriesCard extends LitElement {
     });
   }
 
-  private _renderCheckedOff(items: Item[], store?: Store) {
+  private _renderCheckedOff(count: number, items: Item[], store?: Store) {
     return html`<details
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off} (${items.length})
+        ${this._texts.checked_off} (${count})
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
-      ${this._checkedOffOpen ? this._renderItems(items, store) : nothing}
+      ${items.length ? this._renderItems(items, store) : nothing}
       ${
         this._supports(CAN_DELETE_ITEMS)
           ? html`<ha-button
