@@ -42,19 +42,51 @@ Report a bug by [opening a new issue](../../issues/new/choose); it's that easy!
 
 People *love* thorough bug reports. I'm not even kidding.
 
-## Use a Consistent Coding Style
+## Development
 
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
+Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
-## Test your code modification
+```shell
+uv venv --python 3.14
+uv pip install -r requirements_dev.txt
+.venv/bin/pytest
+```
 
-This custom component is based on [integration_blueprint template](https://github.com/ludeeus/integration_blueprint).
+The card is in `card` and requires [Node.js](https://nodejs.org/). It is built for
+each release, so build it yourself to try it from the source code.
 
-It comes with development environment in a container, easy to launch
-if you use Visual Studio Code. With this container you will have a stand alone
-Home Assistant instance running and already configured with the included
-[`configuration.yaml`](./config/configuration.yaml)
-file.
+```shell
+cd card
+npm ci
+npx playwright install chromium webkit
+npm test
+```
+
+`npm test` also builds the card. `npm run build` only builds it.
+
+### A Home Assistant to try changes in
+
+`scripts/develop` starts a Home Assistant that loads the integration from this
+folder, with its settings in `config`. The first time, set it up with a login,
+a to-do list with made-up items, two stores and a dashboard with the card:
+
+```shell
+scripts/develop          # keep it running
+cd card && npm run watch # in another terminal: rebuilds the card on each save
+.venv/bin/python scripts/develop-setup  # once, in a third terminal
+```
+
+Then open <http://localhost:8123/smart-groceries>. The login is in
+`config/login.txt`. To try suggesting sections, add an AI integration with an
+AI Task in Settings > Devices & services, and choose it under Configure in Smart
+Groceries. Reload the page after a change to the card, and restart
+`scripts/develop` after a change to the Python code. A phone on the same
+network can open it at the computer's address, port 8123.
+
+To start over, stop it and remove everything in `config` except
+`configuration.yaml`.
+
+See [the design document](docs/design.md) for decisions and the order of work.
 
 ## Home Assistant versions
 

@@ -110,64 +110,6 @@ What is sent to the provider: the store's name, its sections, and the text of
 the items with those products. The AI only chooses among the store's sections. It never
 changes your list, and your own choices always win over the AI's.
 
-## Development
-
-Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
-
-```shell
-uv venv --python 3.14
-uv pip install -r requirements_dev.txt
-.venv/bin/pytest
-```
-
-The card is in `card` and requires [Node.js](https://nodejs.org/). It is built for
-each release, so build it yourself to try it from the source code.
-
-```shell
-cd card
-npm ci
-npx playwright install chromium webkit
-npm test
-```
-
-`npm test` also builds the card. `npm run build` only builds it.
-
-### A Home Assistant to try changes in
-
-`scripts/develop` starts a Home Assistant that loads the integration from this
-folder, with its settings in `config`. The first time, set it up with a login,
-a to-do list with made-up items, two stores and a dashboard with the card:
-
-```shell
-scripts/develop          # keep it running
-cd card && npm run watch # in another terminal: rebuilds the card on each save
-.venv/bin/python scripts/develop-setup  # once, in a third terminal
-```
-
-Then open <http://localhost:8123/smart-groceries>. The login is in
-`config/login.txt`. To try suggesting sections, add an AI integration with an
-AI Task in Settings > Devices & services, and choose it under Configure in Smart
-Groceries. Reload the page after a change to the card, and restart
-`scripts/develop` after a change to the Python code. A phone on the same
-network can open it at the computer's address, port 8123.
-
-To start over, stop it and remove everything in `config` except
-`configuration.yaml`.
-
-To publish a release, set the version in `manifest.json` on `main` and push a
-tag with the same version, without a "v":
-
-```shell
-git tag 0.5.0
-git push origin 0.5.0
-```
-
-The release workflow builds the card, zips the integration and publishes the
-release with the zip already attached. Do not create the release on GitHub
-yourself, since it would be offered before the zip is there.
-
-See [the design document](docs/design.md) for decisions and the order of work.
-
 ## Credits
 
 Started from
