@@ -18,10 +18,21 @@ from custom_components.smart_groceries.products import amount_key, product_key
         ("milk ??", "milk"),
         ("? milk", "milk"),
         ("A\N{COMBINING RING ABOVE}l", "ål"),
+        ("créme fraiche", "creme fraiche"),
+        ("crème fraiche", "creme fraiche"),
+        ("Crème Fraîche", "creme fraiche"),
+        ("purée", "puree"),
+        ("ÀÁÂ ÈÉÊ ÌÍÎ ÒÓÔ ÙÚÛ", "aaa eee iii ooo uuu"),
+        ("cre\N{COMBINING GRAVE ACCENT}me", "creme"),
     ],
 )
 def test_form_does_not_matter(item: str, product: str) -> None:
-    """Capitals, spaces, hyphens and stray question marks are ignored."""
+    """
+    Capitals, spaces, hyphens, stray question marks and some accents are ignored.
+
+    Acute, grave and circumflex accents are mostly in loan words, where people mix
+    them up.
+    """
     assert product_key(item) == product_key(product)
 
 
@@ -30,12 +41,20 @@ def test_form_does_not_matter(item: str, product: str) -> None:
     [
         ("mjöl", "mjölk"),
         ("tomat", "tomater"),
-        ("creme", "crème"),
+        ("mal", "mål"),
+        ("far", "får"),
+        ("far", "fär"),
+        ("mjol", "mjöl"),
+        ("muller", "müller"),
+        ("pina", "piña"),
+        ("facade", "façade"),
+        ("sol", "śol"),
+        ("kon", "koń"),
         ("?", "-"),
     ],
 )
 def test_similar_spellings_are_different_products(item: str, other: str) -> None:
-    """Looking alike is never enough."""
+    """Looking alike is never enough, and letters of their own are not accents."""
     assert product_key(item) != product_key(other)
 
 

@@ -78,6 +78,14 @@ OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
 
 AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
 
+# Mostly in loan words, where people mix them up: "crème", "créme", "creme". Other
+# marks make letters of their own, as in "får" and "far", and are kept.
+# Only on vowels, since on others they can make letters of their own too, as in "ś".
+IGNORED_ACCENTS = re.compile(
+    "(?<=[aeiouAEIOU])[\N{COMBINING ACUTE ACCENT}\N{COMBINING GRAVE ACCENT}"
+    "\N{COMBINING CIRCUMFLEX ACCENT}]+"
+)
+
 
 # Lists are read again at each change, mostly with the same items.
 @lru_cache(maxsize=4096)
@@ -88,7 +96,7 @@ def product_key(item: str) -> str:
     It is only for comparing and sorting, and is never shown. Spellings that merely
     look alike have different keys.
     """
-    text = _normalized(item)
+    text = _cleaned(item)
     product, _ = _split(text)
     # Between numbers something has to be left, since "1-2" is not "12".
     product = SEPARATORS_IN_NUMBERS.sub(" ", product)
@@ -103,13 +111,11 @@ def amount_key(item: str) -> tuple[str, ...]:
 
     Units are compared as they are written, so "1 l" and "10 dl" are different.
     """
-    _, amounts = _split(_normalized(item))
+    _, amounts = _split(_cleaned(item))
     key: list[str] = []
     for amount in amounts:
         parts = [
-            _normalized_part(part)
-            for part in AMOUNT_PART.findall(amount)
-            if part != "of"
+            _cleaned_part(part) for part in AMOUNT_PART.findall(amount) if part != "of"
         ]
         # "x2", "2x" and "2" are the same. In "2 x 5 dl", the "x" matters.
         if parts[0] == "x":
@@ -120,7 +126,7 @@ def amount_key(item: str) -> tuple[str, ...]:
     return tuple(key)
 
 
-def _normalized_part(part: str) -> str:
+def _cleaned_part(part: str) -> str:
     """Return a number, a unit or an "x" in the form used for comparing."""
     for character, fraction in FRACTIONS.items():
         part = part.replace(character, f" {fraction}")
@@ -128,9 +134,15 @@ def _normalized_part(part: str) -> str:
     return " ".join(part.replace("\N{MULTIPLICATION SIGN}", "x").split())
 
 
-def _normalized(item: str) -> str:
-    """Return the text of an item, regardless of capitals and how it is encoded."""
-    return unicodedata.normalize("NFC", item).casefold()
+def _cleaned(item: str) -> str:
+    """Return the text of an item, regardless of capitals, encoding and some accents."""
+    return without_ignored_accents(item).casefold()
+
+
+def without_ignored_accents(text: str) -> str:
+    """Return text without the accents that people mix up, in its usual encoding."""
+    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
+    return unicodedata.normalize("NFC", text)
 
 
 def _split(text: str) -> tuple[str, list[str]]:
