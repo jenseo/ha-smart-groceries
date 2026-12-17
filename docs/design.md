@@ -45,10 +45,10 @@ Sort the to-do list you already have in the order you walk through a store.
 
 - The AI is asked about products left to buy that the store knows nothing about: no correction and no suggestion for any spelling. At most 50 at a time.
 - It is told the store's name, its sections and "Other" in the store's language, and the text of the first item of each product. It can only answer with one of those sections.
-- An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are not a section of the store are not remembered.
+- An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are missing or not a section of the store count as "Other".
 - Corrections of any spelling count before suggestions of any spelling.
 - Removing a section forgets what was suggested for it, so its products can be asked about again.
-- If the AI fails, nothing is remembered and the list is left as it is. Otherwise the list is sorted, if it can be.
+- If the AI fails or answers in the wrong form, nothing is remembered, the list is left as it is, and the user is told. Otherwise the list is sorted, if it can be.
 
 **Adding**
 

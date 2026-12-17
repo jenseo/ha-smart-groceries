@@ -128,18 +128,33 @@ async def test_the_ai_only_chooses_among_the_sections_of_the_store(
     }
 
 
-async def test_answers_that_are_not_a_section_are_not_remembered(
+async def test_answers_that_are_not_a_section_count_as_other(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
-    """The product stays under "Other" and is asked about again next time."""
+    """So the product is not asked about again. Missing answers count the same."""
     ai.sections = {"cheese": "Cheese counter"}
-    await add(hass, "cheese", "apples")
+    await add(hass, "cheese", "candles", "apples")
     await suggest(hass)
 
-    assert await items(hass) == ["cheese", "apples"]
-    ai.sections = {"cheese": "Dairy"}
+    assert await items(hass) == ["apples", "candles", "cheese"]
     await suggest(hass)
-    assert await items(hass) == ["apples", "cheese"]
+    assert len(ai.requests) == 1
+
+
+async def test_an_answer_without_sections_is_a_failure(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Nothing is remembered, and the user is told."""
+    ai.response = {"conversation_id": "fake", "data": "Dairy"}
+    await add(hass, "cheese")
+
+    with pytest.raises(HomeAssistantError) as error:
+        await suggest(hass)
+
+    assert error.value.translation_key == "ai_failed"
+    ai.response = None
+    await suggest(hass)
+    assert ai.asked_about == [["cheese"], ["cheese"]]
 
 
 async def test_if_the_ai_fails_the_list_is_left_as_it_is(

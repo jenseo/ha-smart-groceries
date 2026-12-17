@@ -99,18 +99,28 @@ def is_in_store_order(
 
 def section_of_item(hass: HomeAssistant, store: ConfigSubentry, item: TodoItem) -> str:
     """Return the id of the section an item is in, which is "Other" if not known."""
-    knowledge = hass.data[DATA_KNOWLEDGE]
-    store_knowledge = knowledge["stores"].get(store.subentry_id)
-    if store_knowledge is None:
-        return SECTION_OTHER
-    product = product_of(hass, item.summary)
-    # Corrections of any spelling count before what the AI suggested.
-    section_id = section_of(
-        store_knowledge["corrections"], knowledge["links"], product
-    ) or section_of(store_knowledge["suggestions"], knowledge["links"], product)
+    section_id = known_section(hass, store, product_of(hass, item.summary))
     if any(section[CONF_ID] == section_id for section in store.data[CONF_SECTIONS]):
         return section_id
     return SECTION_OTHER
+
+
+def known_section(
+    hass: HomeAssistant, store: ConfigSubentry, product: str
+) -> str | None:
+    """
+    Return the section id known for a product in a store, which can be "Other".
+
+    Corrections of any spelling count before what the AI suggested for any spelling.
+    """
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    store_knowledge = knowledge["stores"].get(store.subentry_id)
+    if store_knowledge is None:
+        return None
+    links = knowledge["links"]
+    return section_of(store_knowledge["corrections"], links, product) or section_of(
+        store_knowledge["suggestions"], links, product
+    )
 
 
 def product_of(hass: HomeAssistant, text: str | None) -> str:

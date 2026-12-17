@@ -146,6 +146,8 @@ class FakeAI:
         self.sections: dict[str, str] = {}
         """Item text to the section name to answer."""
         self.failure: HomeAssistantError | None = None
+        self.response: ServiceResponse = None
+        """Answered as it is instead, if given."""
         self.requests: list[dict[str, Any]] = []
         hass.services.async_register(
             "ai_task",
@@ -161,6 +163,8 @@ class FakeAI:
         self.requests.append(dict(call.data))
         if self.failure:
             raise self.failure
+        if self.response is not None:
+            return self.response
         return {
             "conversation_id": "fake",
             "data": {

@@ -41,7 +41,7 @@ from .storage import (
     async_remember_current_store,
     async_restore_corrections,
 )
-from .suggestions import async_suggest_sections, get_ai, products_to_ask_about
+from .suggestions import async_suggest_sections, chosen_ai_task, products_to_ask_about
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -368,7 +368,7 @@ def _view(
         "can_suggest": bool(
             entity
             and store
-            and get_ai(hass)
+            and chosen_ai_task(hass)
             and products_to_ask_about(hass, store, entity)
         ),
         "checked_off": checked_off_count,

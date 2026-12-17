@@ -75,7 +75,7 @@ ADD_ITEM_SCHEMA = probatio.Schema(
 )
 
 SERVICE_SORT = "sort"
-SORT_SCHEMA = probatio.Schema(
+LIST_AND_STORE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
         probatio.Optional(ATTR_STORE): cv.string,
@@ -116,9 +116,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         ADD_ITEM_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    hass.services.async_register(DOMAIN, SERVICE_SORT, _async_sort, SORT_SCHEMA)
     hass.services.async_register(
-        DOMAIN, SERVICE_SUGGEST_SECTIONS, _async_suggest_sections, SORT_SCHEMA
+        DOMAIN, SERVICE_SORT, _async_sort, LIST_AND_STORE_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_SUGGEST_SECTIONS, _async_suggest_sections, LIST_AND_STORE_SCHEMA
     )
     hass.services.async_register(
         DOMAIN,
@@ -209,21 +211,14 @@ async def _async_sort(call: ServiceCall) -> None:
             translation_key="list_cannot_be_sorted",
             translation_placeholders={"list": entity.entity_id},
         )
-    if name := call.data.get(ATTR_STORE):
-        store = _find_store(hass, name)
-    else:
-        store = find_current_store(hass, entity)
-    await async_sort_for(hass, entity, store)
+    await async_sort_for(hass, entity, _chosen_store(call, entity))
 
 
 async def _async_suggest_sections(call: ServiceCall) -> None:
     """Ask the AI about products a store does not know, and sort the list."""
     hass = call.hass
     entity = find_list(hass, call.data[CONF_ENTITY_ID])
-    if name := call.data.get(ATTR_STORE):
-        store = _find_store(hass, name)
-    else:
-        store = find_current_store(hass, entity)
+    store = _chosen_store(call, entity)
     await async_suggest_sections(hass, entity, store, call.context)
 
 
@@ -279,6 +274,13 @@ async def _async_unlink_spelling(call: ServiceCall) -> None:
             translation_placeholders={"spelling": call.data[ATTR_SPELLING]},
         )
     await async_forget_link(hass, spelling)
+
+
+def _chosen_store(call: ServiceCall, entity: TodoListEntity) -> ConfigSubentry:
+    """Return the store named in an action, or the current store of the list."""
+    if name := call.data.get(ATTR_STORE):
+        return _find_store(call.hass, name)
+    return find_current_store(call.hass, entity)
 
 
 def _find_store(hass: HomeAssistant, name: str) -> ConfigSubentry:

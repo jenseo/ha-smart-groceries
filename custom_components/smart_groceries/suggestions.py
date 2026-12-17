@@ -2,14 +2,18 @@
 
 from typing import TYPE_CHECKING
 
-from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
+from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .const import CONF_AI_TASK_ENTITY, CONF_LANGUAGE, CONF_SECTIONS, DOMAIN
-from .links import section_of
-from .lists import async_sort_after_change, is_left_to_buy, product_of
+from .lists import (
+    async_sort_after_change,
+    is_left_to_buy,
+    known_section,
+    product_of,
+)
 from .sections import SECTION_OTHER, async_name_of_other
-from .storage import DATA_KNOWLEDGE, async_remember_suggestions
+from .storage import async_remember_suggestions
 
 if TYPE_CHECKING:
     from homeassistant.components.todo import TodoListEntity
@@ -30,7 +34,7 @@ Sections: {sections}
 """
 
 
-def get_ai(hass: HomeAssistant) -> str | None:
+def chosen_ai_task(hass: HomeAssistant) -> str | None:
     """Return the AI Task entity that was chosen, if any."""
     entry = next(iter(hass.config_entries.async_loaded_entries(DOMAIN)), None)
     return entry.options.get(CONF_AI_TASK_ENTITY) if entry else None
@@ -45,19 +49,10 @@ def products_to_ask_about(
     By product key, with the text of the first item of each. Products that the user
     or the AI put under "Other" are known.
     """
-    knowledge = hass.data[DATA_KNOWLEDGE]
-    links = knowledge["links"]
-    store_knowledge = knowledge["stores"].get(store.subentry_id)
-    corrections = store_knowledge["corrections"] if store_knowledge else {}
-    suggestions = store_knowledge["suggestions"] if store_knowledge else {}
     unknown: dict[str, str] = {}
     for item in filter(is_left_to_buy, entity.todo_items or ()):
         product = product_of(hass, item.summary)
-        if not (
-            product in unknown
-            or section_of(corrections, links, product)
-            or section_of(suggestions, links, product)
-        ):
+        if product not in unknown and known_section(hass, store, product) is None:
             unknown[product] = item.summary or ""
     return unknown
 
@@ -74,26 +69,27 @@ async def async_suggest_sections(
     Only answers that name a section of the store are remembered. If the AI fails,
     nothing is remembered and the list is left as it is.
     """
-    if not (ai := get_ai(hass)):
+    if not (ai_task := chosen_ai_task(hass)):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_ai")
     unknown = list(products_to_ask_about(hass, store, entity).items())[:MAX_PRODUCTS]
     if not unknown:
         return
     language = store.data.get(CONF_LANGUAGE, hass.config.language)
+    other = await async_name_of_other(hass, language)
+    # The setup screens make sure that no two have the same name.
     section_ids = {
-        section[CONF_NAME]: section["id"] for section in store.data[CONF_SECTIONS]
-    }
-    section_ids[await async_name_of_other(hass, language)] = SECTION_OTHER
+        section[CONF_NAME]: section[CONF_ID] for section in store.data[CONF_SECTIONS]
+    } | {other: SECTION_OTHER}
     fields = {f"item_{index}": item for index, item in enumerate(unknown, 1)}
     try:
         response = await hass.services.async_call(
             "ai_task",
             "generate_data",
             {
-                CONF_ENTITY_ID: ai,
+                CONF_ENTITY_ID: ai_task,
                 "task_name": "Suggest sections",
                 "instructions": INSTRUCTIONS.format(
-                    other=list(section_ids)[-1],
+                    other=other,
                     store=store.title,
                     sections=", ".join(section_ids),
                 ),
@@ -118,12 +114,15 @@ async def async_suggest_sections(
         ) from error
     answers = response.get("data") if isinstance(response, dict) else None
     if not isinstance(answers, dict):
-        answers = {}
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="ai_failed",
+            translation_placeholders={"error": str(answers)},
+        )
+    # Anything else counts as "Other", so that no product is asked about twice.
     suggestions = {
-        product: section_ids[answers[field]]
+        product: section_ids.get(str(answers.get(field)), SECTION_OTHER)
         for field, (product, _) in fields.items()
-        if isinstance(answers.get(field), str) and answers[field] in section_ids
     }
-    if suggestions:
-        await async_remember_suggestions(hass, store.subentry_id, suggestions)
-        await async_sort_after_change(hass, entity, store)
+    await async_remember_suggestions(hass, store.subentry_id, suggestions)
+    await async_sort_after_change(hass, entity, store)

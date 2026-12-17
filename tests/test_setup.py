@@ -47,16 +47,16 @@ async def test_ai_is_chosen_in_the_options(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"ai_task_entity": "ai_task.claude"}
+        result["flow_id"], {"ai_task_entity": "ai_task.helper"}
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {"ai_task_entity": "ai_task.claude"}
+    assert entry.options == {"ai_task_entity": "ai_task.helper"}
 
 
 async def test_ai_can_be_turned_off_again(hass: HomeAssistant) -> None:
     """Leaving the choice empty means no AI."""
-    entry = MockConfigEntry(domain=DOMAIN, options={"ai_task_entity": "ai_task.claude"})
+    entry = MockConfigEntry(domain=DOMAIN, options={"ai_task_entity": "ai_task.helper"})
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)
 

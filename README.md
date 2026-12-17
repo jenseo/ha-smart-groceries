@@ -43,12 +43,12 @@ OpenAI, Google or a local Ollama. To turn it on:
 
 The AI is only asked when someone presses **Suggest sections** in the card, or
 uses the `smart_groceries.suggest_sections` action. The button is only shown
-while the list has items that the store does not know and that the AI has not
+while the list has products that the store does not know and that the AI has not
 been asked about. The answers are remembered, so each product is normally only
 asked about once per store.
 
 What is sent to the provider: the store's name, its sections, and the text of
-those unknown items. The AI only chooses among the store's sections. It never
+the items with those products. The AI only chooses among the store's sections. It never
 changes your list, and your own choices always win over the AI's.
 
 ## Development
