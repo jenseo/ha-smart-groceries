@@ -241,6 +241,41 @@ test("the section the item would be dropped in is outlined and filled", async ({
   await expect(section(page, "Bakery")).toHaveCSS("background-color", resting);
 });
 
+test("a label on the item says where it would land, or that it goes back", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  const apples = row(page, "apples");
+  await finger.press(apples);
+  await finger.hold();
+
+  await finger.moveTo(section(page, "Dairy"));
+  await expect(apples.getByText("To Dairy at Corner Shop")).toBeVisible();
+  // Above the item, where a finger on it does not cover it.
+  const label = (await apples.getByText("To Dairy at Corner Shop").boundingBox())!;
+  expect(label.y + label.height).toBeLessThanOrEqual((await apples.boundingBox())!.y + 1);
+
+  await finger.moveTo(page.getByText("Checked off (1)"));
+  await expect(apples.getByText("Back", { exact: true })).toBeVisible();
+  await expect(apples.getByText("Back", { exact: true })).toHaveCSS("opacity", "1");
+
+  await finger.release();
+  await expect(page.getByText("Back", { exact: true })).toHaveCount(0);
+});
+
+test("the label is in the language of the person using it", async ({ dashboard, page }) => {
+  await dashboard.show(view(items), { language: "sv" });
+  const finger = new Finger(page);
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+
+  await finger.moveTo(section(page, "Dairy"));
+
+  await expect(page.getByText("Till Dairy på Corner Shop")).toBeVisible();
+});
+
 test("letting go where there is no section puts the item back, and it fades to show that", async ({
   dashboard,
   page,
@@ -341,7 +376,9 @@ test("dropping an item can be undone like a move in the menu", async ({
   await finger.moveTo(section(page, "Dairy"));
   await finger.release();
 
-  await expect.poll(() => dashboard.get("messages")).toEqual(["apples moved to Dairy"]);
+  await expect.poll(() => dashboard.get("messages")).toEqual([
+    "apples goes under Dairy at Corner Shop from now on",
+  ]);
   await page.evaluate(() => (window as any).notification.action.action());
   await expect
     .poll(async () => (await dashboard.asked())[1])

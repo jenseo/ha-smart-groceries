@@ -309,6 +309,11 @@ export class SmartGroceriesCard extends LitElement {
             </div>
             <span>${item.summary}</span>
             ${
+              store && this._dragging.item?.uid === item.uid
+                ? this._renderDragLabel(store)
+                : nothing
+            }
+            ${
               canBeDragged
                 ? html`<ha-svg-icon
                     class="drag-hint"
@@ -322,6 +327,14 @@ export class SmartGroceriesCard extends LitElement {
         `,
       )}
     </ul>`;
+  }
+
+  /** Above the item that is dragged: where it would land, or that it goes back. */
+  private _renderDragLabel(store: Store) {
+    const section = store.sections.find(({ id }) => id === this._dragging.over);
+    return html`<div class="drag-label">
+      ${section ? this._texts.drop_in(this._nameOf(section), store.name) : this._texts.back}
+    </div>`;
   }
 
   private _renderMenu(item: Item, store: Store) {
@@ -416,7 +429,7 @@ export class SmartGroceriesCard extends LitElement {
       this._notify({
         // The next one replaces this, so that Undo is always about the last move.
         id: "smart-groceries-moved",
-        message: this._texts.moved(item.summary, name),
+        message: this._texts.moved(item.summary, name, store.name),
         duration: 8000,
         action: {
           text: this._texts.undo,
@@ -651,8 +664,25 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     /* Only what is in it, so that what is under it does not show through. */
-    .going-back > * {
+    .going-back > :not(.drag-label) {
       opacity: 0.5;
+    }
+
+    /* Above the item, where a finger on it does not cover it. */
+    .drag-label {
+      background: var(--primary-color);
+      border-radius: var(--ha-border-radius-sm, 4px);
+      bottom: calc(100% + var(--ha-space-1, 4px));
+      color: var(--text-primary-color, #fff);
+      font-size: var(--ha-font-size-s, 12px);
+      inset-inline-start: var(--ha-space-4, 16px);
+      max-width: calc(100% - 2 * var(--ha-space-4, 16px));
+      overflow: hidden;
+      padding: var(--ha-space-1, 4px) var(--ha-space-2, 8px);
+      pointer-events: none;
+      position: absolute;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     li span {

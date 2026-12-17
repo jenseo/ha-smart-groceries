@@ -9,7 +9,10 @@ const en = {
   cancel: "Cancel",
   menu_for: (item: string) => `Menu for ${item}`,
   move_to: "Move to",
-  moved: (item: string, section: string) => `${item} moved to ${section}`,
+  moved: (item: string, section: string, store: string) =>
+    `${item} goes under ${section} at ${store} from now on`,
+  drop_in: (section: string, store: string) => `To ${section} at ${store}`,
+  back: "Back",
   undo: "Undo",
   other: "Other",
   sort: "Sort",
@@ -33,7 +36,10 @@ const sv: typeof en = {
   cancel: "Avbryt",
   menu_for: (item) => `Meny för ${item}`,
   move_to: "Flytta till",
-  moved: (item, section) => `${item} flyttades till ${section}`,
+  moved: (item, section, store) =>
+    `${item} hamnar under ${section} på ${store} från och med nu`,
+  drop_in: (section, store) => `Till ${section} på ${store}`,
+  back: "Tillbaka",
   undo: "Ångra",
   other: "Övrigt",
   sort: "Sortera",
