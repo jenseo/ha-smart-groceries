@@ -78,6 +78,13 @@ OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
 
 AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
 
+# Mostly in loan words, where people mix them up: "crème", "créme", "creme". Other
+# marks make letters of their own, as in "får" and "far", and are kept.
+IGNORED_ACCENTS = re.compile(
+    "[\N{COMBINING ACUTE ACCENT}\N{COMBINING GRAVE ACCENT}"
+    "\N{COMBINING CIRCUMFLEX ACCENT}]"
+)
+
 
 # Lists are read again at each change, mostly with the same items.
 @lru_cache(maxsize=4096)
@@ -129,8 +136,9 @@ def _normalized_part(part: str) -> str:
 
 
 def _normalized(item: str) -> str:
-    """Return the text of an item, regardless of capitals and how it is encoded."""
-    return unicodedata.normalize("NFC", item).casefold()
+    """Return the text of an item, regardless of capitals, encoding and some accents."""
+    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", item))
+    return unicodedata.normalize("NFC", text).casefold()
 
 
 def _split(text: str) -> tuple[str, list[str]]:
