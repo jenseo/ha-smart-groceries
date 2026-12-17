@@ -240,7 +240,12 @@ export class SmartGroceriesCard extends LitElement {
               @wa-select=${(event: CustomEvent<{ item: { value: string } }>) =>
                 this._useStore(event.detail.item.value)}
             >
-              <ha-button slot="trigger" appearance="plain" variant="neutral">
+              <ha-button
+                slot="trigger"
+                appearance="plain"
+                variant="neutral"
+                .disabled=${this._suggesting}
+              >
                 <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
                 ${store.name}
                 <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
@@ -561,6 +566,8 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Sort the list for a store, which then is the one that is shown. */
   private async _useStore(store: string): Promise<void> {
+    // The AI's answers would sort the list back for the store it was asked for.
+    if (this._suggesting) return;
     this._switching = true;
     try {
       await this.hass!.callWS({

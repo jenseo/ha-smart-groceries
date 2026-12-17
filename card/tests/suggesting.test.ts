@@ -60,3 +60,19 @@ test("the AI is offered in the user's language", async ({ dashboard, page }) => 
 
   await expect(page.getByRole("button", { name: "Föreslå avdelningar" })).toBeVisible();
 });
+
+test("the store cannot be switched while the AI is asked", async ({ dashboard, page }) => {
+  await dashboard.show(view(items, { can_suggest: true, needs_sorting: true }));
+  await dashboard.hold("smart_groceries/list/suggest_sections");
+
+  await page.getByRole("button", { name: "Suggest sections" }).tap();
+
+  await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Sort" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+});
