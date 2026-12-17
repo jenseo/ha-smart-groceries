@@ -23,6 +23,13 @@
         "gazetteer-matcher"
       ],
       "enabled": false
+    },
+    {
+      "description": "Python follows the Home Assistant release, so it is moved by hand when the minimum in hacs.json is raised",
+      "matchDepNames": [
+        "python"
+      ],
+      "enabled": false
     }
   ]
 }
