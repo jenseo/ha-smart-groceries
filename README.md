@@ -134,6 +134,8 @@ while the list has products that the store does not know and that the AI has not
 been asked about. The answers are remembered, so each product is normally only
 asked about once per store.
 
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Suggest sections, they move to their sections" width="280">
+
 The provider is sent the store's name, its sections, and the text of the items
 with those products. The AI only chooses among the store's sections. It never
 changes your list, and your own choices always win over the AI's.
