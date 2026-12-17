@@ -125,8 +125,15 @@ async def add_store(
     ) as response:
         response.raise_for_status()
         flow = await response.json()
+    path = f"/api/config/config_entries/subentries/flow/{flow['flow_id']}"
+    if flow["step_id"] == "start_from":
+        # Asked once there is a store already.
+        async with session.post(
+            path, json={"start_from": "common"}, headers=headers
+        ) as response:
+            response.raise_for_status()
     async with session.post(
-        f"/api/config/config_entries/subentries/flow/{flow['flow_id']}",
+        path,
         json={"name": name, "sections": [{"name": section} for section in sections]},
         headers=headers,
     ) as response:
