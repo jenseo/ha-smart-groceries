@@ -14,6 +14,7 @@ interface Press {
   item: Item;
   row: HTMLElement;
   pointerId: number;
+  pointerType: string;
   x: number;
   y: number;
 }
@@ -32,7 +33,8 @@ interface Lift extends Press {
 }
 
 /**
- * Lets items be dragged to another section by pressing and holding their row.
+ * Lets items be dragged to another section by pressing and holding their row. With a
+ * mouse, pressing and moving is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
  * while `item` is set, and must keep the row in the page until then.
@@ -83,6 +85,7 @@ export class Dragging implements ReactiveController {
       item,
       row: event.currentTarget as HTMLElement,
       pointerId: event.pointerId,
+      pointerType: event.pointerType,
       x: event.clientX,
       y: event.clientY,
     };
@@ -127,14 +130,23 @@ export class Dragging implements ReactiveController {
     const distance = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
     if (this._lifted) {
       this._lifted.hasMoved ||= distance > MEANT_PIXELS;
+      this._lifted.x = event.clientX;
       this._lifted.y = event.clientY;
       this._place();
+    } else if (distance > STEADY_PIXELS && pressed.pointerType === "mouse") {
+      // A mouse does not scroll the page, so moving it while pressed is dragging.
+      clearTimeout(this._holding);
+      this._lift(event, distance > MEANT_PIXELS);
     } else if (distance > STEADY_PIXELS) {
       this._end(false);
     }
   }
 
-  private async _lift(): Promise<void> {
+  /** Lift the row, with the pointer where it is now. */
+  private async _lift(
+    { clientX: x, clientY: y } = { clientX: this._pressed!.x, clientY: this._pressed!.y },
+    hasMoved = false,
+  ): Promise<void> {
     const pressed = this._pressed!;
     if (!pressed.row.isConnected) {
       this._end(false);
@@ -143,11 +155,15 @@ export class Dragging implements ReactiveController {
     const lifted = {
       ...pressed,
       scroller: scrollerOf(pressed.row),
+      x,
+      y,
       grip: pressed.y - pressed.row.getBoundingClientRect().top,
       offset: 0,
-      hasMoved: false,
+      hasMoved,
     };
     this._lifted = lifted;
+    // Until it has moved, it belongs in its own section.
+    this._over = pressed.item.section ?? undefined;
     this._card.dispatchEvent(
       // The Home Assistant apps make the phone vibrate.
       new CustomEvent("haptic", { detail: "medium", bubbles: true, composed: true }),
@@ -160,14 +176,16 @@ export class Dragging implements ReactiveController {
 
   /** Show the row under the finger, and find the section that is there. */
   private _place(): void {
-    const { item, row, y, grip, offset, hasMoved } = this._lifted!;
+    const { item, row, x, y, grip, offset, hasMoved, pointerType } = this._lifted!;
     const place = row.getBoundingClientRect().top - offset;
     this._lifted!.offset = y - grip - place;
     row.style.transform = `translateY(${this._lifted!.offset}px)`;
-    // Only up and down matters, since a finger easily slips off the side of the card.
+    // For a finger only up and down matters, since it easily slips off the side of the
+    // card. A mouse that leaves the card means that the item should go back.
     const under = this._sections().find((section) => {
-      const { top, bottom } = section.getBoundingClientRect();
-      return top <= y && y < bottom;
+      const { top, bottom, left, right } = section.getBoundingClientRect();
+      const beside = pointerType === "mouse" && (x < left || x >= right);
+      return top <= y && y < bottom && !beside;
     });
     const over = hasMoved ? under?.dataset.id : (item.section ?? undefined);
     if (over !== this._over) {
@@ -199,13 +217,17 @@ export class Dragging implements ReactiveController {
     this._pressed = this._lifted = this._over = undefined;
     if (!lifted) return;
 
-    lifted.row.style.transform = "";
     swallowClick(letGo);
-    const kept =
-      this._sections().find(({ dataset }) => dataset.id === section) ??
-      lifted.row.closest("section")!;
+    // A moved item lands in a section that should stay where it was dropped. Otherwise the
+    // item itself goes back to where it is shown now, under the finger.
+    const moved = section !== undefined && section !== lifted.item.section;
+    const kept = moved
+      ? this._sections().find(({ dataset }) => dataset.id === section)!
+      : lifted.row;
     this._onEnd(lifted.item, section);
+    // Measured before the row is put back in its place.
     this._updateWithoutMoving(kept, lifted.scroller);
+    lifted.row.style.transform = "";
   }
 
   /** Update the card, and scroll so that something stays where it is on the screen. */

@@ -23,12 +23,15 @@ class Finger {
   private _y = 0;
   private _target?: Locator;
 
-  constructor(private readonly _page: Page) {}
+  constructor(
+    private readonly _page: Page,
+    private readonly _pointerType: "touch" | "mouse" = "touch",
+  ) {}
 
   private async _send(type: string, changes: object = {}) {
     const event = {
       pointerId: 7,
-      pointerType: "touch",
+      pointerType: this._pointerType,
       isPrimary: true,
       button: 0,
       clientX: this._x,
@@ -70,6 +73,11 @@ class Finger {
     await this._send("pointermove");
   }
 
+  async moveToSide(x: number) {
+    this._x = x;
+    await this._send("pointermove");
+  }
+
   async release() {
     await this._send("pointerup");
   }
@@ -99,6 +107,37 @@ test("an item that is pressed and held can be dropped in another section", async
   await expect.poll(() => dashboard.asked()).toEqual([movedTo("dairy")]);
 });
 
+test("with a mouse, an item is dragged at once, without holding", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const mouse = new Finger(page, "mouse");
+
+  await mouse.press(row(page, "apples"));
+  await mouse.moveBy(12);
+  await expect(page.getByRole("heading")).toHaveCount(4);
+  await mouse.moveTo(section(page, "Dairy"));
+  await mouse.release();
+
+  await expect.poll(() => dashboard.asked()).toEqual([movedTo("dairy")]);
+});
+
+test("with a mouse, a press that hardly moves is not a drag", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const mouse = new Finger(page, "mouse");
+
+  await mouse.press(row(page, "apples"));
+  await mouse.moveBy(4);
+  await mouse.release();
+
+  await expect(page.getByRole("heading")).toHaveCount(2);
+  expect(await dashboard.asked()).toEqual([]);
+});
+
 test("the row is lifted with a shadow and follows the finger", async ({
   dashboard,
   page,
@@ -111,7 +150,6 @@ test("the row is lifted with a shadow and follows the finger", async ({
 
   await finger.hold();
   await expect(apples).not.toHaveCSS("box-shadow", "none");
-  await expect(row(page, "bananas")).toHaveCSS("box-shadow", "none");
 
   const before = (await apples.boundingBox())!.y;
   await finger.moveBy(60);
@@ -137,11 +175,132 @@ test("empty sections are only shown while dragging", async ({ dashboard, page })
     "Dairy",
     "Other",
   ]);
+  await finger.moveTo(section(page, "Other"));
   await finger.moveTo(section(page, "Bakery"));
   await finger.release();
 
   await expect.poll(() => dashboard.asked()).toEqual([movedTo("bakery")]);
   await expect(headings).toHaveText(["Fruit and vegetables", "Bakery", "Dairy"]);
+});
+
+test("while dragging, sections only show their heading, and the item that is dragged", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+
+  await expect
+    .poll(() => dashboard.sections())
+    .toEqual([
+      ["Fruit and vegetables", ["apples"]],
+      ["Bakery", []],
+      ["Dairy", []],
+      ["Other", []],
+    ]);
+  await expect(page.getByText("Drop here")).toHaveCount(0);
+  // The item floats, and leaves no gap in its own section.
+  const height = async (name: string) => (await section(page, name).boundingBox())!.height;
+  expect(await height("Fruit and vegetables")).toBeCloseTo(await height("Bakery"), 0);
+
+  await finger.release();
+  await expect
+    .poll(() => dashboard.sections())
+    .toEqual([
+      ["Fruit and vegetables", ["apples", "bananas"]],
+      ["Dairy", ["milk"]],
+    ]);
+});
+
+test("the section the item would be dropped in is outlined and filled", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+  const resting = await section(page, "Bakery").evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+
+  await finger.moveTo(section(page, "Dairy"));
+
+  await expect(section(page, "Dairy")).toHaveCSS("outline-style", "solid");
+  await expect(section(page, "Bakery")).toHaveCSS("outline-style", "none");
+  // Narrower than the section, so that the highlight shows beside it.
+  const width = async (locator: import("@playwright/test").Locator) =>
+    (await locator.boundingBox())!.width;
+  expect(await width(row(page, "apples"))).toBeLessThan(
+    (await width(section(page, "Dairy"))) - 16,
+  );
+  await expect(section(page, "Dairy")).not.toHaveCSS("background-color", resting);
+  await expect(section(page, "Bakery")).toHaveCSS("background-color", resting);
+});
+
+test("letting go where there is no section puts the item back, and it fades to show that", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  const apples = row(page, "apples");
+  await finger.press(apples);
+  await finger.hold();
+  await expect(apples).toHaveCSS("opacity", "1");
+
+  const text = apples.getByText("apples");
+  await finger.moveTo(page.getByText("Checked off (1)"));
+  await expect(text).not.toHaveCSS("opacity", "1");
+  // What is under it does not show through.
+  await expect(apples).toHaveCSS("opacity", "1");
+  await finger.moveTo(section(page, "Dairy"));
+  await expect(text).toHaveCSS("opacity", "1");
+  await finger.moveTo(page.getByText("Checked off (1)"));
+  await finger.release();
+
+  await expect(page.getByRole("heading")).toHaveCount(2);
+  expect(await dashboard.asked()).toEqual([]);
+});
+
+test.describe("beside a narrow card", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addStyleTag({
+      content: "smart-groceries-card { display: block; width: 250px; }",
+    });
+  });
+
+  test("a mouse that leaves the card puts the item back", async ({ dashboard, page }) => {
+    await dashboard.show(view(items));
+    const mouse = new Finger(page, "mouse");
+
+    await mouse.press(row(page, "apples"));
+    await mouse.moveTo(section(page, "Dairy"));
+    await mouse.moveToSide(320);
+    await mouse.release();
+
+    await expect(page.getByRole("heading")).toHaveCount(2);
+    expect(await dashboard.asked()).toEqual([]);
+  });
+
+  test("a finger that slips off the side still drops the item", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(items));
+    const finger = new Finger(page);
+
+    await finger.press(row(page, "apples"));
+    await finger.hold();
+    await finger.moveTo(section(page, "Dairy"));
+    await finger.moveToSide(320);
+    await finger.release();
+
+    await expect.poll(() => dashboard.asked()).toEqual([movedTo("dairy")]);
+  });
 });
 
 test("an item is shown where it was dropped at once, and goes back if it fails", async ({
@@ -154,6 +313,7 @@ test("an item is shown where it was dropped at once, and goes back if it fails",
 
   await finger.press(row(page, "milk"));
   await finger.hold();
+  await finger.moveTo(section(page, "Bakery"));
   await finger.moveTo(section(page, "Other"));
   await finger.release();
 
@@ -200,7 +360,8 @@ test("dropping an item in its own section changes nothing", async ({
 
   await finger.press(row(page, "apples"));
   await finger.hold();
-  await finger.moveTo(row(page, "bananas"));
+  await finger.moveTo(section(page, "Dairy"));
+  await finger.moveTo(section(page, "Fruit and vegetables"));
   await finger.release();
 
   await expect(page.getByRole("heading")).toHaveCount(2);
@@ -325,60 +486,105 @@ test.describe("in a long list", () => {
   ]);
   const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 
-  test("the card scrolls when dragging near the top or bottom of the screen", async ({
+  test("the item stays under the finger when the list folds, and where it was if it goes back", async ({
     dashboard,
     page,
   }) => {
     await dashboard.show(long);
-    const { height } = page.viewportSize()!;
+    await page.evaluate(() => window.scrollTo(0, 1700));
+    const cheese = row(page, "cheese 16");
+    const before = (await cheese.boundingBox())!.y;
     const finger = new Finger(page);
-    await finger.press(row(page, "fruit 13"));
+
+    await finger.press(cheese);
     await finger.hold();
+    await expect(page.getByRole("heading")).toHaveCount(4);
+    expect((await cheese.boundingBox())!.y).toBeCloseTo(before, 0);
+    await finger.release();
 
-    await finger.moveToHeight(height / 2);
-    await page.clock.runFor(500);
-    expect(await scrolled(page)).toBe(0);
-
-    await finger.moveToHeight(height - 10);
-    await page.clock.runFor(1000);
-    const down = await scrolled(page);
-    expect(down).toBeGreaterThan(200);
-    // The row stays under the finger.
-    const { y } = (await row(page, "fruit 13").boundingBox())!;
-    expect(Math.abs(y + 24 - (height - 10))).toBeLessThan(30);
-
-    await finger.moveToHeight(10);
-    await page.clock.runFor(300);
-    expect(await scrolled(page)).toBeLessThan(down);
+    await expect(page.getByRole("heading")).toHaveCount(2);
+    await expect
+      .poll(async () => Math.round((await cheese.boundingBox())!.y - before))
+      .toBe(0);
   });
 
-  // Some browsers keep the page in place themselves, and others do not.
-  for (const [help, anchor] of [
-    ["with help from the browser", "auto"],
-    ["without help", "none"],
-  ]) {
-    test(`the page stays where it is when empty sections are shown and hidden, ${help}`, async ({
+  test.describe("with many sections", () => {
+    const sections = Array.from({ length: 40 }, (_, index) => ({
+      id: `aisle-${index}`,
+      name: `Aisle ${index}`,
+    }));
+    const store = { id: "big", name: "Big Store", sections: [...sections, { id: "other" }] };
+    // Most items are in the last aisle, so that the list can still scroll when it unfolds.
+    const many = view(
+      [
+        ...Array.from({ length: 5 }, (_, index) => ({
+          summary: `item ${index + 10}`,
+          section: "aisle-0",
+        })),
+        ...Array.from({ length: 30 }, (_, index) => ({
+          summary: `last ${index + 10}`,
+          section: "aisle-39",
+        })),
+      ],
+      { stores: [store], store: "big" },
+    );
+
+    test("the card scrolls when dragging near the top or bottom of the screen", async ({
       dashboard,
       page,
     }) => {
-      await page.addStyleTag({ content: `html { overflow-anchor: ${anchor}; }` });
-      await dashboard.show(long);
-      await page.evaluate(() => window.scrollTo(0, 1700));
-      const neighbour = row(page, "cheese 18");
-      const before = (await neighbour.boundingBox())!.y;
+      await dashboard.show(many);
+      const { height } = page.viewportSize()!;
       const finger = new Finger(page);
-
-      await finger.press(row(page, "cheese 16"));
+      await finger.press(row(page, "item 13"));
       await finger.hold();
-      expect((await neighbour.boundingBox())!.y).toBeCloseTo(before, 0);
+
+      await finger.moveToHeight(height / 2);
+      await page.clock.runFor(500);
+      expect(await scrolled(page)).toBe(0);
+
+      await finger.moveToHeight(height - 10);
+      await page.clock.runFor(1000);
+      const down = await scrolled(page);
+      expect(down).toBeGreaterThan(200);
+      // The row stays under the finger.
+      const { y } = (await row(page, "item 13").boundingBox())!;
+      expect(Math.abs(y + 24 - (height - 10))).toBeLessThan(30);
+
+      await finger.moveToHeight(10);
+      await page.clock.runFor(300);
+      expect(await scrolled(page)).toBeLessThan(down);
+    });
+
+    test("the section it is dropped in stays where it is when the list unfolds", async ({
+      dashboard,
+      page,
+    }) => {
+      await dashboard.set("answers", { "smart_groceries/list/move_item": { before: {} } });
+      await dashboard.show(many);
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 13"));
+      await finger.hold();
+      // Near the top, so that the page can scroll as far as needed to keep it there.
+      const target = page.locator("section[data-id=aisle-2]");
+      await finger.moveTo(target);
+      const before = (await target.boundingBox())!.y;
+
       await finger.release();
 
-      await expect(page.getByRole("heading")).toHaveCount(2);
       await expect
-        .poll(async () => Math.round((await neighbour.boundingBox())!.y - before))
+        .poll(() => dashboard.asked())
+        .toEqual([
+          [
+            "smart_groceries/list/move_item",
+            { entity_id: "todo.groceries", store: "big", item: "item 13", section: "aisle-2" },
+          ],
+        ]);
+      await expect
+        .poll(async () => Math.round((await target.boundingBox())!.y - before))
         .toBe(0);
     });
-  }
+  });
 
   test.describe("with real touches", () => {
     // Only Chromium lets tests send them in a way that also scrolls the page.

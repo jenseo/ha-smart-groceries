@@ -7,6 +7,7 @@ import {
   mdiChevronDown,
   mdiDeleteSweep,
   mdiDotsVertical,
+  mdiDragVertical,
   mdiSort,
   mdiStoreOutline,
 } from "@mdi/js";
@@ -231,15 +232,13 @@ export class SmartGroceriesCard extends LitElement {
     const dragged = this._dragging.item;
     return store.sections.map((section) => {
       const items = left.filter((item) => item.section === section.id);
+      // While dragging, only the headings are drop targets, so that all fit on the screen.
+      const shown = dragged ? items.filter(({ uid }) => uid === dragged.uid) : items;
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
-            ${
-              items.length
-                ? this._renderItems(items, store, true)
-                : html`<p>${this._texts.drop_here}</p>`
-            }
+            ${shown.length ? this._renderItems(shown, store, true) : nothing}
           </section>`
         : nothing;
     });
@@ -282,6 +281,9 @@ export class SmartGroceriesCard extends LitElement {
             class=${classMap({
               draggable: canBeDragged,
               lifted: this._dragging.item?.uid === item.uid,
+              // Letting go would put it back where it was.
+              "going-back":
+                this._dragging.item?.uid === item.uid && !this._dragging.over,
             })}
             data-uid=${item.uid}
             @pointerdown=${(event: PointerEvent) => {
@@ -306,6 +308,15 @@ export class SmartGroceriesCard extends LitElement {
               ></ha-checkbox>
             </div>
             <span>${item.summary}</span>
+            ${
+              canBeDragged
+                ? html`<ha-svg-icon
+                    class="drag-hint"
+                    aria-hidden="true"
+                    .path=${mdiDragVertical}
+                  ></ha-svg-icon>`
+                : nothing
+            }
             ${store ? this._renderMenu(item, store) : nothing}
           </li>
         `,
@@ -328,13 +339,19 @@ export class SmartGroceriesCard extends LitElement {
       ></ha-icon-button>
       <ha-dropdown-item>
         ${this._texts.move_to}
-        ${this._menuOpenFor === item.uid ? this._renderMoveTo(item, store) : nothing}
+        ${this._renderMoveTo(item, store)}
       </ha-dropdown-item>
     </ha-dropdown>`;
   }
 
+  /**
+   * The sections an item can be moved to. Until its menu opens, only its own one, since
+   * Home Assistant only gives "Move to" its arrow if it has a submenu from the start.
+   */
   private _renderMoveTo(item: Item, store: Store) {
-    return store.sections.map(
+    const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
+    const sections = this._menuOpenFor === item.uid ? store.sections : [own];
+    return sections.map(
       (section) => html`
         <ha-dropdown-item
           slot="submenu"
@@ -579,21 +596,63 @@ export class SmartGroceriesCard extends LitElement {
       user-select: none;
     }
 
+    .drag-hint {
+      color: var(--secondary-text-color);
+      display: none;
+      flex: none;
+      height: 24px;
+      width: 24px;
+    }
+
+    /* Only with a mouse, since a hover would stay behind after a tap. */
+    @media (hover: hover) {
+      li:not(.lifted):hover {
+        background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
+        border-radius: var(--ha-border-radius-sm, 4px);
+      }
+
+      .draggable {
+        cursor: grab;
+      }
+
+      .draggable:hover .drag-hint {
+        display: block;
+      }
+    }
+
+    /*
+     * It floats, so that it leaves no gap in its own section, and is narrower than the
+     * sections, so that the one it is over shows beside it.
+     */
     .lifted {
       background: var(--card-background-color);
       border-radius: var(--ha-border-radius-md, 8px);
       box-shadow: var(--ha-box-shadow-l, 0 4px 16px);
-      position: relative;
+      box-sizing: border-box;
+      cursor: grabbing;
+      inset-inline: var(--ha-space-4, 16px);
+      position: absolute;
       z-index: 1;
     }
 
     .target {
-      outline: 1px dashed var(--divider-color);
-      outline-offset: -3px;
+      border-radius: var(--ha-border-radius-sm, 4px);
+      position: relative;
+    }
+
+    /* Tall enough to aim at with a finger. */
+    .target h2 {
+      padding-block: var(--ha-space-3, 12px);
     }
 
     .over {
-      outline: 2px solid var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
+      outline: 2px solid var(--primary-color, currentColor);
+    }
+
+    /* Only what is in it, so that what is under it does not show through. */
+    .going-back > * {
+      opacity: 0.5;
     }
 
     li span {

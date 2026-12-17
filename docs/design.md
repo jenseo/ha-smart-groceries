@@ -63,6 +63,9 @@ Sort the to-do list you already have in the order you walk through a store.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
 - Moving an item to another section is always remembered for that store, by anyone who may change the list. Undo restores exactly what was known before. There is no "just this time", since the item would have no section to stay in.
 - Items are dragged by pressing and holding the row. It then lifts with a shadow, without any other highlight. Scrolling never lifts it. There is no handle, since "Move to" in the menu does the same for those who do not find dragging.
+- While dragging, the list folds to the headings of all sections, also empty ones, so that they fit on the screen. Only the section the item would land in is outlined and filled. There is no text to drop it.
+- Letting go where no section is outlined, in the item's own section, or pressing Escape, puts the item back, and it stays where it was on the screen. The item fades while letting go would put it back. A finger that slips off the side of the card still counts, but a mouse that leaves the card puts the item back.
+- With a mouse, pressing and moving is enough to drag, since a mouse does not scroll. Hovering a row highlights it like Home Assistant's own lists, and a row that can be dragged shows a hand and a faint drag icon. Touch screens show none of this.
 - Dragging only changes the section. There is no order by hand within a section.
 - Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
 
