@@ -58,7 +58,7 @@ ATTR_REPLACE = "replace"
 ATTR_BEFORE = "before"
 """What was known before a move, by spelling. The card sends it back to undo it."""
 
-ATTR_CHECKED_OFF = "checked_off"
+ATTR_WITH_CHECKED_OFF = "with_checked_off"
 """Whether the card shows the checked-off items, or only how many there are."""
 
 
@@ -76,7 +76,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     {
         probatio.Required(CONF_TYPE): f"{DOMAIN}/list/subscribe",
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
-        probatio.Optional(ATTR_CHECKED_OFF, default=False): bool,
+        probatio.Optional(ATTR_WITH_CHECKED_OFF, default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -94,7 +94,7 @@ async def _async_subscribe(
 
     connection.send_result(msg[CONF_ID])
     shown_list = _ShownList(
-        hass, msg[CONF_ENTITY_ID], send, checked_off=msg[ATTR_CHECKED_OFF]
+        hass, msg[CONF_ENTITY_ID], send, with_checked_off=msg[ATTR_WITH_CHECKED_OFF]
     )
     connection.subscriptions[msg[CONF_ID]] = shown_list.async_start()
 
@@ -249,12 +249,12 @@ class _ShownList:
         entity_id: str,
         send: Callable[[dict[str, Any]], None],
         *,
-        checked_off: bool,
+        with_checked_off: bool,
     ) -> None:
         """Remember what to show, and how to tell the card."""
         self._hass = hass
         self._entity_id = entity_id
-        self._checked_off = checked_off
+        self._with_checked_off = with_checked_off
         self._send = send
         self._entity: TodoListEntity | None = None
         self._stop_following_items: CALLBACK_TYPE | None = None
@@ -298,7 +298,7 @@ class _ShownList:
     def _async_changed(self, *_: Any) -> None:
         """Tell the card, unless it would look the same."""
         self._async_follow_items()
-        view = _view(self._hass, self._entity, checked_off=self._checked_off)
+        view = _view(self._hass, self._entity, with_checked_off=self._with_checked_off)
         if view != self._last_sent:
             self._last_sent = view
             self._send(view)
@@ -317,7 +317,7 @@ class _ShownList:
 
 
 def _view(
-    hass: HomeAssistant, entity: TodoListEntity | None, *, checked_off: bool
+    hass: HomeAssistant, entity: TodoListEntity | None, *, with_checked_off: bool
 ) -> dict[str, Any]:
     """
     Return everything the card shows, with the items in the order to show them.
@@ -328,7 +328,7 @@ def _view(
     store = (entity and get_current_store(hass, entity)) or next(iter(stores), None)
     items = entity.todo_items if entity else None
     checked_off_count = sum(not is_left_to_buy(item) for item in items or ())
-    if items and not checked_off:
+    if items and not with_checked_off:
         items = [item for item in items if is_left_to_buy(item)]
     if items and store:
         items = in_store_order(hass, store, items)

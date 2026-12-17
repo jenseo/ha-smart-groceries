@@ -59,19 +59,23 @@ test("a remembered list is replaced if the list is gone", async ({ dashboard, pa
   await expect(page.getByText("milk")).toHaveCount(0);
 });
 
-test("a remembered list is replaced if the integration does not answer", async ({
+test("a remembered list is kept if the integration does not answer yet", async ({
   dashboard,
   page,
 }) => {
+  await page.clock.install();
   await dashboard.show(milk);
   await expect(page.getByText("milk")).toBeVisible();
 
+  // Such as while Home Assistant restarts, before Smart Groceries has started.
   await dashboard.open();
   await dashboard.fail("smart_groceries/list/subscribe");
   await page.evaluate(() => (window as any).showCard());
-
   await expect(page.getByRole("alert")).toHaveText("The list is not available right now.");
-  await expect(page.getByText("milk")).toHaveCount(0);
+  await dashboard.open();
+  await page.evaluate(() => (window as any).showCard());
+
+  await expect(page.getByText("milk")).toBeVisible();
 });
 
 test("checked-off items are not remembered, only how many there are", async ({

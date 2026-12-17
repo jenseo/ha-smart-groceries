@@ -165,7 +165,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   protected updated(): void {
-    // The checked-off items are only sent while they are unfolded. Until they come, or
+    // The checked-off items are only sent while their group is open. Until they come, or
     // go, the list stays as it is.
     const switching =
       !!this._stopFollowing && this._followingCheckedOff !== this._checkedOffOpen;
@@ -181,7 +181,8 @@ export class SmartGroceriesCard extends LitElement {
       entity,
       this._checkedOffOpen,
       (view) => {
-        rememberView(entity, view);
+        // Not answering, such as while Home Assistant restarts, does not mean it is gone.
+        if (view) rememberView(entity, view);
         this._latestView = view ?? "not_available";
         this._showLatestView();
       },
@@ -351,6 +352,7 @@ export class SmartGroceriesCard extends LitElement {
 
   private _renderCheckedOff(count: number, items: Item[], store?: Store) {
     return html`<details
+      .open=${this._checkedOffOpen}
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >

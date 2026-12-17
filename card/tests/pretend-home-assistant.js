@@ -194,7 +194,7 @@ window.hass = {
 };
 
 const shownIn = (subscription, view) =>
-  subscription.checked_off || !view.items
+  subscription.with_checked_off || !view.items
     ? view
     : { ...view, items: view.items.filter((item) => !item.completed) };
 

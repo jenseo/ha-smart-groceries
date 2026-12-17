@@ -105,7 +105,7 @@ export class Dashboard {
 
   /** Which lists the card follows, and whether it asked for the checked-off items. */
   async subscriptions() {
-    const asked: [string, { checked_off?: boolean }][] = await this.get("asked");
+    const asked: [string, object][] = await this.get("asked");
     return asked.filter(([name]) => name === "smart_groceries/list/subscribe");
   }
 
@@ -116,9 +116,7 @@ export class Dashboard {
         section.querySelector("h2")?.textContent?.trim(),
         [...section.querySelectorAll("li")]
           .filter((row) => getComputedStyle(row).display !== "none")
-          .map(
-          (row) => row.querySelector("span")?.textContent,
-        ),
+          .map((row) => row.querySelector("span")?.textContent),
       ]),
     );
   }

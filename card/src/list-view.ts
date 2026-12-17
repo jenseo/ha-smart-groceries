@@ -52,12 +52,12 @@ export function rememberedView(entityId: string): ListView | undefined {
 }
 
 /**
- * Remember what a list looks like, or forget it if it is not available. Without the
- * checked-off items, since a card starts with them folded.
+ * Remember what a list looks like, or forget it if the list is gone. Without the
+ * checked-off items, since a card starts with them collapsed.
  */
-export function rememberView(entityId: string, view: ListView | undefined): void {
+export function rememberView(entityId: string, view: ListView): void {
   try {
-    if (view?.items) {
+    if (view.items) {
       const items = view.items.filter((item) => !item.completed);
       localStorage.setItem(storageKey(entityId), JSON.stringify({ ...view, items }));
     } else localStorage.removeItem(storageKey(entityId));
@@ -95,7 +95,9 @@ export function followList(
         {
           type: "smart_groceries/list/subscribe",
           entity_id: entityId,
-          checked_off: checkedOff,
+          // Only when wanted, so that the card also works before Home Assistant has
+          // been restarted after an update.
+          ...(checkedOff ? { with_checked_off: true } : {}),
         },
         { resubscribe: false },
       );

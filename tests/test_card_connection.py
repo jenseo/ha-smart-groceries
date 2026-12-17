@@ -124,7 +124,7 @@ async def show(
     entity_id: str = LIST,
     **options: Any,
 ) -> Card:
-    """Show a list in a card, with the checked-off items folded unless asked."""
+    """Show a list in a card, with the checked-off items collapsed unless asked."""
     card = Card(await hass_ws_client(hass))
     answer = await card.ask(
         {"type": "smart_groceries/list/subscribe", "entity_id": entity_id, **options}
@@ -171,10 +171,10 @@ async def test_the_card_follows_the_list(
 
 
 @pytest.mark.usefixtures("stores")
-async def test_checked_off_items_are_only_counted_while_folded(
+async def test_checked_off_items_are_only_counted_while_collapsed(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    """They can be hundreds, and nobody looks at them until they are unfolded."""
+    """They can be hundreds, and nobody looks at them until they are opened."""
     await add(hass, "milk", "bread", "apples")
     await check_off(hass, "bread")
     await check_off(hass, "apples")
@@ -186,13 +186,13 @@ async def test_checked_off_items_are_only_counted_while_folded(
 
 
 @pytest.mark.usefixtures("stores")
-async def test_checked_off_items_are_sent_when_unfolded(
+async def test_checked_off_items_are_sent_when_open(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
     """And they are kept up to date, in the order to show them."""
     await add(hass, "milk", "bread", "apples")
     await check_off(hass, "bread")
-    card = await show(hass, hass_ws_client, checked_off=True)
+    card = await show(hass, hass_ws_client, with_checked_off=True)
 
     await check_off(hass, "apples")
 
@@ -208,7 +208,7 @@ async def test_checked_off_items_are_sent_when_unfolded(
 
 
 @pytest.mark.usefixtures("stores")
-async def test_a_folded_card_is_not_told_when_only_checked_off_items_change(
+async def test_a_collapsed_group_is_not_told_when_only_checked_off_items_change(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
     """Such as when one is renamed. The count is all it shows of them."""

@@ -36,14 +36,14 @@ test("checked-off items are shown when they are opened", async ({ dashboard, pag
   await expect(page.getByRole("checkbox")).toHaveCount(503);
 });
 
-test("checked-off items are only asked for while they are unfolded", async ({
+test("checked-off items are only asked for while they are open", async ({
   dashboard,
   page,
 }) => {
   await dashboard.show(view([...left, ...checkedOff]));
   await expect(page.getByText("Checked off (500)")).toBeVisible();
   expect(await dashboard.subscriptions()).toEqual([
-    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries", checked_off: false }],
+    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries" }],
   ]);
 
   await page.getByText("Checked off (500)").tap();
@@ -51,9 +51,9 @@ test("checked-off items are only asked for while they are unfolded", async ({
   await page.getByText("Checked off (500)").tap();
 
   await expect.poll(() => dashboard.subscriptions()).toEqual([
-    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries", checked_off: false }],
-    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries", checked_off: true }],
-    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries", checked_off: false }],
+    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries" }],
+    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries", with_checked_off: true }],
+    ["smart_groceries/list/subscribe", { entity_id: "todo.groceries" }],
   ]);
   expect(await page.evaluate("subscribedTo()")).toEqual(["todo.groceries"]);
 });
