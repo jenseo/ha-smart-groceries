@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 LIST = "todo.groceries"
 OTHER_LIST = "todo.summer_house"
+SAME_AS = "_same_as"
 
 
 async def set_up_list(hass: HomeAssistant, name: str, key: str) -> None:
@@ -138,13 +139,16 @@ class FakeAI:
     """
     An AI Task that answers with a section for each item it knows.
 
-    Each field it is asked to fill is described by the text of the item.
+    Each section field is described by the text of the item. Its spelling field, if
+    any, has the same name followed by "_same_as".
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Answer instead of a real AI Task."""
         self.sections: dict[str, str] = {}
         """Item text to the section name to answer."""
+        self.spellings: dict[str, str] = {}
+        """Item text to the known product to answer that it is the same as."""
         self.failure: HomeAssistantError | None = None
         self.response: ServiceResponse = None
         """Answered as it is instead, if given."""
@@ -165,22 +169,36 @@ class FakeAI:
             raise self.failure
         if self.response is not None:
             return self.response
-        return {
-            "conversation_id": "fake",
-            "data": {
-                field: self.sections[spec["description"]]
-                for field, spec in call.data["structure"].items()
-                if spec["description"] in self.sections
-            },
-        }
+        structure = call.data["structure"]
+        answers = {}
+        for field, spec in structure.items():
+            if field.endswith(SAME_AS):
+                text = structure[field.removesuffix(SAME_AS)]["description"]
+                if text in self.spellings:
+                    answers[field] = self.spellings[text]
+            elif spec["description"] in self.sections:
+                answers[field] = self.sections[spec["description"]]
+        return {"conversation_id": "fake", "data": answers}
 
     @property
     def asked_about(self) -> list[list[str]]:
         """Return the items in each request, as the AI saw them."""
         return [
-            [spec["description"] for spec in request["structure"].values()]
+            [
+                spec["description"]
+                for field, spec in request["structure"].items()
+                if not field.endswith(SAME_AS)
+            ]
             for request in self.requests
         ]
+
+    def offered(self, item: str) -> list[str] | None:
+        """Return the known products the last request offered for an item, if any."""
+        structure = self.requests[-1]["structure"]
+        for field, spec in structure.items():
+            if spec["description"] == item and f"{field}{SAME_AS}" in structure:
+                return structure[f"{field}{SAME_AS}"]["selector"]["select"]["options"]
+        return None
 
 
 async def choose_ai(hass: HomeAssistant, entry: ConfigEntry) -> FakeAI:

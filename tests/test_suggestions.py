@@ -8,6 +8,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from .helpers import (
     FakeAI,
     add,
+    add_once,
     choose_ai,
     correct,
     items,
@@ -16,6 +17,7 @@ from .helpers import (
     restart,
     sort,
     suggest,
+    unlink,
 )
 
 if TYPE_CHECKING:
@@ -232,3 +234,105 @@ async def test_removing_a_section_forgets_what_was_suggested_for_it(
     await suggest(hass)
 
     assert ai.asked_about == [["rolls"], ["rolls"]]
+
+
+async def test_a_spelling_of_a_corrected_product_gets_its_section(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The user's correction counts before the section the AI suggested."""
+    ai.sections = {"apple": "Dairy"}
+    ai.spellings = {"apple": "apples"}
+    await add(hass, "milk", "bread", "apple")
+
+    await suggest(hass)
+
+    assert await items(hass) == ["apple", "bread", "milk"]
+
+
+async def test_only_corrected_products_that_look_alike_are_offered(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The five most alike, so the request stays small however much is known."""
+    for product in (
+        *("apple pie", "apple juice", "pineapple", "crab apple", "applesauce"),
+        "grapes",
+    ):
+        await correct(hass, product, "Other", store="Market")
+    await add(hass, "apple", "cheese")
+
+    await suggest(hass)
+
+    assert ai.offered("cheese") is None
+    assert ai.offered("apple") == [
+        *("apples", "applepie", "pineapple", "crabapple", "applesauce"),
+        "(none)",
+    ]
+
+
+async def test_a_spelling_the_ai_suggested_can_be_undone(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The product then has the section the AI suggested for it."""
+    ai.sections = {"apple": "Dairy"}
+    ai.spellings = {"apple": "apples"}
+    await add(hass, "milk", "bread", "apple")
+    await suggest(hass)
+
+    await unlink(hass, "Apple")
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "apple", "milk"]
+
+
+async def test_a_link_counts_before_a_spelling_the_ai_suggested(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The user said what the spelling means. Linked, it sorts as that product."""
+    ai.spellings = {"apple": "apples"}
+    await add(hass, "milk", "bread", "apple")
+    await suggest(hass)
+
+    await link(hass, "apple", "cheese")
+    await correct(hass, "cheese", "Dairy")
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "apple", "milk"]
+
+
+async def test_spellings_the_ai_suggested_do_not_count_for_duplicates(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Only links the user made, or the same text after cleanup."""
+    ai.spellings = {"apple": "apples"}
+    await add(hass, "apple")
+    await suggest(hass)
+
+    assert await add_once(hass, "apples") == (True, [])
+
+
+async def test_spellings_the_ai_suggested_apply_in_all_stores(
+    hass: HomeAssistant, stores: ConfigEntry, ai: FakeAI
+) -> None:
+    """Where the product has a section, also after a restart. Elsewhere it is asked."""
+    await correct(hass, "apples", "Stalls", store="Market")
+    ai.spellings = {"apple": "apples", "bread rolls": "bread"}
+    await add(hass, "apple", "bread rolls")
+    await suggest(hass)
+
+    await restart(hass, stores)
+    await suggest(hass, store="Market")
+
+    assert ai.asked_about == [["apple", "bread rolls"], ["bread rolls"]]
+
+
+async def test_only_products_that_were_offered_count_as_spellings(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Anything else the AI answers is ignored."""
+    ai.sections = {"apple": "Dairy"}
+    ai.spellings = {"apple": "bread"}
+    await add(hass, "milk", "bread", "apple")
+
+    await suggest(hass)
+
+    assert await items(hass) == ["bread", "apple", "milk"]
