@@ -19,6 +19,10 @@ export interface Item {
   completed: boolean;
   /** Null when there are no stores. */
   section: string | null;
+  /** The same for items of the same product. Only compared. Not known in older views. */
+  product?: string;
+  /** What the item's spelling is linked to, as written on the list if it is there. */
+  same_as?: string | null;
 }
 
 /** What the integration tells the card about a list. */

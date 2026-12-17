@@ -88,6 +88,17 @@ function itemsBySection(items: Item[]): Map<string | null, Item[]> {
   return bySection;
 }
 
+/**
+ * Two items of different products, if there are, so that each row can tell whether
+ * there is another product to link it to without looking at all items.
+ */
+function twoProducts(items: Item[]): Item[] {
+  const first = items.find((item) => item.product !== undefined);
+  const second =
+    first && items.find((item) => item.product !== undefined && item.product !== first.product);
+  return second ? [first, second] : [];
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -126,6 +137,9 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
+
+  /** See `twoProducts`. Found once each time the card is drawn. */
+  private _twoProducts: Item[] = [];
 
   private _stopFollowing?: () => void;
 
@@ -239,6 +253,7 @@ export class SmartGroceriesCard extends LitElement {
       ? view.items.filter((item) => item.completed)
       : [];
     const store = view.stores.find(({ id }) => id === view.store);
+    this._twoProducts = twoProducts(view.items);
     return html`<ha-card>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       <div
@@ -544,13 +559,15 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * Only with what the list supports. Rename and Delete are only built when the menu
-   * opens, since every row has a menu.
+   * Only with what the list supports. Same as, Rename and Delete are only built when the
+   * menu opens, since every row has a menu. Same as gets its arrow all the same, since
+   * it comes with its submenu.
    */
   private _renderMenu(item: Item, store?: Store) {
     const canRename = this._supports(CAN_UPDATE_ITEMS);
     const canDelete = this._supports(CAN_DELETE_ITEMS);
-    if (!store && !canRename && !canDelete) return nothing;
+    const canLink = this._hasOtherProduct(item);
+    if (!store && !canRename && !canDelete && !canLink) return nothing;
     const open = this._menuOpenFor === item.uid;
     return html`<ha-dropdown
       class="menu"
@@ -569,6 +586,29 @@ export class SmartGroceriesCard extends LitElement {
           ? html`<ha-dropdown-item>
               ${this._texts.move_to}
               ${this._renderMoveTo(item, store)}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        open && canLink
+          ? html`<ha-dropdown-item>
+              ${this._texts.same_as}
+              ${this._otherProducts(item).map(
+                (other) => html`<ha-dropdown-item
+                  slot="submenu"
+                  data-action="link"
+                  .value=${other.summary}
+                >
+                  ${other.summary}
+                </ha-dropdown-item>`,
+              )}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        open && item.same_as
+          ? html`<ha-dropdown-item data-action="unlink">
+              ${this._texts.not_same_as(item.same_as)}
             </ha-dropdown-item>`
           : nothing
       }
@@ -607,6 +647,30 @@ export class SmartGroceriesCard extends LitElement {
           ${this._nameOf(section)}
         </ha-dropdown-item>
       `,
+    );
+  }
+
+  /**
+   * The other products an item can be linked to, each once, as its first item is
+   * written. Only built when its menu opens, since every row has a menu.
+   */
+  private _otherProducts(item: Item): Item[] {
+    const seen = new Set([item.product]);
+    const others: Item[] = [];
+    for (const other of (this._view as ListView).items ?? []) {
+      if (other.product === undefined || seen.has(other.product)) continue;
+      seen.add(other.product);
+      others.push(other);
+    }
+    const { compare } = new Intl.Collator(this.hass?.language);
+    return others.sort((a, b) => compare(a.summary, b.summary));
+  }
+
+  /** Whether the list has a product other than the item's, without looking at all items. */
+  private _hasOtherProduct(item: Item): boolean {
+    return (
+      item.product !== undefined &&
+      this._twoProducts.some(({ product }) => product !== item.product)
     );
   }
 
@@ -668,7 +732,10 @@ export class SmartGroceriesCard extends LitElement {
   ): Promise<void> {
     const action = chosen.dataset.action;
     if (action === "rename") await this._rename(item);
-    else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
+    else if (action === "link") await this._keepFocus(item, this._link(item, chosen.value, store));
+    else if (action === "unlink") {
+      await this._keepFocus(item, this._unlink(item, store, item.same_as!));
+    } else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
     else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
   }
 
@@ -756,6 +823,50 @@ export class SmartGroceriesCard extends LitElement {
       this._showLatestView();
       await this._explain(error as HomeAssistantError);
     }
+  }
+
+  /** Make an item's spelling mean the product of another item, in all stores. */
+  private async _link(item: Item, sameAs: string, store?: Store): Promise<void> {
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/list/link_item",
+        ...this._linkRequest(item, store),
+        same_as: sameAs,
+      });
+      this._notify({
+        id: "smart-groceries-linked",
+        message: this._texts.linked(item.summary, sameAs),
+        duration: 8000,
+        action: {
+          text: this._texts.undo,
+          action: () => this._keepFocus(item, this._unlink(item, store)),
+        },
+      });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+    }
+  }
+
+  /** Make an item's spelling a product of its own again. Says so if told what it was. */
+  private async _unlink(item: Item, store?: Store, sameAs?: string): Promise<void> {
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/list/unlink_item",
+        ...this._linkRequest(item, store),
+      });
+      if (sameAs) this._notify({ message: this._texts.unlinked(item.summary, sameAs) });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+    }
+  }
+
+  /** With the store that is shown, so that the list is sorted for it if none is current. */
+  private _linkRequest(item: Item, store?: Store) {
+    return {
+      entity_id: this._config!.entity,
+      ...(store ? { store: store.id } : {}),
+      item: item.summary,
+    };
   }
 
   /** Until the integration has answered, so that the item does not jump back first. */

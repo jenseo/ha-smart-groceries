@@ -1,0 +1,151 @@
+import { expect, test, view, type Dashboard } from "./card";
+
+const items = [
+  { summary: "tomato", section: "produce" },
+  { summary: "tomato x2", section: "produce", product: "tomato" },
+  { summary: "bread", section: "bakery" },
+  { summary: "tomatoes x3", section: "other" },
+];
+const linked = [
+  ...items.slice(0, 3),
+  { summary: "tomatoes x3", section: "produce", product: "tomato", same_as: "tomato" },
+];
+const request = { entity_id: "todo.groceries", store: "shop" };
+
+async function canLink(dashboard: Dashboard) {
+  await dashboard.set("changes", {
+    "smart_groceries/list/link_item": view(linked),
+    "smart_groceries/list/unlink_item": view(items),
+  });
+}
+
+async function openSameAs({ page }: Dashboard, item: string) {
+  await page.getByRole("button", { name: `Menu for ${item}` }).tap();
+  await page.getByRole("menuitem", { name: "Same as" }).tap();
+}
+
+const products = ({ page }: Dashboard) =>
+  page.getByRole("menuitem", { name: "Same as" }).getByRole("menuitem");
+
+test("an item can be linked to another product in its menu", async ({
+  dashboard,
+  page,
+}) => {
+  await canLink(dashboard);
+  await dashboard.show(view(items));
+
+  await openSameAs(dashboard, "tomatoes x3");
+  await page.getByRole("menuitem", { name: "tomato", exact: true }).tap();
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      [
+        "smart_groceries/list/link_item",
+        { ...request, item: "tomatoes x3", same_as: "tomato" },
+      ],
+    ]);
+  await expect
+    .poll(() => dashboard.sections())
+    .toContainEqual(["Fruit and vegetables", ["tomato", "tomato x2", "tomatoes x3"]]);
+});
+
+test("Same as offers each other product once, alphabetically", async ({ dashboard }) => {
+  await dashboard.show(view(items));
+
+  await openSameAs(dashboard, "tomatoes x3");
+
+  await expect(products(dashboard)).toHaveText(["bread", "tomato"]);
+});
+
+test("Same as does not offer the item's own product", async ({ dashboard }) => {
+  await dashboard.show(view(items));
+
+  await openSameAs(dashboard, "tomato x2");
+
+  await expect(products(dashboard)).toHaveText(["bread", "tomatoes x3"]);
+});
+
+test("Same as shows that it opens a submenu", async ({ dashboard, page }) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Menu for bread" }).tap();
+
+  await expect(page.getByRole("menuitem", { name: "Same as" })).toHaveAttribute(
+    "aria-haspopup",
+    "menu",
+  );
+});
+
+test("Same as is only there when the list has another product", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items.slice(0, 2)));
+
+  await page.getByRole("button", { name: "Menu for tomato x2" }).tap();
+
+  await expect(page.getByRole("menuitem", { name: "Move to" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Same as" })).toHaveCount(0);
+});
+
+test("linking can be undone right after", async ({ dashboard, page }) => {
+  await canLink(dashboard);
+  await dashboard.show(view(items));
+  await openSameAs(dashboard, "tomatoes x3");
+  await page.getByRole("menuitem", { name: "tomato", exact: true }).tap();
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["tomatoes x3 is now the same as tomato"]);
+
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual(["smart_groceries/list/unlink_item", { ...request, item: "tomatoes x3" }]);
+  await expect.poll(() => dashboard.sections()).toContainEqual(["Other", ["tomatoes x3"]]);
+});
+
+test("a linked item can be made a product of its own in its menu", async ({
+  dashboard,
+  page,
+}) => {
+  await canLink(dashboard);
+  await dashboard.show(view(linked));
+
+  await page.getByRole("button", { name: "Menu for tomatoes x3" }).tap();
+  await page.getByRole("menuitem", { name: "Not the same as tomato" }).tap();
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([["smart_groceries/list/unlink_item", { ...request, item: "tomatoes x3" }]]);
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["tomatoes x3 is no longer the same as tomato"]);
+});
+
+test("only linked items can be made a product of their own", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(linked));
+
+  await page.getByRole("button", { name: "Menu for tomato x2" }).tap();
+
+  await expect(page.getByRole("menuitem", { name: "Move to" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Not the same as/ })).toHaveCount(0);
+});
+
+test("a problem with linking or unlinking is explained", async ({ dashboard, page }) => {
+  await dashboard.show(view(linked));
+  await dashboard.fail("smart_groceries/list/link_item", { message: "No link" });
+  await dashboard.fail("smart_groceries/list/unlink_item", { message: "No unlink" });
+
+  await openSameAs(dashboard, "bread");
+  await page.getByRole("menuitem", { name: "tomato", exact: true }).tap();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["No link"]);
+
+  await page.getByRole("button", { name: "Menu for tomatoes x3" }).tap();
+  await page.getByRole("menuitem", { name: "Not the same as tomato" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["No link", "No unlink"]);
+});

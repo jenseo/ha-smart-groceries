@@ -149,7 +149,7 @@ test("what the list does not support is not offered", async ({ dashboard, page }
 
   await expect(page.getByRole("textbox", { name: "Add item" })).toHaveCount(0);
   await page.getByRole("button", { name: "Menu for apples" }).tap();
-  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, "Rename"]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, /^\s*Same as/, "Rename"]);
 });
 
 test("only Add too and Cancel are offered if items cannot be renamed", async ({
@@ -169,5 +169,5 @@ test("only Add too and Cancel are offered if items cannot be renamed", async ({
     "Add too",
   ]);
   await page.getByRole("button", { name: "Menu for apples" }).tap();
-  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, "Delete"]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, /^\s*Same as/, "Delete"]);
 });

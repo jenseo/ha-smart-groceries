@@ -5,7 +5,7 @@ const items = [
   { summary: "milk 2 l", section: "dairy" },
 ];
 
-test("each item has a menu with Move to, Rename and Delete", async ({
+test("each item has a menu with Move to, Same as, Rename and Delete", async ({
   dashboard,
   page,
 }) => {
@@ -13,7 +13,12 @@ test("each item has a menu with Move to, Rename and Delete", async ({
 
   await page.getByRole("button", { name: "Menu for apples" }).tap();
 
-  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, "Rename", "Delete"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    /^\s*Move to/,
+    /^\s*Same as/,
+    "Rename",
+    "Delete",
+  ]);
 });
 
 test("an item can be renamed", async ({ dashboard, page }) => {
@@ -62,10 +67,13 @@ test("an item is deleted without asking", async ({ dashboard, page }) => {
   expect(await dashboard.get("dialog")).toBeUndefined();
 });
 
-test("without stores, the menu has Rename and Delete", async ({ dashboard, page }) => {
+test("without stores, the menu has Same as, Rename and Delete", async ({
+  dashboard,
+  page,
+}) => {
   await dashboard.show(view(items, withoutStores));
 
   await page.getByRole("button", { name: "Menu for apples" }).tap();
 
-  await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Delete"]);
+  await expect(page.getByRole("menuitem")).toHaveText([/^\s*Same as/, "Rename", "Delete"]);
 });

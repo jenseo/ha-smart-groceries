@@ -83,7 +83,8 @@ Sort the to-do list you already have in the order you walk through a store.
 - Checked-off items are only counted until their group is opened, since there can be hundreds. Only then are they sent to the card and kept up to date.
 - The card shows the list as it was last time at once, also after the page is reloaded, and updates it when the integration answers. Each to-do list is remembered on its own in the browser, without its checked-off items. It is forgotten when the list is gone, but not while Home Assistant restarts.
 - Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
-- Each item has a menu with Move to, Rename and Delete. Delete does not ask.
+- Each item has a menu with Move to, Same as, Rename and Delete. Delete does not ask.
+- "Same as" links the item's spelling to that of another product on the list, which keeps its sections. Each other product is offered once, alphabetically. The message after a link has Undo. A linked item's menu also has "Not the same as", which undoes the link, also one the AI suggested. The list is then sorted, and duplicates are removed as when the list changes.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
 - The store is switched in a menu by its name. Administrators always get the menu, also with one store, with "Add store" last, which opens the setup screens. Others only get it with several stores, and without "Add store", since they cannot open the setup screens.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
@@ -128,8 +129,9 @@ Everything up to step 6 works without AI.
    2. Spellings (done)
 8. One product once: checked-off items as history, and duplicate cleanup (done)
 9. Checked-off items by section in the card (done)
-10. Optional: choose the store from the zone you are in
+10. Link spellings in the card (done)
+11. Optional: choose the store from the zone you are in
 
-Later ideas: frequently bought items, link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: frequently bought items, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.
