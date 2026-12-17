@@ -13,6 +13,7 @@ from .helpers import (
     OTHER_LIST,
     add,
     check_off,
+    choose_ai,
     correct,
     items,
     link,
@@ -99,6 +100,16 @@ class Card:
                 "item": item,
                 **({"store": store_id} if store_id else {}),
                 **choice,
+            }
+        )
+
+    async def suggest(self, entity_id: str = LIST) -> dict[str, Any]:
+        """Ask the AI about the unknown products, for the store that is shown."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/suggest_sections",
+                "entity_id": entity_id,
+                "store": (await self.view())["store"],
             }
         )
 
@@ -805,3 +816,73 @@ async def test_without_stores_items_are_just_added_in_the_card(
     assert (await card.add("bread", None))["result"]["result"] == "added"
     assert (await card.add("Milk", None))["result"]["result"] == "already_there"
     assert await items(hass) == ["milk", "bread"]
+
+
+async def test_the_card_knows_when_there_is_something_to_ask_the_ai_about(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """Only with a chosen AI, and products the store does not know yet."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    assert (await card.view())["can_suggest"] is False
+
+    await add(hass, "cheese")
+    assert (await card.view())["can_suggest"] is False
+
+    ai = await choose_ai(hass, stores)
+    assert (await card.view())["can_suggest"] is True
+
+    ai.sections = {"cheese": "Dairy"}
+    assert (await card.suggest())["success"]
+    assert (await card.view())["can_suggest"] is False
+    assert await card.sections() == {"Dairy": ["cheese", "milk"]}
+
+
+@pytest.mark.usefixtures("fixed_order")
+async def test_the_ai_can_be_asked_for_a_list_that_cannot_be_reordered(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """The card still shows it by section."""
+    ai = await choose_ai(hass, stores)
+    ai.sections = {"cheese": "Dairy"}
+    await add(hass, "cheese", "apples")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.suggest())["success"]
+
+    assert await card.sections() == {
+        "Fruit and vegetables": ["apples"],
+        "Dairy": ["cheese"],
+    }
+
+
+async def test_when_the_ai_fails_the_card_is_told(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """And can still ask again."""
+    ai = await choose_ai(hass, stores)
+    ai.failure = HomeAssistantError("Out of credits")
+    await add(hass, "cheese")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.suggest()
+
+    assert answer["success"] is False
+    assert (await card.view())["can_suggest"] is True
+
+
+async def test_only_those_who_may_change_the_list_can_ask_the_ai(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+    stores: ConfigEntry,
+) -> None:
+    """Others cannot cause calls to the AI."""
+    ai = await choose_ai(hass, stores)
+    await add(hass, "cheese")
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+
+    assert (await card.suggest())["error"]["code"] == "unauthorized"
+    assert ai.requests == []

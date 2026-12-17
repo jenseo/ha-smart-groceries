@@ -41,6 +41,7 @@ from .storage import (
     async_remember_current_store,
     async_restore_corrections,
 )
+from .suggestions import async_suggest_sections, get_ai, products_to_ask_about
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -70,6 +71,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_move_item)
     websocket_api.async_register_command(hass, _async_undo_move)
     websocket_api.async_register_command(hass, _async_add_item)
+    websocket_api.async_register_command(hass, _async_suggest_sections)
 
 
 @websocket_api.websocket_command(
@@ -213,6 +215,27 @@ async def _async_add_item(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/suggest_sections",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_suggest_sections(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Ask the AI about products the store that is shown does not know."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    await async_suggest_sections(hass, entity, store, connection.context(msg))
+    connection.send_result(msg[CONF_ID])
+
+
 async def _async_sort_after_move(
     hass: HomeAssistant, entity: TodoListEntity, shown: ConfigSubentry
 ) -> None:
@@ -340,6 +363,13 @@ def _view(
             and store
             and can_be_sorted(entity)
             and not is_in_store_order(hass, store, entity)
+        ),
+        # Only then is the button for asking the AI shown.
+        "can_suggest": bool(
+            entity
+            and store
+            and get_ai(hass)
+            and products_to_ask_about(hass, store, entity)
         ),
         "checked_off": checked_off_count,
         # None when the list is not available, which is not the same as empty.
