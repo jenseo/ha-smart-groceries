@@ -144,17 +144,17 @@ class StoreFlow(ConfigSubentryFlow):
     _start_from: ConfigSubentry | None = None
     """The store that a new store starts from, if not from common sections."""
 
-    _started = False
+    _start_chosen = False
     """Whether it has been chosen what a new store starts from."""
 
     async def async_step_start_from(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Choose whether a new store starts from common sections or another store."""
-        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
+        stores = self._stores()
         if user_input is None:
             options = [
-                # Translated, and store ids are never the same.
+                # Its label is translated. No store has it as id, since those are ULIDs.
                 SelectOptionDict(value=START_FROM_COMMON, label=START_FROM_COMMON),
                 *(
                     SelectOptionDict(value=store.subentry_id, label=store.title)
@@ -173,7 +173,7 @@ class StoreFlow(ConfigSubentryFlow):
                 }
             )
             return self.async_show_form(step_id="start_from", data_schema=schema)
-        self._started = True
+        self._start_chosen = True
         self._start_from = next(
             (
                 store
@@ -188,9 +188,7 @@ class StoreFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Add a store, starting with common sections or those of another store."""
-        if not self._started and self._get_entry().get_subentries_of_type(
-            SUBENTRY_STORE
-        ):
+        if not self._start_chosen and self._stores():
             return await self.async_step_start_from()
         language = await async_language_of_person(self.hass)
         if user_input is None:
@@ -201,9 +199,8 @@ class StoreFlow(ConfigSubentryFlow):
                 suggested = [{CONF_NAME: name} for name in names]
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
-        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
         if errors := _find_mistakes(
-            name, sections, stores, await async_names_of_other(self.hass)
+            name, sections, self._stores(), await async_names_of_other(self.hass)
         ):
             return self._show_store("user", user_input, errors)
         with_ids = _with_ids(sections, known=[])
@@ -242,6 +239,10 @@ class StoreFlow(ConfigSubentryFlow):
                 CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS]),
             },
         )
+
+    def _stores(self) -> list[ConfigSubentry]:
+        """Return the stores that are set up."""
+        return self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
 
     def _show_store(
         self,

@@ -247,20 +247,23 @@ async def async_copy_to_new_stores(hass: HomeAssistant, entry: ConfigEntry) -> N
         if source is not None and store.subentry_id not in knowledge["stores"]:
             new_ids = copy_from["sections"]
             knowledge["stores"][store.subentry_id] = StoreKnowledge(
-                corrections={
-                    product: new_ids.get(section_id, section_id)
-                    for product, section_id in source["corrections"].items()
-                },
-                suggestions={
-                    product: new_ids.get(section_id, section_id)
-                    for product, section_id in source["suggestions"].items()
-                },
+                corrections=_with_new_ids(source["corrections"], new_ids),
+                suggestions=_with_new_ids(source["suggestions"], new_ids),
             )
             await _async_save(hass)
         data = {
             key: value for key, value in store.data.items() if key != CONF_COPY_FROM
         }
+        # Changing the store calls this again, which then has nothing to copy.
         hass.config_entries.async_update_subentry(entry, store, data=data)
+
+
+def _with_new_ids(known: dict[str, str], new_ids: dict[str, str]) -> dict[str, str]:
+    """Return section ids by product, with new ones. Those not kept are unchanged."""
+    return {
+        product: new_ids.get(section_id, section_id)
+        for product, section_id in known.items()
+    }
 
 
 async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
