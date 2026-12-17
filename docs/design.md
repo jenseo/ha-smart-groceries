@@ -23,6 +23,7 @@ Sort the to-do list you already have in the order you walk through a store.
 
 - Stores are [shared by all lists](adr/0001-stores-are-shared-by-all-lists.md). Any to-do list works without being set up.
 - A new store starts with common sections to rename, reorder and remove. They are in the language of the person who adds it, or in English if there is no translation. Saved names are never translated.
+- A new store can instead start from a store already set up. Its sections are copied in their order, to rename, reorder and remove as usual, and so is what that store knows about products: corrections and suggestions. Products follow a section that is renamed before saving, and those of a section that is removed are unknown. This is copied once, when the store is added. After that the stores are changed separately, since stores are refitted, and a correction in one never changes the other.
 - "Other" cannot be renamed, so the card shows it in the language of each person.
 - Two stores cannot have the same name.
 - Removing a section forgets its corrections, so its products go to "Other". Removing a store forgets all its corrections.
@@ -134,6 +135,6 @@ Everything up to step 6 works without AI.
 10. Link spellings in the card (done)
 11. Optional: choose the store from the zone you are in
 
-Later ideas: frequently bought items, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: frequently bought items, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.

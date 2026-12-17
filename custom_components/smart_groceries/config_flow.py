@@ -18,15 +18,21 @@ from homeassistant.helpers.selector import (
     ObjectSelector,
     ObjectSelectorConfig,
     ObjectSelectorField,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
 )
 from homeassistant.util.ulid import ulid_now
 
 from .const import (
     CONF_AI_TASK_ENTITY,
+    CONF_COPY_FROM,
     CONF_LANGUAGE,
     CONF_SECTIONS,
+    CONF_START_FROM,
     DOMAIN,
+    START_FROM_COMMON,
     SUBENTRY_STORE,
 )
 from .person import async_language_of_person
@@ -135,28 +141,73 @@ class SmartGroceriesOptionsFlow(OptionsFlow):
 class StoreFlow(ConfigSubentryFlow):
     """Add or edit a store."""
 
+    _start_from: ConfigSubentry | None = None
+    """The store that a new store starts from, if not from common sections."""
+
+    _start_chosen = False
+    """Whether it has been chosen what a new store starts from."""
+
+    async def async_step_start_from(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Choose whether a new store starts from common sections or another store."""
+        stores = self._stores()
+        if user_input is None:
+            options = [
+                # Its label is translated. No store has it as id, since those are ULIDs.
+                SelectOptionDict(value=START_FROM_COMMON, label=START_FROM_COMMON),
+                *(
+                    SelectOptionDict(value=store.subentry_id, label=store.title)
+                    for store in stores
+                ),
+            ]
+            schema = probatio.Schema(
+                {
+                    probatio.Required(
+                        CONF_START_FROM, default=START_FROM_COMMON
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, translation_key=CONF_START_FROM
+                        )
+                    )
+                }
+            )
+            return self.async_show_form(step_id="start_from", data_schema=schema)
+        self._start_chosen = True
+        self._start_from = next(
+            (
+                store
+                for store in stores
+                if store.subentry_id == user_input[CONF_START_FROM]
+            ),
+            None,
+        )
+        return await self.async_step_user()
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Add a store, starting with common sections."""
+        """Add a store, starting with common sections or those of another store."""
+        if not self._start_chosen and self._stores():
+            return await self.async_step_start_from()
         language = await async_language_of_person(self.hass)
         if user_input is None:
-            names = await async_suggested_sections(self.hass, language)
-            suggested = [{CONF_NAME: name} for name in names]
+            if self._start_from:
+                suggested = list(self._start_from.data[CONF_SECTIONS])
+            else:
+                names = await async_suggested_sections(self.hass, language)
+                suggested = [{CONF_NAME: name} for name in names]
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
-        stores = self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
         if errors := _find_mistakes(
-            name, sections, stores, await async_names_of_other(self.hass)
+            name, sections, self._stores(), await async_names_of_other(self.hass)
         ):
             return self._show_store("user", user_input, errors)
-        return self.async_create_entry(
-            title=name,
-            data={
-                CONF_LANGUAGE: language,
-                CONF_SECTIONS: _with_ids(sections, known=[]),
-            },
-        )
+        with_ids = _with_ids(sections, known=[])
+        data: dict[str, Any] = {CONF_LANGUAGE: language, CONF_SECTIONS: with_ids}
+        if self._start_from:
+            data[CONF_COPY_FROM] = _copy_from(self._start_from, sections, with_ids)
+        return self.async_create_entry(title=name, data=data)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -188,6 +239,10 @@ class StoreFlow(ConfigSubentryFlow):
                 CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS]),
             },
         )
+
+    def _stores(self) -> list[ConfigSubentry]:
+        """Return the stores that are set up."""
+        return self._get_entry().get_subentries_of_type(SUBENTRY_STORE)
 
     def _show_store(
         self,
@@ -252,3 +307,26 @@ def _with_ids(
         }
         for section in sections
     ]
+
+
+def _copy_from(
+    store: ConfigSubentry,
+    sections: list[dict[str, str]],
+    with_ids: list[dict[str, str]],
+) -> dict[str, Any]:
+    """
+    Return what to copy to a new store from the store it started from.
+
+    The store's sections by their new ids, so that what is known follows those that
+    were renamed. The subentry id of a new store is only known once it is saved, so
+    what is known is copied afterwards.
+    """
+    known_ids = {section[CONF_ID] for section in store.data[CONF_SECTIONS]}
+    return {
+        "store": store.subentry_id,
+        "sections": {
+            section[CONF_ID]: new[CONF_ID]
+            for section, new in zip(sections, with_ids, strict=True)
+            if section.get(CONF_ID) in known_ids
+        },
+    }

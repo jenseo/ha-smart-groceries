@@ -32,6 +32,13 @@
         "reconfigure": "Edit store"
       },
       "step": {
+        "start_from": {
+          "title": "Add store",
+          "description": "Start from common sections, or from a store you already have. Starting from a store copies its sections and where it puts products. After that, the two stores are changed separately.",
+          "data": {
+            "start_from": "Start from"
+          }
+        },
         "user": {
           "title": "Add store",
           "description": "Put the sections in the order you walk through the store. Items without a known section always go last, under \"Other\".",
@@ -108,6 +115,11 @@
         "name": {
           "name": "Name"
         }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Common sections"
       }
     }
   },

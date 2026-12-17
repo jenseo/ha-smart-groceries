@@ -12,7 +12,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.smart_groceries import sections
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, items, sort
+from .helpers import add, choose_ai, correct, items, restart, sort, suggest
 
 if TYPE_CHECKING:
     from aiohttp.test_utils import TestClient
@@ -33,12 +33,29 @@ async def entry(hass: HomeAssistant) -> ConfigEntry:
 
 
 async def open_add_store(hass: HomeAssistant, entry: ConfigEntry) -> SubentryFlowResult:
-    """Open the screen for adding a store."""
+    """Open the screen for adding a store, starting from common sections."""
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "store"), context={"source": SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
+    if result["step_id"] == "start_from":
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"start_from": "common"}
+        )
     return result
+
+
+async def start_from(
+    hass: HomeAssistant, entry: ConfigEntry, store_id: str
+) -> SubentryFlowResult:
+    """Open the screen for adding a store, and start from another store or "common"."""
+    screen = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "store"), context={"source": SOURCE_USER}
+    )
+    assert screen["step_id"] == "start_from"
+    return await hass.config_entries.subentries.async_configure(
+        screen["flow_id"], {"start_from": store_id}
+    )
 
 
 async def open_edit_store(
@@ -515,3 +532,127 @@ def test_other_is_known_in_all_languages() -> None:
     files = Path(sections.__file__).parent.glob("translations/*.json")
 
     assert {file.stem for file in files} == set(sections.LANGUAGES)
+
+
+async def test_a_new_store_can_start_from_the_sections_of_another(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """They are in the same order, and can be changed before saving."""
+    screen = await start_from(hass, stores, "corner-shop")
+
+    assert screen["step_id"] == "user"
+    rows = filled_in(screen)["sections"]
+    assert [row["name"] for row in rows] == ["Fruit and vegetables", "Bakery", "Dairy"]
+
+    result = await save(hass, screen, "Village Shop", [rows[2], rows[0]])
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert saved_stores(stores)["Village Shop"] == ["Dairy", "Fruit and vegetables"]
+    assert saved_stores(stores)["Corner Shop"] == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+    ]
+
+
+async def test_a_new_store_can_start_from_common_sections_when_there_are_stores(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """As when it is the first store."""
+    screen = await start_from(hass, stores, "common")
+
+    assert filled_in(screen)["sections"][0] == {"name": "Fruit and vegetables"}
+
+
+async def test_a_new_store_knows_what_the_store_it_started_from_knows(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Products follow renamed sections, and those of removed sections are unknown."""
+    await correct(hass, "candles", "Other")
+    await add(hass, "milk", "candles", "bread", "apples", "soap")
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+
+    await save(
+        hass,
+        screen,
+        "Village Shop",
+        [dairy, {"name": "Bakery"}, produce | {"name": "Produce"}],
+    )
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples", "bread", "candles", "soap"]
+
+
+async def test_stores_are_changed_separately_after_one_started_from_the_other(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Also when the store it started from knew nothing yet, and after a restart."""
+    await add(hass, "fish", "rolls")
+    screen = await start_from(hass, stores, "market")
+    await save(hass, screen, "Harbour Market", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    await correct(hass, "rolls", "Stalls", store="Market")
+    await restart(hass, stores)
+
+    await sort(hass, store="Harbour Market")
+    assert await items(hass) == ["fish", "rolls"]
+
+    await correct(hass, "fish", "Stalls", store="Harbour Market")
+    await sort(hass, store="Market")
+    assert await items(hass) == ["rolls", "fish"]
+
+
+async def test_a_new_store_knows_what_the_ai_suggested_for_the_other(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """So that the AI is not asked about the same products again."""
+    ai = await choose_ai(hass, stores)
+    ai.sections = {"cheese": "Dairy", "candles": "Other"}
+    await add(hass, "cheese", "candles", "apples")
+    await suggest(hass)
+    screen = await start_from(hass, stores, "corner-shop")
+    await save(hass, screen, "Village Shop", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    await suggest(hass, store="Village Shop")
+
+    assert ai.asked_about == [["cheese", "candles"]]
+    assert await items(hass) == ["apples", "cheese", "candles"]
+
+
+async def test_what_is_known_is_copied_also_after_a_mistake_is_corrected(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Products follow a renamed section through the mistake."""
+    await add(hass, "milk", "apples")
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+
+    screen = await save(hass, screen, "Market", [dairy, produce])
+    assert screen["errors"] == {"name": "store_name_in_use"}
+    dairy, produce = filled_in(screen)["sections"]
+    await save(hass, screen, "Village Shop", [dairy | {"name": "Milk"}, produce])
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples"]
+
+
+async def test_what_is_known_is_copied_to_a_store_added_while_disabled(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """It is copied when Smart Groceries is used again."""
+    await add(hass, "milk", "apples")
+    await hass.config_entries.async_unload(stores.entry_id)
+    screen = await start_from(hass, stores, "corner-shop")
+    produce, _, dairy = filled_in(screen)["sections"]
+    await save(hass, screen, "Village Shop", [dairy, produce])
+
+    await hass.config_entries.async_setup(stores.entry_id)
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "apples"]

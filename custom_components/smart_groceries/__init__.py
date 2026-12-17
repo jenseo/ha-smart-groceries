@@ -11,6 +11,7 @@ from .duplicates import async_follow_shopping_lists
 from .services import async_setup_services
 from .storage import (
     DATA_KNOWLEDGE,
+    async_copy_to_new_stores,
     async_forget_everything,
     async_forget_removed,
     async_load_knowledge,
@@ -35,11 +36,17 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Smart Groceries."""
-    # Stores can also be removed while Smart Groceries is disabled.
-    await async_forget_removed(hass, entry)
-    entry.async_on_unload(entry.add_update_listener(async_forget_removed))
+    # Stores can also be added and removed while Smart Groceries is disabled.
+    await _async_stores_changed(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(_async_stores_changed))
     async_follow_shopping_lists(hass, entry)
     return True
+
+
+async def _async_stores_changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Copy what is known to stores started from another, and forget what is gone."""
+    await async_copy_to_new_stores(hass, entry)
+    await async_forget_removed(hass, entry)
 
 
 async def async_unload_entry(_hass: HomeAssistant, _entry: ConfigEntry) -> bool:
