@@ -306,3 +306,38 @@ async def test_linked_products_in_a_removed_section_go_to_other(
     await sort(hass)
 
     assert await items(hass) == ["bread", "tomatoes", "tomato"]
+
+
+async def test_links_saved_with_accents_are_still_found(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """They were saved before some accents were ignored, on either side."""
+    saved = hass_storage[DOMAIN]
+    saved["minor_version"] = 1
+    saved["data"]["links"] |= {"pâté": "liverpaste", "sourcream": "crèmefraiche"}
+    saved["data"]["stores"]["corner-shop"]["corrections"] |= {
+        "liverpaste": "dairy",
+        "crèmefraiche": "bakery",
+    }
+    await restart(hass, stores)
+    await add(hass, "candles", "pate", "sour cream", "milk")
+
+    await sort(hass)
+
+    assert await items(hass) == ["sour cream", "pate", "milk", "candles"]
+
+
+async def test_links_between_spellings_that_are_now_the_same_are_dropped(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """A spelling cannot be linked to itself."""
+    saved = hass_storage[DOMAIN]
+    saved["minor_version"] = 1
+    saved["data"]["links"] |= {"crème": "creme"}
+    await restart(hass, stores)
+    await add(hass, "candles", "crème", "milk")
+
+    await correct(hass, "creme", "Dairy")
+    await sort(hass)
+
+    assert await items(hass) == ["crème", "milk", "candles"]

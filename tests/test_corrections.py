@@ -153,3 +153,20 @@ async def test_a_product_is_needed(hass: HomeAssistant) -> None:
     """A template can turn out empty, and then there is nothing to remember."""
     with pytest.raises(probatio.Invalid):
         await correct(hass, " ", "Dairy")
+
+
+async def test_corrections_saved_with_accents_are_still_found(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """They were saved before some accents were ignored."""
+    saved = hass_storage[DOMAIN]
+    saved["minor_version"] = 1
+    corner_shop = saved["data"]["stores"]["corner-shop"]
+    corner_shop["corrections"]["crèmefraiche"] = "dairy"
+    corner_shop["suggestions"]["purée"] = "produce"
+    await restart(hass, stores)
+    await add(hass, "candles", "puree", "creme fraiche", "bread")
+
+    await sort(hass)
+
+    assert await items(hass) == ["puree", "bread", "creme fraiche", "candles"]

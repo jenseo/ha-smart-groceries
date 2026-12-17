@@ -137,8 +137,13 @@ def _normalized_part(part: str) -> str:
 
 def _normalized(item: str) -> str:
     """Return the text of an item, regardless of capitals, encoding and some accents."""
-    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", item))
-    return unicodedata.normalize("NFC", text).casefold()
+    return without_ignored_accents(item).casefold()
+
+
+def without_ignored_accents(text: str) -> str:
+    """Return text without the accents that people mix up, in its usual encoding."""
+    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
+    return unicodedata.normalize("NFC", text)
 
 
 def _split(text: str) -> tuple[str, list[str]]:

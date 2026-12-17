@@ -1,6 +1,6 @@
 """What is remembered about stores and lists, kept between restarts."""
 
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.singleton import singleton
@@ -9,7 +9,8 @@ from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
 
 from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
-from .links import all_spellings, section_of
+from .links import all_spellings, is_circular, section_of
+from .products import without_ignored_accents
 from .sections import SECTION_OTHER
 
 if TYPE_CHECKING:
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 STORAGE_VERSION = 1
+# 2: product keys without the accents that people mix up.
+STORAGE_MINOR_VERSION = 2
 
 
 class StoreKnowledge(TypedDict):
@@ -81,10 +84,65 @@ DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
 SIGNAL_KNOWLEDGE_CHANGED: SignalType[()] = SignalType(f"{DOMAIN}_knowledge_changed")
 
 
+class _KnowledgeFile(Store[Knowledge]):
+    """The file, which turns what older versions saved into what is used now."""
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> Knowledge:
+        """Return what an older version saved, as it is used now."""
+        if old_major_version == 1 and old_minor_version < 2:  # noqa: PLR2004
+            old_data = _without_ignored_accents(old_data)
+        return cast("Knowledge", old_data)
+
+
 @singleton(f"{DOMAIN}_storage")
 def _storage(hass: HomeAssistant) -> Store[Knowledge]:
     """Return the file, shared so that two changes are never written at once."""
-    return Store(hass, STORAGE_VERSION, DOMAIN)
+    return _KnowledgeFile(
+        hass, STORAGE_VERSION, DOMAIN, minor_version=STORAGE_MINOR_VERSION
+    )
+
+
+def _without_ignored_accents(saved: dict[str, Any]) -> dict[str, Any]:
+    """
+    Return what was saved with product keys from before some accents were ignored.
+
+    Products that now have the same key keep what was saved last. Links that would
+    lead back to their own spelling are dropped.
+    """
+    key = without_ignored_accents
+    stores = {
+        store_id: {
+            kind: {key(product): section_id for product, section_id in known.items()}
+            for kind, known in store.items()
+        }
+        for store_id, store in saved.get("stores", {}).items()
+    }
+    links: dict[str, str] = {}
+    saved_links = saved.get("links", {}).items()
+    for spelling, product in ((key(s), key(p)) for s, p in saved_links):
+        # The newest link stays last, as when it is made.
+        links.pop(spelling, None)
+        if not is_circular(links, spelling, product):
+            links[spelling] = product
+    suggested_spellings = {
+        key(spelling): key(product)
+        for spelling, product in saved.get("suggested_spellings", {}).items()
+        if key(spelling) != key(product)
+    }
+    not_same: dict[str, list[str]] = {}
+    for spelling, products in saved.get("not_same", {}).items():
+        spelling_not_same = not_same.setdefault(key(spelling), [])
+        for product in map(key, products):
+            if product not in {key(spelling), *spelling_not_same}:
+                spelling_not_same.append(product)
+    return saved | {
+        "stores": stores,
+        "links": links,
+        "suggested_spellings": suggested_spellings,
+        "not_same": {spelling: known for spelling, known in not_same.items() if known},
+    }
 
 
 async def async_load_knowledge(hass: HomeAssistant) -> Knowledge:
