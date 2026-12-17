@@ -19,6 +19,16 @@ export interface Item {
   completed: boolean;
   /** Null when there are no stores. */
   section: string | null;
+  /** The same for items of the same product. Only compared. Not known in older views. */
+  product?: string;
+  /** What the item's spelling is linked to, as written on the list if it is there. */
+  same_as?: string | null;
+}
+
+/** A spelling the AI suggested, to ask the user whether it is the same product. */
+export interface SpellingQuestion {
+  item: string;
+  same_as: string;
 }
 
 /** What the integration tells the card about a list. */
@@ -28,6 +38,8 @@ export interface ListView {
   needs_sorting: boolean;
   /** Whether there are products to ask the AI about. Not known in older views. */
   can_suggest?: boolean;
+  /** Not known in older views. */
+  questions?: SpellingQuestion[];
   /** How many items are checked off, also when they are not sent. */
   checked_off: number;
   /**

@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
+from custom_components.smart_groceries.storage import DATA_KNOWLEDGE
+
 from .helpers import (
     FakeAI,
     add,
@@ -249,7 +251,7 @@ async def test_a_spelling_of_a_corrected_product_gets_its_section(
     assert await items(hass) == ["apple", "bread", "milk"]
 
 
-async def test_only_corrected_products_that_look_alike_are_offered(
+async def test_only_known_products_that_look_alike_are_offered(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """The five most alike, so the request stays small however much is known."""
@@ -352,3 +354,73 @@ async def test_undoing_a_link_does_not_bring_back_a_suggested_spelling(
     await sort(hass)
 
     assert await items(hass) == ["bread", "apple", "milk"]
+
+
+async def test_products_on_the_list_that_look_alike_are_offered(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """So that new spellings are found also when none of them has a correction."""
+    await add(hass, "tomato", "tomatos", "cheese")
+
+    await suggest(hass)
+
+    assert ai.offered("tomatos") == ["tomato", "(none)"]
+    assert ai.offered("tomato") == ["tomatos", "(none)"]
+    assert ai.offered("cheese") is None
+
+
+async def test_spellings_that_lead_back_to_themselves_are_not_remembered(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """Two products can each be said to be the other. Neither is then a spelling."""
+    ai.spellings = {"tomato": "tomatos", "tomatos": "tomato"}
+    await add(hass, "tomato", "tomatos")
+
+    await suggest(hass)
+
+    assert hass.data[DATA_KNOWLEDGE]["suggested_spellings"] == {}
+
+
+async def test_a_spelling_of_a_spelling_means_the_product_at_the_end(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """As if the AI had said so directly."""
+    ai.spellings = {"tomatoe": "tomatos", "tomatos": "tomato"}
+    await add(hass, "tomato", "tomatos", "tomatoe")
+
+    await suggest(hass)
+
+    assert hass.data[DATA_KNOWLEDGE]["suggested_spellings"] == {
+        "tomatoe": "tomato",
+        "tomatos": "tomato",
+    }
+
+
+async def test_a_spelling_the_user_said_is_not_the_product_is_not_offered_again(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """In any store, also after a restart. Other products are still offered."""
+    ai.spellings = {"tomatos": "tomato"}
+    await add(hass, "tomato", "tomatos", "tomatoes")
+    await suggest(hass)
+
+    await unlink(hass, "tomatos")
+    await suggest(hass, store="Market")
+
+    assert ai.offered("tomatos") == ["tomatoes", "(none)"]
+
+
+async def test_linking_takes_back_that_a_spelling_is_not_the_product(
+    hass: HomeAssistant, ai: FakeAI
+) -> None:
+    """The user changed their mind, so the AI may suggest it again."""
+    ai.spellings = {"tomatos": "tomato"}
+    await add(hass, "tomato", "tomatos")
+    await suggest(hass)
+    await unlink(hass, "tomatos")
+
+    await link(hass, "tomatos", "tomato")
+    await unlink(hass, "tomatos")
+    await link(hass, "tomatos", "tomato")
+
+    assert hass.data[DATA_KNOWLEDGE]["not_same"] == {}

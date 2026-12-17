@@ -47,8 +47,9 @@ Sort the to-do list you already have in the order you walk through a store.
 - It is told the store's name, its sections and "Other" in the store's language, and the text of the first item of each product. It can only answer with one of those sections.
 - An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are missing or not a section of the store count as "Other".
 - Corrections of any spelling count before suggestions of any spelling.
-- Each product asked about is also offered up to five products that look like it and have a correction in any store, as the short form they are saved in ("wholemilk"). The AI may answer that the item is one of them. Looking alike only decides what is offered, never what is the same, so "courgette" and "zucchini" stay two products, each with its section.
+- Each product asked about is also offered up to five products that look like it, as the short form they are saved in ("wholemilk"): products with a correction in any store, and products on the list, so that new spellings of new products are found too. Not products that are a suggested spelling themselves, nor products the user said it is not. The AI may answer that the item is one of them. It is told that the correct spelling is the product, so that "tomatos" is said to be "tomato" and not the other way round. A misspelling that has a correction is therefore not found from its correct spelling. If it says that one spelling is another that it also says is a third, both are the third. Spellings that lead back to themselves are left out. Looking alike only decides what is offered, never what is the same, so "courgette" and "zucchini" stay two products, each with its section.
 - A suggested spelling applies in all stores, but only to sorting, never to duplicates. In a store where the product it points to has a correction, that correction counts before the suggestion. Elsewhere the spelling is unknown and can be asked about. Links count before it, and undoing a link also undoes a suggested spelling.
+- The card asks about each suggested spelling of an item left to buy, one at a time: "Is tomatos the same as tomato?" "Same" links them, so they count for duplicates too. "Not the same" undoes the suggested spelling. Undoing a link or a suggested spelling, in any way, is remembered, so the AI is not offered that product for that spelling again, until the user links them.
 - Removing a section forgets what was suggested for it, so its products can be asked about again.
 - If the AI fails or answers in the wrong form, nothing is remembered, the list is left as it is, and the user is told. Otherwise the list is sorted, if it can be.
 
@@ -83,7 +84,8 @@ Sort the to-do list you already have in the order you walk through a store.
 - Checked-off items are only counted until their group is opened, since there can be hundreds. Only then are they sent to the card and kept up to date.
 - The card shows the list as it was last time at once, also after the page is reloaded, and updates it when the integration answers. Each to-do list is remembered on its own in the browser, without its checked-off items. It is forgotten when the list is gone, but not while Home Assistant restarts.
 - Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
-- Each item has a menu with Move to, Rename and Delete. Delete does not ask.
+- Each item has a menu with Move to, Same as, Rename and Delete. Delete does not ask.
+- "Same as" links the item's spelling to that of another product on the list, which keeps its sections. Each other product is offered once, alphabetically. The message after a link has Undo. A linked item's menu also has "Not the same as", which undoes the link, also one the AI suggested. The list is sorted after both. After a link, duplicates are also removed as when the list changes.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
 - The store is switched in a menu by its name. Administrators always get the menu, also with one store, with "Add store" last, which opens the setup screens. Others only get it with several stores, and without "Add store", since they cannot open the setup screens.
 - A sort button is only shown when the list is not in order, such as after adding by voice. Lists that cannot be reordered are still shown by section, without the button.
@@ -95,6 +97,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Dragging only changes the section. There is no order by hand within a section.
 - A "Suggest sections" button is shown when an AI Task is chosen and the list has products the AI can be asked about. Pressing it asks once for all of them, and the button is gone when they are answered. Only those who may change the list can use it. While the AI is asked, the rest of the card is dimmed and cannot be used, and says that sections are being suggested.
 - Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
+- Whether a suggested spelling is the same product is asked under the field for adding, with Same and Not the same, until it is answered. Every card asks the same, and the list can be used meanwhile. It waits while the card asks about adding.
 
 ## Words we use
 
@@ -128,8 +131,9 @@ Everything up to step 6 works without AI.
    2. Spellings (done)
 8. One product once: checked-off items as history, and duplicate cleanup (done)
 9. Checked-off items by section in the card (done)
-10. Optional: choose the store from the zone you are in
+10. Link spellings in the card (done)
+11. Optional: choose the store from the zone you are in
 
-Later ideas: frequently bought items, link spellings in the card, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: frequently bought items, copy what a store has learned to a new store, a built-in word list for common groceries, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.

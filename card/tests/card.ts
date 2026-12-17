@@ -7,6 +7,10 @@ export interface Item {
   summary: string;
   section: string | null;
   completed?: boolean;
+  /** The same for items of the same product. Their own text unless given. */
+  product?: string;
+  /** What the item's spelling is linked to. */
+  same_as?: string | null;
 }
 
 const shop = {
@@ -36,6 +40,8 @@ export const view = (items: Item[] | null, changes: object = {}) => ({
     items?.map((item) => ({
       uid: `uid-${item.summary}`,
       completed: false,
+      product: item.summary,
+      same_as: null,
       ...item,
     })) ?? null,
   ...changes,

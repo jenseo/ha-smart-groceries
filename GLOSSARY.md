@@ -49,5 +49,5 @@ A section the AI chose for a product in a store, when the user asked it to. "Oth
 _Avoid_: Guess, prediction
 
 **Suggested spelling**:
-The AI's answer that a spelling is a product the user has corrected in some store. It only counts for sorting, never for duplicates, and can be undone like a link.
+The AI's answer that a spelling is a product the user has corrected in some store, or one on the list. It only counts for sorting, never for duplicates, until the user says it is the same, which links them. It can be undone like a link.
 _Avoid_: Guessed alias, AI link

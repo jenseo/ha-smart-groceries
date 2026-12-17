@@ -17,10 +17,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
+from .duplicates import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
     async_sort_for,
     can_be_sorted,
+    change_lock,
     find_list,
     get_current_store,
     get_list,
@@ -30,12 +32,14 @@ from .lists import (
     is_in_store_order,
     is_left_to_buy,
     list_id,
+    product_of,
     section_of_item,
 )
 from .products import product_key
 from .sections import SECTION_OTHER
-from .services import NOT_EMPTY, async_add_item, similar_view
+from .services import NOT_EMPTY, async_add_item, async_link, async_unlink, similar_view
 from .storage import (
+    DATA_KNOWLEDGE,
     SIGNAL_KNOWLEDGE_CHANGED,
     async_remember_correction,
     async_remember_current_store,
@@ -45,8 +49,9 @@ from .storage import (
 from .suggestions import async_suggest_sections, chosen_ai_task, products_to_ask_about
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
+    from homeassistant.components.todo import TodoItem
     from homeassistant.config_entries import (
         ConfigEntry,
         ConfigEntryChange,
@@ -62,6 +67,9 @@ ATTR_UNCHECK = "uncheck"
 ATTR_BEFORE = "before"
 """What was known before a move, by spelling. The card sends it back to undo it."""
 
+ATTR_SAME_AS = "same_as"
+"""The item that another item is the same product as."""
+
 ATTR_WITH_CHECKED_OFF = "with_checked_off"
 """Whether the card shows the checked-off items, or only how many there are."""
 
@@ -75,6 +83,8 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_undo_move)
     websocket_api.async_register_command(hass, _async_add_item)
     websocket_api.async_register_command(hass, _async_suggest_sections)
+    websocket_api.async_register_command(hass, _async_link_item)
+    websocket_api.async_register_command(hass, _async_unlink_item)
 
 
 @websocket_api.websocket_command(
@@ -155,7 +165,7 @@ async def _async_move_item(
     before = await async_remember_correction(
         hass, store.subentry_id, product_key(msg[ATTR_ITEM]), msg[ATTR_SECTION]
     )
-    await _async_sort_after_move(hass, entity, store)
+    await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID], {ATTR_BEFORE: before})
 
 
@@ -178,7 +188,7 @@ async def _async_undo_move(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
-    await _async_sort_after_move(hass, entity, store)
+    await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID])
 
 
@@ -242,8 +252,59 @@ async def _async_suggest_sections(
     connection.send_result(msg[CONF_ID])
 
 
-async def _async_sort_after_move(
-    hass: HomeAssistant, entity: TodoListEntity, shown: ConfigSubentry
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/link_item",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        # The store that is shown. None without stores.
+        probatio.Optional(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEM): cv.string,
+        probatio.Required(ATTR_SAME_AS): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_link_item(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Link the spelling of an item to that of another, in all stores."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
+    await async_link(hass, msg[ATTR_ITEM], msg[ATTR_SAME_AS])
+    # They can now be the same product twice, with nothing lost by removing one.
+    async with change_lock(hass, entity):
+        await async_remove_duplicates(hass, entity)
+    await _async_sort_for_current_or_shown(hass, entity, shown)
+    connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/unlink_item",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Optional(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEM): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_unlink_item(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Make the spelling of an item a product of its own again, in all stores."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
+    await async_unlink(hass, msg[ATTR_ITEM])
+    await _async_sort_for_current_or_shown(hass, entity, shown)
+    connection.send_result(msg[CONF_ID])
+
+
+async def _async_sort_for_current_or_shown(
+    hass: HomeAssistant, entity: TodoListEntity, shown: ConfigSubentry | None
 ) -> None:
     """Sort for the current store, which someone else can just have switched."""
     store = get_current_store(hass, entity) or shown
@@ -361,6 +422,7 @@ def _view(
         items = [item for item in items if is_left_to_buy(item)]
     if items and store:
         items = in_store_order(hass, store, items)
+    same_as = _same_as(hass, items or ())
     return {
         "stores": [_store_view(store) for store in stores],
         "store": store.subentry_id if store else None,
@@ -378,6 +440,7 @@ def _view(
             and products_to_ask_about(hass, store, entity)
         ),
         "checked_off": checked_off_count,
+        "questions": _questions(hass, items or (), same_as),
         # None when the list is not available, which is not the same as empty.
         "items": None
         if items is None
@@ -387,10 +450,62 @@ def _view(
                 "summary": item.summary,
                 "completed": item.status == TodoItemStatus.COMPLETED,
                 "section": section_of_item(hass, store, item) if store else None,
+                # Only compared, so that "Same as" offers each other product once.
+                "product": product_of(hass, item.summary),
+                "same_as": same_as(item),
             }
             for item in items
         ],
     }
+
+
+def _same_as(
+    hass: HomeAssistant, items: Iterable[TodoItem]
+) -> Callable[[TodoItem], str | None]:
+    """
+    Return what an item's spelling is linked to, or the AI said it is a spelling of.
+
+    As an item on the list writes it, or else as it was saved.
+    """
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    links, suggested = knowledge["links"], knowledge["suggested_spellings"]
+    if not links and not suggested:
+        return lambda _: None
+    written = {}
+    for item in items:
+        written.setdefault(product_key(item.summary or ""), item.summary)
+
+    def same_as(item: TodoItem) -> str | None:
+        """Return what one item is the same as, if its spelling is linked."""
+        spelling = product_key(item.summary or "")
+        meant = links.get(spelling) or suggested.get(spelling)
+        return meant and written.get(meant, meant)
+
+    return same_as
+
+
+def _questions(
+    hass: HomeAssistant,
+    items: Iterable[TodoItem],
+    same_as: Callable[[TodoItem], str | None],
+) -> list[dict[str, str | None]]:
+    """
+    Return a question for each spelling the AI suggested that is not answered yet.
+
+    Only about items left to buy, so that all cards ask the same.
+    """
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    suggested, links = knowledge["suggested_spellings"], knowledge["links"]
+    if not suggested:
+        return []
+    questions: dict[str, dict[str, str | None]] = {}
+    for item in filter(is_left_to_buy, items):
+        spelling = product_key(item.summary or "")
+        if spelling in suggested and spelling not in links:
+            questions.setdefault(
+                spelling, {"item": item.summary, "same_as": same_as(item)}
+            )
+    return list(questions.values())
 
 
 def _store_view(store: ConfigSubentry) -> dict[str, Any]:

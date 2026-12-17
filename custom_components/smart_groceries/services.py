@@ -275,29 +275,34 @@ async def _async_correct_section(call: ServiceCall) -> None:
 
 async def _async_link_spelling(call: ServiceCall) -> None:
     """Remember that a spelling means a product, in all stores."""
-    hass = call.hass
-    spelling = product_key(call.data[ATTR_SPELLING])
-    product = product_key(call.data[ATTR_PRODUCT])
-    if is_circular(hass.data[DATA_KNOWLEDGE]["links"], spelling, product):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="already_same_product",
-            translation_placeholders={
-                "spelling": call.data[ATTR_SPELLING],
-                "product": call.data[ATTR_PRODUCT],
-            },
-        )
-    await async_remember_link(hass, spelling, product)
+    await async_link(call.hass, call.data[ATTR_SPELLING], call.data[ATTR_PRODUCT])
 
 
 async def _async_unlink_spelling(call: ServiceCall) -> None:
     """Make a spelling a product of its own again."""
-    hass = call.hass
-    if not await async_forget_link(hass, product_key(call.data[ATTR_SPELLING])):
+    await async_unlink(call.hass, call.data[ATTR_SPELLING])
+
+
+async def async_link(hass: HomeAssistant, spelling: str, product: str) -> None:
+    """Remember that a spelling means a product, unless it leads back to it."""
+    spelling_key = product_key(spelling)
+    meant_key = product_key(product)
+    if is_circular(hass.data[DATA_KNOWLEDGE]["links"], spelling_key, meant_key):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="already_same_product",
+            translation_placeholders={"spelling": spelling, "product": product},
+        )
+    await async_remember_link(hass, spelling_key, meant_key)
+
+
+async def async_unlink(hass: HomeAssistant, spelling: str) -> None:
+    """Make a spelling a product of its own again, or explain that it already is."""
+    if not await async_forget_link(hass, product_key(spelling)):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="not_linked",
-            translation_placeholders={"spelling": call.data[ATTR_SPELLING]},
+            translation_placeholders={"spelling": spelling},
         )
 
 
