@@ -538,18 +538,22 @@ async def test_undoing_a_move_forgets_what_was_not_known(
 async def test_undoing_a_move_restores_each_linked_spelling(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    """They can have different sections, which shows when the link is undone."""
+    """
+    They can have different sections, which shows when the link is undone.
+
+    With different amounts, since the same product is otherwise kept once.
+    """
     await link(hass, "bread", "milk")
-    await add(hass, "bread", "milk")
+    await add(hass, "bread", "milk 1 l")
     card = await show(hass, hass_ws_client)
 
     moved = await card.move("bread", "produce")
-    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk"]}
+    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk 1 l"]}
     await card.undo_move(moved)
-    assert await card.sections() == {"Dairy": ["bread", "milk"]}
+    assert await card.sections() == {"Dairy": ["bread", "milk 1 l"]}
 
     await unlink(hass, "bread")
-    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk 1 l"]}
 
 
 async def test_a_section_that_is_removed_before_undo_stays_forgotten(

@@ -21,7 +21,11 @@ from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import linked_product, section_of
 from .products import product_key
 from .sections import SECTION_OTHER
-from .storage import DATA_KNOWLEDGE, async_remember_current_store
+from .storage import (
+    DATA_KNOWLEDGE,
+    async_remember_current_store,
+    async_remember_shopping_list,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -65,6 +69,7 @@ async def async_sort_for(
         ]
         await _async_reorder(entity, current, wanted)
         await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+        await async_remember_shopping_list(hass, list_id(entity))
 
 
 def in_store_order(
