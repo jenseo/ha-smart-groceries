@@ -1,0 +1,18 @@
+name: Question
+description: Ask how something works
+labels: [question, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: The [README](https://github.com/jenseo/ha-smart-groceries#readme) covers installing and setting up. If it does not answer your question, ask here.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Smart Groceries version
+      description: Optional. In Settings > Devices & services > Smart Groceries.

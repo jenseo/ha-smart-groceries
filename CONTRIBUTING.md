@@ -11,15 +11,11 @@ Bug reports, questions, ideas and fixes are all welcome, in
 4. Run the tests, see below.
 5. Open the pull request.
 
-## Bug reports
+## Bug reports and ideas
 
-[Open an issue](../../issues/new/choose) with:
-
-- a short summary
-- steps to reproduce it, as specific as you can
-- what you expected to happen
-- what happened instead
-- anything you tried, or think might be the cause
+[Open an issue](../../issues/new/choose) and choose a form. Each form asks for
+what is needed to look into it, such as the versions and where your to-do list
+comes from.
 
 ## Development
 
