@@ -232,15 +232,13 @@ export class SmartGroceriesCard extends LitElement {
     const dragged = this._dragging.item;
     return store.sections.map((section) => {
       const items = left.filter((item) => item.section === section.id);
+      // While dragging, only the headings are drop targets, so that all fit on the screen.
+      const shown = dragged ? items.filter(({ uid }) => uid === dragged.uid) : items;
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
-            ${
-              items.length
-                ? this._renderItems(items, store, true)
-                : html`<p>${this._texts.drop_here}</p>`
-            }
+            ${shown.length ? this._renderItems(shown, store, true) : nothing}
           </section>`
         : nothing;
     });
@@ -283,6 +281,9 @@ export class SmartGroceriesCard extends LitElement {
             class=${classMap({
               draggable: canBeDragged,
               lifted: this._dragging.item?.uid === item.uid,
+              // Letting go would put it back where it was.
+              "going-back":
+                this._dragging.item?.uid === item.uid && !this._dragging.over,
             })}
             data-uid=${item.uid}
             @pointerdown=${(event: PointerEvent) => {
@@ -619,22 +620,39 @@ export class SmartGroceriesCard extends LitElement {
       }
     }
 
+    /*
+     * It floats, so that it leaves no gap in its own section, and is narrower than the
+     * sections, so that the one it is over shows beside it.
+     */
     .lifted {
       background: var(--card-background-color);
       border-radius: var(--ha-border-radius-md, 8px);
       box-shadow: var(--ha-box-shadow-l, 0 4px 16px);
+      box-sizing: border-box;
       cursor: grabbing;
-      position: relative;
+      inset-inline: var(--ha-space-4, 16px);
+      position: absolute;
       z-index: 1;
     }
 
     .target {
-      outline: 1px dashed var(--divider-color);
-      outline-offset: -3px;
+      border-radius: var(--ha-border-radius-sm, 4px);
+      position: relative;
+    }
+
+    /* Tall enough to aim at with a finger. */
+    .target h2 {
+      padding-block: var(--ha-space-3, 12px);
     }
 
     .over {
-      outline: 2px solid var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
+      outline: 2px solid var(--primary-color, currentColor);
+    }
+
+    /* Only what is in it, so that what is under it does not show through. */
+    .going-back > * {
+      opacity: 0.5;
     }
 
     li span {
