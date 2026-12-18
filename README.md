@@ -27,8 +27,9 @@ list is also quicker to scan.
   connected to Home Assistant places the items the store does not know yet.
   It is only asked when you press the button.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
-- **No duplicates.** Milk is not added twice. With another amount, the card
-  asks first. Checked-off items are kept once each, to uncheck when you plan.
+- **No duplicates.** Milk is not added twice, and duplicates that come in
+  another way, such as by voice, are cleaned up. Checked-off items are kept once
+  each, to uncheck when you plan.
 - **A card made for the store.** Items by section, check off with one hand,
   switch store, add, rename and delete.
 - **English and Swedish.** It follows the language of each person.
@@ -111,6 +112,12 @@ The same item is not added twice. With another amount, the card asks whether to
 replace the one on the list or add it too.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/duplicates.gif" alt="Adding milk again is refused, and another amount asks whether to replace it" width="280">
+
+Duplicates that come in another way, such as by voice or from Home Assistant's
+own to-do list, are removed when nothing is lost: the same item with the same
+amount twice, extra checked-off copies of a product (the last one checked off
+stays), and a checked-off item of a product that is already on the list. Two
+items with different amounts are kept, since that is what **Add too** makes.
 
 ## Actions
 
