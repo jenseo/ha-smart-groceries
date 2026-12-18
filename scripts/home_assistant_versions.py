@@ -21,7 +21,7 @@ def main() -> None:
     """Print the versions as JSON, with the minimum first."""
     minimum = json.loads(HACS_FILE.read_text())["homeassistant"]
     # A fixed https address.
-    with urllib.request.urlopen(PACKAGE_URL, timeout=30) as response:  # noqa: S310
+    with urllib.request.urlopen(PACKAGE_URL, timeout=30) as response:
         releases = [
             version
             for version, files in json.load(response)["releases"].items()

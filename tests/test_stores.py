@@ -475,7 +475,7 @@ async def add_store_in_browser(
         ("sv", "cy", "Fruit and vegetables"),
     ],
 )
-async def test_sections_are_suggested_in_the_language_of_the_person(  # noqa: PLR0913
+async def test_sections_are_suggested_in_the_language_of_the_person(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     entry: ConfigEntry,
     setup_screens: TestClient,
