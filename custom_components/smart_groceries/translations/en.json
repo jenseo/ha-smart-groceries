@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Smart Groceries sorts the to-do lists you already have. After this, add the stores you shop in."
+        "description": "Smart Groceries sorts the to-do lists you already have. After this, add the stores you shop in, and then the Smart Groceries card on a dashboard."
       }
     }
   },
