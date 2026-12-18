@@ -5,11 +5,13 @@
 Sort the shopping list you already have in Home Assistant in the order you walk
 through the store.
 
+As a shopping list, the to-do lists in Home Assistant can be quirky: duplicates
+pile up, and sorting by hand is fiddly. With Smart Groceries you add products
+freely, sort them with one button, and it learns where things go along the way.
+
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
 
 ## What it does
-
-Choose your store, tap sort, and your list follows your route through the store.
 
 - **Keeps your list.** Works with your existing Home Assistant to-do list.
   Remove the integration and your list is still there.
