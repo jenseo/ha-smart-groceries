@@ -13,8 +13,10 @@ freely, sort them with one button, and it learns where things go along the way.
 
 ## What it does
 
-- **Keeps your list.** Works with your existing Home Assistant to-do list.
-  Remove the integration and your list is still there.
+- **A layer on top of your list.** Your items stay in the to-do list built into
+  Home Assistant, and Smart Groceries keeps no copy. Adding by voice, from
+  automations or from the to-do dashboard still works, and if you remove the
+  integration, your list is still there.
 - **One order per store.** You decide which sections a store has and in which
   order you pass them.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
