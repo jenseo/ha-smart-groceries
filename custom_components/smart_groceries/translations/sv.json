@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "description": "Smart Groceries sorterar de att göra-listor du redan har. Lägg sedan till butikerna du handlar i."
+        "description": "Smart Groceries sorterar de att göra-listor du redan har. Lägg sedan till butikerna du handlar i, och därefter kortet Smart Groceries på en instrumentpanel."
       }
     }
   },
