@@ -17,6 +17,9 @@ Choose your store, tap sort, and your list follows your route through the store.
   order you pass them.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
   in its menu, and it is remembered for that store.
+- **AI if you want it.** Press **Suggest sections**, and an AI you have
+  connected to Home Assistant places the items the store does not know yet.
+  It is only asked when you press the button.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **No duplicates.** Milk is not added twice. With another amount, the card
   asks first. Checked-off items are kept once each, to uncheck when you plan.
@@ -107,9 +110,9 @@ For automations and scripts: `smart_groceries.sort`, `add_item`,
 `correct_section`, `link_spelling`, `unlink_spelling` and `suggest_sections`.
 They are described under **Actions** in the developer tools.
 
-## Do I need AI?
+## Suggesting sections with AI (optional)
 
-No. AI is optional and only saves you some work in the beginning.
+AI is optional and only saves you some work in the beginning.
 
 Without AI, new items start under "Other". Move an item to the right section
 once, and it is sorted automatically in that store from then on.
