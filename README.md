@@ -17,6 +17,9 @@ Choose your store, tap sort, and your list follows your route through the store.
   order you pass them.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
   in its menu, and it is remembered for that store.
+- **AI if you want it.** Press **Suggest sections**, and an AI you have
+  connected to Home Assistant places the items the store does not know yet.
+  It is only asked when you press the button.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **No duplicates.** Milk is not added twice. With another amount, the card
   asks first. Checked-off items are kept once each, to uncheck when you plan.
