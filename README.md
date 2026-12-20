@@ -120,6 +120,9 @@ screen, press and hold the item first. It is remembered for that store, and
 Type in the field at the top. An item the store knows goes straight to its
 section.
 
+While you type, items you checked off before are offered under the field, as
+you wrote them. Tap one to put it back on the list.
+
 The same item is not added twice. With another amount, the card asks whether to
 replace the one on the list or add it too.
 
