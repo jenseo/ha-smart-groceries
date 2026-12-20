@@ -34,6 +34,43 @@ list is also quicker to scan.
   switch store, add, rename and delete.
 - **English and Swedish.** It follows the language of each person.
 
+## Which to-do lists work
+
+Smart Groceries works on any to-do list in Home Assistant, but some list
+integrations support less than others. Sorting needs a list that can be
+reordered. On the other lists, the card still shows items by section, but the
+list itself keeps its order. Cleaning up duplicates needs a list that items can
+be removed from.
+
+Changes made in Home Assistant show up right away on every list. Changes made in
+the list's own app, such as adding milk in Bring!, show up in Home Assistant the
+next time it checks the list. Smart Groceries sorts and cleans up when they do.
+
+| To-do list                | Sorting | Duplicate cleanup | Changes from its own app | Tested  |
+| ------------------------- | ------- | ----------------- | ------------------------ | ------- |
+| Local To-do               | Yes     | Yes               | (no app)                 | Yes     |
+| Shopping List             | Yes     | Yes               | (no app)                 | Yes     |
+| Google Tasks              | Yes     | Yes               | Within 30 minutes        | Not yet |
+| Mealie                    | Yes     | Yes               | Within 5 minutes         | Not yet |
+| Todoist                   | No      | Yes               | Within a minute          | Not yet |
+| Bring!                    | No      | Yes               | Within 90 seconds        | Not yet |
+| OurGroceries              | No      | Yes               | Within a minute          | Not yet |
+| Cookidoo                  | No      | Yes               | Within 90 seconds        | Not yet |
+| CalDAV                    | No      | Yes               | Within 15 minutes        | Not yet |
+| AnyList (from HACS)       | No      | Yes               | Within 30 minutes¹       | Not yet |
+| Picnic                    | No      | No                | Within 30 minutes        | Not yet |
+
+Rows that are not tested yet come from what each integration says it supports.
+Picnic's list is the shopping cart, which items can only be added to, so they
+can't be checked off either. Grocy has no to-do list in Home Assistant, so it
+can't be used.
+
+¹ Can be changed in the AnyList integration's options.
+
+Using another list, or does one of these work differently for you?
+[Open an issue](https://github.com/jenseo/ha-smart-groceries/issues/new) with
+the integration's name and what does and doesn't work.
+
 ## Install
 
 Requires Home Assistant 2026.12.2 or later.
