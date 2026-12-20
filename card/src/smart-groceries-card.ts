@@ -9,6 +9,7 @@ import {
   mdiDeleteSweep,
   mdiDotsVertical,
   mdiDragVertical,
+  mdiHistory,
   mdiPlus,
   mdiSort,
   mdiStoreOutline,
@@ -68,6 +69,9 @@ interface Question {
 
 /** The user chose this when asked about the same product with another amount. */
 type Choice = { add_too: true } | { replace: string };
+
+/** How long typing pauses before checked-off items are looked up. */
+const TYPING_PAUSE = 150;
 
 /** Where stores are added and edited. Only administrators can open it. */
 const SETUP_SCREENS = "/config/integrations/integration/smart_groceries";
@@ -137,6 +141,12 @@ export class SmartGroceriesCard extends LitElement {
   @state() private _menuOpenFor?: string;
 
   @state() private _question?: Question;
+
+  /** Checked-off items that match what is typed, which one tap brings back. */
+  @state() private _offered: SimilarItem[] = [];
+
+  /** Until typing pauses, and then the text that is looked up. */
+  private _typingTimer?: ReturnType<typeof setTimeout>;
 
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
@@ -375,6 +385,7 @@ export class SmartGroceriesCard extends LitElement {
         <ha-input
           .placeholder=${this._texts.add_item}
           enterkeyhint="done"
+          @input=${this._typed}
           @keydown=${(event: KeyboardEvent) => {
             if (event.key === "Enter" && !event.isComposing) this._addFromField();
           }}
@@ -387,7 +398,24 @@ export class SmartGroceriesCard extends LitElement {
           ></ha-icon-button>
         </ha-input>
       </div>
+      ${this._offered.length ? this._renderOffered() : nothing}
       ${this._question ? this._renderQuestion(this._question) : nothing}`;
+  }
+
+  /** Checked-off items that match what is typed, to bring back as they were written. */
+  private _renderOffered() {
+    return html`<div class="offered" role="group" aria-label=${this._texts.bought_before}>
+      ${this._offered.map(
+        (item) => html`<ha-button
+          appearance="plain"
+          variant="neutral"
+          @click=${() => this._addOffered(item)}
+        >
+          <ha-svg-icon slot="start" .path=${mdiHistory}></ha-svg-icon>
+          ${item.summary}
+        </ha-button>`,
+      )}
+    </div>`;
   }
 
   /** Replace, beside each item of the same product, Add too, or Cancel. */
@@ -793,13 +821,56 @@ export class SmartGroceriesCard extends LitElement {
     else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
   }
 
+  private get _field(): HTMLElement & { value: string } {
+    return this.renderRoot.querySelector<HTMLElement & { value: string }>("ha-input")!;
+  }
+
+  /**
+   * Look up checked-off items once typing pauses. The integration has them, since the
+   * card only does while they are shown. Answers to older text are left out.
+   */
+  private _typed(): void {
+    clearTimeout(this._typingTimer);
+    const text = this._field.value.trim();
+    if (!text) {
+      this._offered = [];
+      return;
+    }
+    this._typingTimer = setTimeout(async () => {
+      try {
+        const { items } = await this.hass!.callWS<{ items: SimilarItem[] }>({
+          type: "smart_groceries/list/find_checked_off",
+          entity_id: this._config!.entity,
+          text,
+        });
+        if (this._field.value.trim() === text) this._offered = items;
+      } catch {
+        // Only a shortcut, so typing goes on as if nothing was offered.
+      }
+    }, TYPING_PAUSE);
+  }
+
+  private _clearField(): void {
+    clearTimeout(this._typingTimer);
+    this._field.value = "";
+    this._offered = [];
+  }
+
+  /** Bring back a checked-off item as it was written, as unchecking it would. */
+  private async _addOffered(item: SimilarItem): Promise<void> {
+    const field = this._field;
+    const text = field.value;
+    this._clearField();
+    if (!(await this._add(item.summary, undefined, item.uid)) && !field.value) {
+      field.value = text;
+    }
+  }
+
   private async _addFromField(): Promise<void> {
-    const field = this.renderRoot.querySelector<HTMLElement & { value: string }>(
-      "ha-input",
-    )!;
+    const field = this._field;
     const text = field.value.trim();
     if (!text) return;
-    field.value = "";
+    this._clearField();
     // Back in the field if it was not added, unless something new has been typed.
     if (!(await this._add(text)) && !field.value) field.value = text;
   }
@@ -1281,6 +1352,13 @@ export class SmartGroceriesCard extends LitElement {
 
     ha-input {
       flex-grow: 1;
+    }
+
+    .offered {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 0 var(--ha-space-2, 8px) var(--ha-space-2, 8px);
     }
 
     .question {
