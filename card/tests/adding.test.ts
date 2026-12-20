@@ -189,7 +189,7 @@ test("checked-off items are offered while typing, and one tap brings one back", 
 
   await page.getByRole("textbox", { name: "Add item" }).fill("mi");
 
-  const offered = page.getByRole("group", { name: "Bought before" });
+  const offered = page.getByRole("group", { name: "Checked off before" });
   await expect(offered.getByRole("button")).toHaveText(["mild cheddar", "milk 2 l"]);
   await offered.getByRole("button", { name: "milk 2 l" }).tap();
 
@@ -222,7 +222,7 @@ test("what is offered is always for what is typed now", async ({ dashboard, page
   await dashboard.release("smart_groceries/list/find_checked_off");
 
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
-  await expect(page.getByRole("group", { name: "Bought before" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Checked off before" })).toHaveCount(0);
 });
 
 test("what is offered lies over the list, until something else is touched", async ({
@@ -240,7 +240,7 @@ test("what is offered lies over the list, until something else is touched", asyn
 
   await page.getByRole("textbox", { name: "Add item" }).fill("mi");
 
-  const offered = page.getByRole("group", { name: "Bought before" });
+  const offered = page.getByRole("group", { name: "Checked off before" });
   await expect(offered).toBeVisible();
   expect(await heading.boundingBox()).toEqual(before);
 
@@ -251,4 +251,45 @@ test("what is offered lies over the list, until something else is touched", asyn
   await expect(offered).toBeVisible();
   await page.getByText("apples").tap();
   await expect(offered).toHaveCount(0);
+});
+
+test("the arrow keys choose what is offered, round from the last to the first", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [
+        { uid: "uid-mild cheddar", summary: "mild cheddar" },
+        { uid: "uid-milk 2 l", summary: "milk 2 l" },
+      ],
+    },
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+  const field = page.getByRole("textbox", { name: "Add item" });
+  await field.fill("mi");
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  const chosen = offered.locator("[aria-current=true]");
+  await expect(offered).toBeVisible();
+
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("mild cheddar");
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("milk 2 l");
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("mild cheddar");
+  await field.press("ArrowUp");
+  await expect(chosen).toHaveCount(0);
+  await field.press("ArrowUp");
+  await expect(chosen).toHaveText("milk 2 l");
+  await field.press("Enter");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toContainEqual([
+      "smart_groceries/list/add_item",
+      { ...request, item: "milk 2 l", uncheck: "uid-milk 2 l" },
+    ]);
+  await expect(field).toHaveValue("");
 });

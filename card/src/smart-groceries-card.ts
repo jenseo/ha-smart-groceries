@@ -47,7 +47,8 @@ interface Undo {
   before: Record<string, string | null>;
 }
 
-interface SimilarItem {
+/** An item as the integration names it in an answer. */
+interface ItemRef {
   uid: string;
   summary: string;
 }
@@ -56,13 +57,13 @@ interface SimilarItem {
 interface AddAnswer {
   result: "added" | "replaced" | "already_there" | "similar";
   /** What was left to buy of the same product already. */
-  similar: SimilarItem[];
+  similar: ItemRef[];
 }
 
 /** An item that has the same product with another amount on the list. */
 interface Question {
   text: string;
-  similar: SimilarItem[];
+  similar: ItemRef[];
   /** The checked-off item that is brought back, if it is one. */
   uncheck?: string;
 }
@@ -143,9 +144,12 @@ export class SmartGroceriesCard extends LitElement {
   @state() private _question?: Question;
 
   /** Checked-off items that match what is typed, which one tap brings back. */
-  @state() private _offered: SimilarItem[] = [];
+  @state() private _offered: ItemRef[] = [];
 
-  /** Until typing pauses, and then the text that is looked up. */
+  /** The offered item that Enter adds, chosen with the arrow keys. None is -1. */
+  @state() private _chosen = -1;
+
+  /** Waits for typing to pause before checked-off items are looked up. */
   private _typingTimer?: ReturnType<typeof setTimeout>;
 
   /** Counts lookups, so that only an answer to the last one is shown. */
@@ -389,10 +393,7 @@ export class SmartGroceriesCard extends LitElement {
           .placeholder=${this._texts.add_item}
           enterkeyhint="done"
           @input=${this._typed}
-          @keydown=${(event: KeyboardEvent) => {
-            if (event.key === "Enter" && !event.isComposing) this._addFromField();
-            if (event.key === "Escape") this._closeOffered();
-          }}
+          @keydown=${this._keyInField}
         >
           <ha-icon-button
             slot="end"
@@ -408,11 +409,13 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Checked-off items that match what is typed, to bring back as they were written. */
   private _renderOffered() {
-    return html`<div class="offered" role="group" aria-label=${this._texts.bought_before}>
+    return html`<div class="offered" role="group" aria-label=${this._texts.checked_off_before}>
       ${this._offered.map(
-        (item) => html`<ha-button
+        (item, index) => html`<ha-button
           appearance="plain"
           variant="neutral"
+          class=${classMap({ chosen: index === this._chosen })}
+          aria-current=${index === this._chosen ? "true" : nothing}
           @click=${() => this._addOffered(item)}
         >
           <ha-svg-icon slot="start" .path=${mdiHistory}></ha-svg-icon>
@@ -830,8 +833,8 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * Look up checked-off items once typing pauses. The integration has them, since the
-   * card only does while they are shown. Answers to older text are left out.
+   * Look up checked-off items once typing pauses. The integration does it, since the
+   * card only has the checked-off items while they are shown. Late answers are left out.
    */
   private _typed(): void {
     this._closeOffered();
@@ -840,16 +843,40 @@ export class SmartGroceriesCard extends LitElement {
     const lookup = this._lookups;
     this._typingTimer = setTimeout(async () => {
       try {
-        const { items } = await this.hass!.callWS<{ items: SimilarItem[] }>({
+        const { items } = await this.hass!.callWS<{ items: ItemRef[] }>({
           type: "smart_groceries/list/find_checked_off",
           entity_id: this._config!.entity,
           text,
         });
-        if (lookup === this._lookups) this._offered = items;
+        if (lookup === this._lookups) {
+          this._offered = items;
+          this._chosen = -1;
+        }
       } catch {
         // Only a shortcut, so typing goes on as if nothing was offered.
       }
     }, TYPING_PAUSE);
+  }
+
+  /**
+   * Enter adds what is typed, or the offered item chosen with the arrow keys. Down goes
+   * round from the last to the first, and Up from the first back to what is typed.
+   */
+  private _keyInField(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    const count = this._offered.length;
+    if (event.key === "Enter") {
+      if (this._chosen >= 0) this._addOffered(this._offered[this._chosen]);
+      else this._addFromField();
+    } else if (event.key === "Escape") this._closeOffered();
+    else if (count && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      // Not to the start or end of the text.
+      event.preventDefault();
+      this._chosen =
+        event.key === "ArrowDown"
+          ? (this._chosen + 1) % count
+          : (this._chosen < 0 ? count : this._chosen) - 1;
+    }
   }
 
   /** Until more is typed, also if an answer is on its way. */
@@ -857,6 +884,7 @@ export class SmartGroceriesCard extends LitElement {
     clearTimeout(this._typingTimer);
     this._lookups++;
     this._offered = [];
+    this._chosen = -1;
   }
 
   /** It lies over the list, so touching anything else closes it. */
@@ -873,7 +901,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /** Bring back a checked-off item as it was written, as unchecking it would. */
-  private async _addOffered(item: SimilarItem): Promise<void> {
+  private async _addOffered(item: ItemRef): Promise<void> {
     const field = this._field;
     const text = field.value;
     this._clearField();
@@ -1374,16 +1402,16 @@ export class SmartGroceriesCard extends LitElement {
     /* Over the list, so that it does not move while typing. */
     .offered {
       position: absolute;
-      top: 100%;
+      /* Right under the field, without the padding below it. */
+      top: calc(100% - var(--ha-space-2, 8px));
       inset-inline: var(--ha-space-4, 16px);
       z-index: 2;
       display: flex;
       flex-direction: column;
       align-items: stretch;
       padding-block: var(--ha-space-1, 4px);
-      margin-top: calc(-1 * var(--ha-space-1, 4px));
       background: var(--secondary-background-color);
-      border-radius: var(--ha-border-radius-md, 8px);
+      border-radius: 0 0 var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px);
       box-shadow: var(
         --ha-box-shadow-m,
         0 4px 8px rgba(0, 0, 0, 0.16),
@@ -1393,6 +1421,11 @@ export class SmartGroceriesCard extends LitElement {
 
     .offered ha-button::part(base) {
       justify-content: flex-start;
+    }
+
+    .offered .chosen {
+      background-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
+      border-radius: var(--ha-border-radius-sm, 4px);
     }
 
     .question {
