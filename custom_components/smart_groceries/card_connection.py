@@ -16,14 +16,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .alphabet import alphabetical_key
-from .const import ATTR_SECTION, ATTR_STORE, CONF_LANGUAGE, CONF_SECTIONS, DOMAIN
+from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
 from .duplicates import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
     async_sort_for,
     can_be_sorted,
     change_lock,
+    find_checked_off_matching,
     find_list,
     get_current_store,
     get_list,
@@ -263,7 +263,9 @@ def _async_find_checked_off(
         {
             "items": [
                 {"uid": item.uid, "summary": item.summary}
-                for item in _matching_checked_off(hass, entity, msg[ATTR_TEXT])
+                for item in find_checked_off_matching(
+                    hass, entity, msg[ATTR_TEXT], OFFERED_WHILE_TYPING
+                )
             ]
         },
     )
@@ -347,31 +349,6 @@ async def _async_sort_for_current_or_shown(
     """Sort for the current store, which someone else can just have switched."""
     store = get_current_store(hass, entity) or shown
     await async_sort_after_change(hass, entity, store)
-
-
-def _matching_checked_off(
-    hass: HomeAssistant, entity: TodoListEntity, text: str
-) -> list[TodoItem]:
-    """
-    Return the checked-off items whose product has the text, starting with it first.
-
-    Then alphabetically, as on the list. Amounts and cleanup are ignored, as everywhere.
-    """
-    typed = product_key(text)
-    if not typed:
-        return []
-    store = get_current_store(hass, entity) or next(iter(get_stores(hass)), None)
-    language = (store and store.data.get(CONF_LANGUAGE)) or hass.config.language
-    matching = []
-    for item in entity.todo_items or ():
-        if is_left_to_buy(item):
-            continue
-        product = product_key(item.summary or "")
-        if typed in product:
-            starts = product.startswith(typed)
-            matching.append((not starts, alphabetical_key(product, language), item))
-    matching.sort(key=lambda match: match[:2])
-    return [item for *_, item in matching[:OFFERED_WHILE_TYPING]]
 
 
 def _check_may_change(
