@@ -11,7 +11,7 @@ freely, sort them with one button, and it learns where things go along the way.
 Items are shown under the store's sections, such as Dairy or Bakery, so the
 list is also quicker to scan.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, apples and butter, which land under Meat and fish, Fruit and vegetables, and Dairy" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon and apples, which land under Meat and fish and Fruit and vegetables, then typing mo and tapping mozzarella, checked off before, which comes back under Dairy" width="280">
 
 ## What it does
 
