@@ -42,12 +42,12 @@ async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
         )
 
 
-async def check_off(hass: HomeAssistant, item: str) -> None:
+async def check_off(hass: HomeAssistant, item: str, entity_id: str = LIST) -> None:
     """Mark an item as bought."""
     await hass.services.async_call(
         "todo",
         "update_item",
-        {"entity_id": LIST, "item": item, "status": "completed"},
+        {"entity_id": entity_id, "item": item, "status": "completed"},
         blocking=True,
     )
 

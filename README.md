@@ -11,28 +11,40 @@ freely, sort them with one button, and it learns where things go along the way.
 Items are shown under the store's sections, such as Dairy or Bakery, so the
 list is also quicker to scan.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, apples and butter, which land under Meat and fish, Fruit and vegetables, and Dairy" width="280">
 
 ## What it does
 
-- **A layer on top of your list.** Your items stay in the to-do list built into
-  Home Assistant, and Smart Groceries keeps no copy. Adding by voice, from
-  automations or from the to-do dashboard still works, and if you remove the
-  integration, your list is still there.
-- **One order per store.** You decide which sections a store has and in which
-  order you pass them.
+- **Sorted for the store you're in.** You decide which sections a store has and
+  in which order you pass them, and the list follows. Switch store, and it
+  follows that one.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
-  in its menu, and it is remembered for that store.
+  in its menu, and it is remembered for that store. Next time it goes straight
+  there.
 - **AI if you want it.** Press **Suggest sections**, and an AI you have
   connected to Home Assistant places the items the store does not know yet.
   It is only asked when you press the button.
-- **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **No duplicates.** Milk is not added twice, and duplicates that come in
   another way, such as by voice, are cleaned up. Checked-off items are kept once
   each, to uncheck when you plan.
+- **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
   switch store, add, rename and delete.
+- **Your list stays where it is.** Your items stay in your to-do list in Home
+  Assistant, and Smart Groceries keeps no copy. Adding by voice, from
+  automations or from the to-do dashboard still works, and if you remove the
+  integration, your list is still there.
+- **Runs in your Home Assistant.** No account, no subscription and no cloud
+  service of its own. It sends nothing out of your home unless you turn on AI.
 - **English and Swedish.** It follows the language of each person.
+
+During the week, say "add milk to the shopping list" to Assist. In the store,
+open the card: milk is already under Dairy, in the order you walk through the
+store.
+
+It works with any to-do list in Home Assistant, and fully with Local To-do,
+Shopping List, Google Tasks and Mealie. See
+[which to-do lists work](#which-to-do-lists-work).
 
 ## Install
 
@@ -93,6 +105,8 @@ The card is installed with the integration, so there is nothing else to add.
 Choose the store at the top, and the items follow its sections. When the list
 itself is not in order, such as after adding by voice, a sort button is shown.
 
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
+
 ### Teach it where things go
 
 Drag an item to another section, or use **Move to** in its menu. On a touch
@@ -106,8 +120,6 @@ screen, press and hold the item first. It is remembered for that store, and
 Type in the field at the top. An item the store knows goes straight to its
 section.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, which lands under Meat and fish" width="280">
-
 The same item is not added twice. With another amount, the card asks whether to
 replace the one on the list or add it too.
 
@@ -118,6 +130,50 @@ own to-do list, are removed when nothing is lost: the same item with the same
 amount twice, extra checked-off copies of a product (the last one checked off
 stays), and a checked-off item of a product that is already on the list. Two
 items with different amounts are kept, since that is what **Add too** makes.
+
+## Which to-do lists work
+
+Smart Groceries works on any to-do list in Home Assistant, but some list
+integrations support less than others. Sorting needs a list that can be
+reordered. On the other lists, the card still shows items by section, but the
+list itself keeps its order. Removing duplicates needs a list that items can be
+removed from.
+
+Changes made in Home Assistant show up right away, whichever list you use.
+Changes made in the list's own app, such as adding milk in Bring!, show up in
+Home Assistant the next time it checks the list. Smart Groceries removes
+duplicates when they do, and the card shows the new items in their sections.
+
+| To-do list                     | Sorting | Removes duplicates | Changes from its own app | Tested  |
+| ------------------------------ | ------- | ------------------ | ------------------------ | ------- |
+| Local To-do                    | Yes     | Yes                | (no app)                 | Yes     |
+| Shopping List                  | Yes     | Yes                | (no app)                 | Yes     |
+| Google Tasks                   | Yes     | Yes                | Within 30 minutes        | Not yet |
+| Mealie                         | Yes     | Yes                | Within 5 minutes         | Not yet |
+| Todoist                        | No      | Yes                | Within a minute          | Not yet |
+| Bring!                         | No      | Yes                | Within 90 seconds        | Not yet |
+| OurGroceries                   | No      | Yes                | Within a minute          | Not yet |
+| Cookidoo, Additional purchases | No      | Yes                | Within 90 seconds        | Not yet |
+| Cookidoo, Shopping list        | No      | No                 | Within 90 seconds        | Not yet |
+| CalDAV                         | No      | Yes                | Within 15 minutes        | Not yet |
+| AnyList (from HACS)            | No      | Yes                | Within 30 minutes¹       | Not yet |
+| Picnic                         | No      | No                 | Within 30 minutes        | Not yet |
+
+Rows that are not tested yet come from what each integration says it supports.
+Items can be added and checked off on all of them, with two exceptions.
+Cookidoo's shopping list holds the ingredients of its recipes, so items can't
+be added there, only to Additional purchases.
+Picnic's list is the shopping cart, which items can only be added to, so they
+can't be checked off either. Grocy has no to-do list in Home Assistant, so it
+can't be used.
+
+¹ Can be changed in the AnyList integration's options.
+
+Help is welcome here. If you use one of the lists that is not tested yet, or
+another one, please tell how it went: whether sorting, adding, removing
+duplicates and checking off work, and how long changes take to show up.
+[Open an issue](https://github.com/jenseo/ha-smart-groceries/issues/new), or a
+pull request that updates the table.
 
 ## Actions
 
@@ -133,7 +189,7 @@ Without AI, new items start under "Other". Move an item to the right section
 once, and it is sorted automatically in that store from then on.
 
 | | Without AI | With AI |
-| --- | --- | --- |
+| ------------------------------ | --- | --- |
 | Items you have placed before | Sorted automatically | Sorted automatically |
 | New items | You place them once | AI suggests a section |
 | Capitals, spaces, hyphens and amounts | Handled | Handled |
