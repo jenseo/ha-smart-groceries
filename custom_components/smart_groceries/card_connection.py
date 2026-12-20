@@ -16,7 +16,8 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
+from .alphabet import alphabetical_key
+from .const import ATTR_SECTION, ATTR_STORE, CONF_LANGUAGE, CONF_SECTIONS, DOMAIN
 from .duplicates import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
@@ -73,6 +74,12 @@ ATTR_SAME_AS = "same_as"
 ATTR_WITH_CHECKED_OFF = "with_checked_off"
 """Whether the card shows the checked-off items, or only how many there are."""
 
+ATTR_TEXT = "text"
+"""What is typed in the field for adding."""
+
+OFFERED_WHILE_TYPING = 5
+"""Checked-off items offered at most, so that they fit above a phone's keyboard."""
+
 
 @callback
 def async_setup_card_connection(hass: HomeAssistant) -> None:
@@ -82,6 +89,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_move_item)
     websocket_api.async_register_command(hass, _async_undo_move)
     websocket_api.async_register_command(hass, _async_add_item)
+    websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
     websocket_api.async_register_command(hass, _async_link_item)
     websocket_api.async_register_command(hass, _async_unlink_item)
@@ -233,6 +241,36 @@ async def _async_add_item(
 
 @websocket_api.websocket_command(
     {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/find_checked_off",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_TEXT): str,
+    }
+)
+@callback
+def _async_find_checked_off(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """
+    Offer the checked-off items that match what is typed in the field for adding.
+
+    Looked up here, since the card only has the checked-off items while they are shown.
+    """
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    connection.send_result(
+        msg[CONF_ID],
+        {
+            "items": [
+                {"uid": item.uid, "summary": item.summary}
+                for item in _matching_checked_off(hass, entity, msg[ATTR_TEXT])
+            ]
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
         probatio.Required(CONF_TYPE): f"{DOMAIN}/list/suggest_sections",
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
         probatio.Required(ATTR_STORE): cv.string,
@@ -309,6 +347,31 @@ async def _async_sort_for_current_or_shown(
     """Sort for the current store, which someone else can just have switched."""
     store = get_current_store(hass, entity) or shown
     await async_sort_after_change(hass, entity, store)
+
+
+def _matching_checked_off(
+    hass: HomeAssistant, entity: TodoListEntity, text: str
+) -> list[TodoItem]:
+    """
+    Return the checked-off items whose product has the text, starting with it first.
+
+    Then alphabetically, as on the list. Amounts and cleanup are ignored, as everywhere.
+    """
+    typed = product_key(text)
+    if not typed:
+        return []
+    store = get_current_store(hass, entity) or next(iter(get_stores(hass)), None)
+    language = (store and store.data.get(CONF_LANGUAGE)) or hass.config.language
+    matching = []
+    for item in entity.todo_items or ():
+        if is_left_to_buy(item):
+            continue
+        product = product_key(item.summary or "")
+        if typed in product:
+            starts = product.startswith(typed)
+            matching.append((not starts, alphabetical_key(product, language), item))
+    matching.sort(key=lambda match: match[:2])
+    return [item for *_, item in matching[:OFFERED_WHILE_TYPING]]
 
 
 def _check_may_change(

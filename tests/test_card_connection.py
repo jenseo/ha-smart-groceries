@@ -129,6 +129,18 @@ class Card:
             }
         )
 
+    async def type_in_field(self, text: str, entity_id: str = LIST) -> list[str]:
+        """Type in the field for adding, and return the checked-off items offered."""
+        answer = await self.ask(
+            {
+                "type": "smart_groceries/list/find_checked_off",
+                "entity_id": entity_id,
+                "text": text,
+            }
+        )
+        assert answer["success"], answer
+        return [item["summary"] for item in answer["result"]["items"]]
+
     async def item(self, summary: str) -> dict[str, Any]:
         """Return what the card is told about an item."""
         view = await self.view()
@@ -1246,3 +1258,48 @@ async def test_saying_a_spelling_is_not_the_same_stops_the_question(
 
     assert (await card.view())["questions"] == []
     assert await items(hass) == ["tomato", "tomatos"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_checked_off_items_are_offered_while_typing(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Those that start with the text first, then those that have it anywhere."""
+    await add(hass, "oat milk", "milk 2 l", "Mince", "bread", "mild cheddar", "mint")
+    for item in ("oat milk", "milk 2 l", "Mince", "bread", "mild cheddar"):
+        await check_off(hass, item)
+    card = await show(hass, hass_ws_client)
+
+    assert await card.type_in_field("Mi") == [
+        "mild cheddar",
+        "milk 2 l",
+        "Mince",
+        "oat milk",
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_a_few_checked_off_items_are_offered(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """There can be hundreds, and the offer has to fit above a phone's keyboard."""
+    many = [f"tea {number:03}" for number in range(300)]
+    await add(hass, *many)
+    for item in many:
+        await check_off(hass, item)
+    card = await show(hass, hass_ws_client)
+
+    assert await card.type_in_field("tea") == many[:5]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_what_is_typed_is_cleaned_up_like_items(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Capitals, accents and amounts are ignored, and nothing typed offers nothing."""
+    await add(hass, "Crème fraîche 2 dl")
+    await check_off(hass, "Crème fraîche 2 dl")
+    card = await show(hass, hass_ws_client)
+
+    assert await card.type_in_field("2 CREME F") == ["Crème fraîche 2 dl"]
+    assert await card.type_in_field(" ") == []
