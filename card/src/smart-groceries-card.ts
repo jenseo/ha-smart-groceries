@@ -148,6 +148,9 @@ export class SmartGroceriesCard extends LitElement {
   /** Until typing pauses, and then the text that is looked up. */
   private _typingTimer?: ReturnType<typeof setTimeout>;
 
+  /** Counts lookups, so that only an answer to the last one is shown. */
+  private _lookups = 0;
+
   /** Items that are being checked off or brought back, by uid. */
   @state() private _toggling: ReadonlySet<string> = new Set();
 
@@ -267,7 +270,7 @@ export class SmartGroceriesCard extends LitElement {
       : [];
     const store = view.stores.find(({ id }) => id === view.store);
     this._twoProducts = twoProducts(view.items);
-    return html`<ha-card>
+    return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       <div
         class=${classMap({ waiting: this._suggesting })}
@@ -388,6 +391,7 @@ export class SmartGroceriesCard extends LitElement {
           @input=${this._typed}
           @keydown=${(event: KeyboardEvent) => {
             if (event.key === "Enter" && !event.isComposing) this._addFromField();
+            if (event.key === "Escape") this._closeOffered();
           }}
         >
           <ha-icon-button
@@ -397,8 +401,8 @@ export class SmartGroceriesCard extends LitElement {
             @click=${this._addFromField}
           ></ha-icon-button>
         </ha-input>
+        ${this._offered.length ? this._renderOffered() : nothing}
       </div>
-      ${this._offered.length ? this._renderOffered() : nothing}
       ${this._question ? this._renderQuestion(this._question) : nothing}`;
   }
 
@@ -830,12 +834,10 @@ export class SmartGroceriesCard extends LitElement {
    * card only does while they are shown. Answers to older text are left out.
    */
   private _typed(): void {
-    clearTimeout(this._typingTimer);
+    this._closeOffered();
     const text = this._field.value.trim();
-    if (!text) {
-      this._offered = [];
-      return;
-    }
+    if (!text) return;
+    const lookup = this._lookups;
     this._typingTimer = setTimeout(async () => {
       try {
         const { items } = await this.hass!.callWS<{ items: SimilarItem[] }>({
@@ -843,17 +845,31 @@ export class SmartGroceriesCard extends LitElement {
           entity_id: this._config!.entity,
           text,
         });
-        if (this._field.value.trim() === text) this._offered = items;
+        if (lookup === this._lookups) this._offered = items;
       } catch {
         // Only a shortcut, so typing goes on as if nothing was offered.
       }
     }, TYPING_PAUSE);
   }
 
-  private _clearField(): void {
+  /** Until more is typed, also if an answer is on its way. */
+  private _closeOffered(): void {
     clearTimeout(this._typingTimer);
-    this._field.value = "";
+    this._lookups++;
     this._offered = [];
+  }
+
+  /** It lies over the list, so touching anything else closes it. */
+  private _closeOfferedOutside(event: PointerEvent): void {
+    const adding = this.renderRoot.querySelector(".add");
+    if (this._offered.length && !event.composedPath().includes(adding!)) {
+      this._closeOffered();
+    }
+  }
+
+  private _clearField(): void {
+    this._field.value = "";
+    this._closeOffered();
   }
 
   /** Bring back a checked-off item as it was written, as unchecking it would. */
@@ -1347,6 +1363,7 @@ export class SmartGroceriesCard extends LitElement {
 
     .add {
       display: flex;
+      position: relative;
       padding: var(--ha-space-2, 8px) var(--ha-space-4, 16px);
     }
 
@@ -1354,11 +1371,28 @@ export class SmartGroceriesCard extends LitElement {
       flex-grow: 1;
     }
 
+    /* Over the list, so that it does not move while typing. */
     .offered {
+      position: absolute;
+      top: 100%;
+      inset-inline: var(--ha-space-4, 16px);
+      z-index: 2;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      padding: 0 var(--ha-space-2, 8px) var(--ha-space-2, 8px);
+      align-items: stretch;
+      padding-block: var(--ha-space-1, 4px);
+      margin-top: calc(-1 * var(--ha-space-1, 4px));
+      background: var(--secondary-background-color);
+      border-radius: var(--ha-border-radius-md, 8px);
+      box-shadow: var(
+        --ha-box-shadow-m,
+        0 4px 8px rgba(0, 0, 0, 0.16),
+        0 2px 4px rgba(0, 0, 0, 0.12)
+      );
+    }
+
+    .offered ha-button::part(base) {
+      justify-content: flex-start;
     }
 
     .question {

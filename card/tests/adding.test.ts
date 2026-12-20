@@ -224,3 +224,31 @@ test("what is offered is always for what is typed now", async ({ dashboard, page
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
   await expect(page.getByRole("group", { name: "Bought before" })).toHaveCount(0);
 });
+
+test("what is offered lies over the list, until something else is touched", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [{ uid: "uid-milk 2 l", summary: "milk 2 l" }],
+    },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+  const heading = page.getByRole("heading", { name: "Fruit and vegetables" });
+  const before = await heading.boundingBox();
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mi");
+
+  const offered = page.getByRole("group", { name: "Bought before" });
+  await expect(offered).toBeVisible();
+  expect(await heading.boundingBox()).toEqual(before);
+
+  await page.getByRole("textbox", { name: "Add item" }).press("Escape");
+  await expect(offered).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mil");
+  await expect(offered).toBeVisible();
+  await page.getByText("apples").tap();
+  await expect(offered).toHaveCount(0);
+});
