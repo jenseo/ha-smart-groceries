@@ -1402,8 +1402,9 @@ export class SmartGroceriesCard extends LitElement {
     /* Over the list, so that it does not move while typing. */
     .offered {
       position: absolute;
-      /* Right under the field, without the padding below it. */
-      top: calc(100% - var(--ha-space-2, 8px));
+      /* Right under the field: above the padding below it, and the space that
+         Home Assistant's field keeps below itself. */
+      top: calc(100% - 2 * var(--ha-space-2, 8px));
       inset-inline: var(--ha-space-4, 16px);
       z-index: 2;
       display: flex;
