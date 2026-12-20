@@ -11,7 +11,7 @@ freely, sort them with one button, and it learns where things go along the way.
 Items are shown under the store's sections, such as Dairy or Bakery, so the
 list is also quicker to scan.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon, apples and butter, which land under Meat and fish, Fruit and vegetables, and Dairy" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add.gif" alt="Adding salmon and apples, which land under Meat and fish and Fruit and vegetables, then typing mo and tapping mozzarella, checked off before, which comes back under Dairy" width="280">
 
 ## What it does
 
@@ -29,7 +29,8 @@ list is also quicker to scan.
   each, to uncheck when you plan.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
-  switch store, add, rename and delete.
+  switch store, add, rename and delete. While you type, it offers what you
+  checked off before, so common items take a tap.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
   Assistant, and Smart Groceries keeps no copy. Adding by voice, from
   automations or from the to-do dashboard still works, and if you remove the
@@ -119,6 +120,9 @@ screen, press and hold the item first. It is remembered for that store, and
 
 Type in the field at the top. An item the store knows goes straight to its
 section.
+
+While you type, items you checked off before are offered under the field, as
+you wrote them. Tap one to put it back on the list.
 
 The same item is not added twice. With another amount, the card asks whether to
 replace the one on the list or add it too.

@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING
 from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .const import CONF_AI_TASK_ENTITY, CONF_LANGUAGE, CONF_SECTIONS, DOMAIN
+from .const import CONF_AI_TASK_ENTITY, CONF_SECTIONS, DOMAIN
 from .links import linked_product
 from .lists import (
     async_sort_after_change,
     is_left_to_buy,
     known_section,
+    language_of,
     product_of,
 )
 from .sections import SECTION_OTHER, async_name_of_other
@@ -95,7 +96,7 @@ async def async_suggest_sections(
     unknown = list(products_to_ask_about(hass, store, entity).items())[:MAX_PRODUCTS]
     if not unknown:
         return
-    language = store.data.get(CONF_LANGUAGE, hass.config.language)
+    language = language_of(hass, store)
     other = await async_name_of_other(hass, language)
     # The setup screens make sure that no two have the same name.
     section_ids = {

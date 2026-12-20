@@ -23,6 +23,7 @@ from .lists import (
     async_sort_for,
     can_be_sorted,
     change_lock,
+    find_checked_off_matching,
     find_list,
     get_current_store,
     get_list,
@@ -73,6 +74,12 @@ ATTR_SAME_AS = "same_as"
 ATTR_WITH_CHECKED_OFF = "with_checked_off"
 """Whether the card shows the checked-off items, or only how many there are."""
 
+ATTR_TEXT = "text"
+"""What is typed in the field for adding."""
+
+OFFERED_WHILE_TYPING = 5
+"""Checked-off items offered at most, so that they fit above a phone's keyboard."""
+
 
 @callback
 def async_setup_card_connection(hass: HomeAssistant) -> None:
@@ -82,6 +89,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_move_item)
     websocket_api.async_register_command(hass, _async_undo_move)
     websocket_api.async_register_command(hass, _async_add_item)
+    websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
     websocket_api.async_register_command(hass, _async_link_item)
     websocket_api.async_register_command(hass, _async_unlink_item)
@@ -228,6 +236,38 @@ async def _async_add_item(
     connection.send_result(
         msg[CONF_ID],
         {"result": result, "similar": similar_view(similar)},
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/find_checked_off",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_TEXT): str,
+    }
+)
+@callback
+def _async_find_checked_off(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """
+    Offer the checked-off items that match what is typed in the field for adding.
+
+    Looked up here, since the card only has the checked-off items while they are shown.
+    """
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    connection.send_result(
+        msg[CONF_ID],
+        {
+            "items": [
+                {"uid": item.uid, "summary": item.summary}
+                for item in find_checked_off_matching(
+                    hass, entity, msg[ATTR_TEXT], OFFERED_WHILE_TYPING
+                )
+            ]
+        },
     )
 
 

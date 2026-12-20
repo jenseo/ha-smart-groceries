@@ -89,8 +89,7 @@ def in_store_order(
         for index, section in enumerate(store.data[CONF_SECTIONS])
     }
 
-    # Stores that were added before the language was saved do not have one.
-    language = store.data.get(CONF_LANGUAGE, hass.config.language)
+    language = language_of(hass, store)
 
     def sort_key(item: TodoItem) -> tuple[int, Any]:
         """Return the place of the section, and then that of the product in it."""
@@ -100,6 +99,12 @@ def in_store_order(
         )
 
     return sorted(items, key=sort_key)
+
+
+def language_of(hass: HomeAssistant, store: ConfigSubentry | None) -> str:
+    """Return the language a store was added in, which sets its alphabetical order."""
+    # Stores that were added before the language was saved do not have one.
+    return (store and store.data.get(CONF_LANGUAGE)) or hass.config.language
 
 
 def is_in_store_order(
@@ -173,6 +178,32 @@ def find_checked_off(
     return next(
         (item for item in checked_off if item.uid == uid), next(iter(checked_off), None)
     )
+
+
+def find_checked_off_matching(
+    hass: HomeAssistant, entity: TodoListEntity, text: str, limit: int
+) -> list[TodoItem]:
+    """
+    Find checked-off items whose product has the text, those starting with it first.
+
+    Then alphabetically. Amounts and cleanup are ignored, as everywhere, but not links,
+    since the text is matched with what is written.
+    """
+    typed = product_key(text)
+    if not typed:
+        return []
+    store = get_current_store(hass, entity) or next(iter(get_stores(hass)), None)
+    language = language_of(hass, store)
+    matching = []
+    for item in entity.todo_items or ():
+        if is_left_to_buy(item):
+            continue
+        product = product_key(item.summary or "")
+        if typed in product:
+            starts = product.startswith(typed)
+            matching.append((not starts, alphabetical_key(product, language), item))
+    matching.sort(key=lambda match: match[:2])
+    return [item for *_, item in matching[:limit]]
 
 
 def change_lock(hass: HomeAssistant, entity: TodoListEntity) -> asyncio.Lock:

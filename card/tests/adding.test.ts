@@ -171,3 +171,125 @@ test("only Add too and Cancel are offered if items cannot be renamed", async ({
   await page.getByRole("button", { name: "Menu for apples" }).tap();
   await expect(page.getByRole("menuitem")).toHaveText([/^\s*Move to/, /^\s*Same as/, "Delete"]);
 });
+
+test("checked-off items are offered while typing, and one tap brings one back", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [
+        { uid: "uid-mild cheddar", summary: "mild cheddar" },
+        { uid: "uid-milk 2 l", summary: "milk 2 l" },
+      ],
+    },
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mi");
+
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  await expect(offered.getByRole("button")).toHaveText(["mild cheddar", "milk 2 l"]);
+  await offered.getByRole("button", { name: "milk 2 l" }).tap();
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      ["smart_groceries/list/find_checked_off", { entity_id: "todo.groceries", text: "mi" }],
+      [
+        "smart_groceries/list/add_item",
+        { ...request, item: "milk 2 l", uncheck: "uid-milk 2 l" },
+      ],
+    ]);
+  await expect(page.getByRole("textbox", { name: "Add item" })).toHaveValue("");
+  await expect(offered).toHaveCount(0);
+});
+
+test("what is offered is always for what is typed now", async ({ dashboard, page }) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [{ uid: "uid-milk 2 l", summary: "milk 2 l" }],
+    },
+  });
+  await dashboard.hold("smart_groceries/list/find_checked_off");
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+  const field = page.getByRole("textbox", { name: "Add item" });
+
+  await field.fill("mi");
+  await expect.poll(() => dashboard.asked()).toHaveLength(1);
+  await field.fill("");
+  await dashboard.release("smart_groceries/list/find_checked_off");
+
+  await expect.poll(() => dashboard.asked()).toHaveLength(1);
+  await expect(page.getByRole("group", { name: "Checked off before" })).toHaveCount(0);
+});
+
+test("what is offered lies over the list, until something else is touched", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [{ uid: "uid-milk 2 l", summary: "milk 2 l" }],
+    },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+  const heading = page.getByRole("heading", { name: "Fruit and vegetables" });
+  const before = await heading.boundingBox();
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mi");
+
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  await expect(offered).toBeVisible();
+  expect(await heading.boundingBox()).toEqual(before);
+
+  await page.getByRole("textbox", { name: "Add item" }).press("Escape");
+  await expect(offered).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mil");
+  await expect(offered).toBeVisible();
+  await page.getByText("apples").tap();
+  await expect(offered).toHaveCount(0);
+});
+
+test("the arrow keys choose what is offered, round from the last to the first", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [
+        { uid: "uid-mild cheddar", summary: "mild cheddar" },
+        { uid: "uid-milk 2 l", summary: "milk 2 l" },
+      ],
+    },
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+  const field = page.getByRole("textbox", { name: "Add item" });
+  await field.fill("mi");
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  const chosen = offered.locator("[aria-current=true]");
+  await expect(offered).toBeVisible();
+
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("mild cheddar");
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("milk 2 l");
+  await field.press("ArrowDown");
+  await expect(chosen).toHaveText("mild cheddar");
+  await field.press("ArrowUp");
+  await expect(chosen).toHaveCount(0);
+  await field.press("ArrowUp");
+  await expect(chosen).toHaveText("milk 2 l");
+  await field.press("Enter");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toContainEqual([
+      "smart_groceries/list/add_item",
+      { ...request, item: "milk 2 l", uncheck: "uid-milk 2 l" },
+    ]);
+  await expect(field).toHaveValue("");
+});
