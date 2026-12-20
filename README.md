@@ -37,7 +37,9 @@ list is also quicker to scan.
   integration, your list is still there.
 - **Runs in your Home Assistant.** No account, no subscription and no cloud
   service of its own. It sends nothing out of your home unless you turn on AI.
-- **English and Swedish.** It follows the language of each person.
+- **English and Swedish.** It follows the language of each person. Would you
+  like it in your language? Help with translating is welcome, see
+  [Contributing](CONTRIBUTING.md#translations).
 
 During the week, say "add milk to the shopping list" to Assist. In the store,
 open the card: milk is already under Dairy, in the order you walk through the
