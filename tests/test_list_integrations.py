@@ -1,4 +1,4 @@
-"""Smart Groceries on to-do lists from other integrations than Local To-do."""
+"""Smart Groceries on to-do lists from integrations other than Local To-do."""
 
 from typing import TYPE_CHECKING
 
@@ -50,7 +50,7 @@ async def test_shopping_list_duplicates_are_cleaned_up(hass: HomeAssistant) -> N
 async def test_shopping_list_items_are_added_in_their_section(
     hass: HomeAssistant,
 ) -> None:
-    """The same thing already there is not added again."""
+    """In the order of the store, and the same thing is not added again."""
     await sort(hass, entity_id=SHOPPING_LIST)
     await add(hass, "milk", "apples", entity_id=SHOPPING_LIST)
 

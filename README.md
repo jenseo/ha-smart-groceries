@@ -39,37 +39,44 @@ list is also quicker to scan.
 Smart Groceries works on any to-do list in Home Assistant, but some list
 integrations support less than others. Sorting needs a list that can be
 reordered. On the other lists, the card still shows items by section, but the
-list itself keeps its order. Cleaning up duplicates needs a list that items can
-be removed from.
+list itself keeps its order. Removing duplicates needs a list that items can be
+removed from.
 
-Changes made in Home Assistant show up right away on every list. Changes made in
-the list's own app, such as adding milk in Bring!, show up in Home Assistant the
-next time it checks the list. Smart Groceries sorts and cleans up when they do.
+Changes made in Home Assistant show up right away, whichever list you use.
+Changes made in the list's own app, such as adding milk in Bring!, show up in
+Home Assistant the next time it checks the list. Smart Groceries removes
+duplicates when they do, and the card shows the new items in their sections.
 
-| To-do list                | Sorting | Duplicate cleanup | Changes from its own app | Tested  |
-| ------------------------- | ------- | ----------------- | ------------------------ | ------- |
-| Local To-do               | Yes     | Yes               | (no app)                 | Yes     |
-| Shopping List             | Yes     | Yes               | (no app)                 | Yes     |
-| Google Tasks              | Yes     | Yes               | Within 30 minutes        | Not yet |
-| Mealie                    | Yes     | Yes               | Within 5 minutes         | Not yet |
-| Todoist                   | No      | Yes               | Within a minute          | Not yet |
-| Bring!                    | No      | Yes               | Within 90 seconds        | Not yet |
-| OurGroceries              | No      | Yes               | Within a minute          | Not yet |
-| Cookidoo                  | No      | Yes               | Within 90 seconds        | Not yet |
-| CalDAV                    | No      | Yes               | Within 15 minutes        | Not yet |
-| AnyList (from HACS)       | No      | Yes               | Within 30 minutes¹       | Not yet |
-| Picnic                    | No      | No                | Within 30 minutes        | Not yet |
+| To-do list                     | Sorting | Removes duplicates | Changes from its own app | Tested  |
+| ------------------------------ | ------- | ------------------ | ------------------------ | ------- |
+| Local To-do                    | Yes     | Yes                | (no app)                 | Yes     |
+| Shopping List                  | Yes     | Yes                | (no app)                 | Yes     |
+| Google Tasks                   | Yes     | Yes                | Within 30 minutes        | Not yet |
+| Mealie                         | Yes     | Yes                | Within 5 minutes         | Not yet |
+| Todoist                        | No      | Yes                | Within a minute          | Not yet |
+| Bring!                         | No      | Yes                | Within 90 seconds        | Not yet |
+| OurGroceries                   | No      | Yes                | Within a minute          | Not yet |
+| Cookidoo, Additional purchases | No      | Yes                | Within 90 seconds        | Not yet |
+| Cookidoo, Shopping list        | No      | No                 | Within 90 seconds        | Not yet |
+| CalDAV                         | No      | Yes                | Within 15 minutes        | Not yet |
+| AnyList (from HACS)            | No      | Yes                | Within 30 minutes¹       | Not yet |
+| Picnic                         | No      | No                 | Within 30 minutes        | Not yet |
 
 Rows that are not tested yet come from what each integration says it supports.
+Items can be added and checked off on all of them, with two exceptions.
+Cookidoo's shopping list holds the ingredients of its recipes, so items can't
+be added there, only to Additional purchases.
 Picnic's list is the shopping cart, which items can only be added to, so they
 can't be checked off either. Grocy has no to-do list in Home Assistant, so it
 can't be used.
 
 ¹ Can be changed in the AnyList integration's options.
 
-Using another list, or does one of these work differently for you?
-[Open an issue](https://github.com/jenseo/ha-smart-groceries/issues/new) with
-the integration's name and what does and doesn't work.
+Help is welcome here. If you use one of the lists that is not tested yet, or
+another one, please tell how it went: whether sorting, adding, removing
+duplicates and checking off work, and how long changes take to show up.
+[Open an issue](https://github.com/jenseo/ha-smart-groceries/issues/new), or a
+pull request that updates the table.
 
 ## Install
 
@@ -170,7 +177,7 @@ Without AI, new items start under "Other". Move an item to the right section
 once, and it is sorted automatically in that store from then on.
 
 | | Without AI | With AI |
-| --- | --- | --- |
+| ------------------------------ | --- | --- |
 | Items you have placed before | Sorted automatically | Sorted automatically |
 | New items | You place them once | AI suggests a section |
 | Capitals, spaces, hyphens and amounts | Handled | Handled |
