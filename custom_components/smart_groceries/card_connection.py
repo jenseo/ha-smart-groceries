@@ -439,6 +439,9 @@ def _view(
             and chosen_ai_task(hass)
             and products_to_ask_about(hass, store, entity)
         ),
+        # Only for the help text in the card, so it is the same in all of them.
+        "has_corrections": bool(store and _has_corrections(hass, store)),
+        "ai_chosen": bool(chosen_ai_task(hass)),
         "checked_off": checked_off_count,
         "questions": _questions(hass, items or (), same_as),
         # None when the list is not available, which is not the same as empty.
@@ -457,6 +460,12 @@ def _view(
             for item in items
         ],
     }
+
+
+def _has_corrections(hass: HomeAssistant, store: ConfigSubentry) -> bool:
+    """Return whether the user has chosen a section for any product in a store."""
+    knowledge = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
+    return bool(knowledge and knowledge["corrections"])
 
 
 def _same_as(

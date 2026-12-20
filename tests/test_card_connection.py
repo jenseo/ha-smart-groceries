@@ -913,6 +913,38 @@ async def test_without_stores_items_are_just_added_in_the_card(
     assert await items(hass) == ["milk", "bread"]
 
 
+@pytest.mark.usefixtures("stores")
+async def test_the_card_knows_when_a_store_has_not_been_taught_anything(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Until a first correction, and again if it is undone."""
+    await add(hass, "cheese")
+    card = await show(hass, hass_ws_client)
+    assert (await card.view())["has_corrections"] is True
+
+    await card.use_store("market")
+    assert (await card.view())["has_corrections"] is False
+
+    moved = await card.move("cheese", "stalls")
+    assert (await card.view())["has_corrections"] is True
+
+    await card.undo_move(moved, "market")
+    assert (await card.view())["has_corrections"] is False
+
+
+async def test_the_card_knows_whether_an_ai_is_chosen(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """Also when there is nothing to ask it about."""
+    card = await show(hass, hass_ws_client)
+    assert (await card.view())["ai_chosen"] is False
+
+    await choose_ai(hass, stores)
+
+    assert (await card.view())["ai_chosen"] is True
+    assert (await card.view())["can_suggest"] is False
+
+
 async def test_the_card_knows_when_there_is_something_to_ask_the_ai_about(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
 ) -> None:

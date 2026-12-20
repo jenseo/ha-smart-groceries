@@ -71,6 +71,8 @@ type Choice = { add_too: true } | { replace: string };
 
 /** Where stores are added and edited. Only administrators can open it. */
 const SETUP_SCREENS = "/config/integrations/integration/smart_groceries";
+const ABOUT_AI =
+  "https://github.com/jenseo/ha-smart-groceries#suggesting-sections-with-ai-optional";
 
 /** Go to the setup screens without loading the page again, as Home Assistant does. */
 function openSetupScreens(): void {
@@ -265,7 +267,7 @@ export class SmartGroceriesCard extends LitElement {
         ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
         ${this._renderSpellingQuestion(view, store)}
         ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
-        ${store ? this._renderSections(store, left) : this._renderItems(left)}
+        ${store ? this._renderSections(view, store, left) : this._renderItems(left)}
         ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
       </div>
     </ha-card>`;
@@ -451,7 +453,7 @@ export class SmartGroceriesCard extends LitElement {
     </div>`;
   }
 
-  private _renderSections(store: Store, left: Item[]) {
+  private _renderSections(view: ListView, store: Store, left: Item[]) {
     const dragged = this._dragging.item;
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
@@ -460,10 +462,35 @@ export class SmartGroceriesCard extends LitElement {
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>${this._nameOf(section)}</h2>
+            ${
+              !section.name && !dragged && view.has_corrections === false
+                ? this._renderHowToTeach(view, store)
+                : nothing
+            }
             ${items.length ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
     });
+  }
+
+  /** Until the store is taught a first section, where the items it does not know are. */
+  private _renderHowToTeach(view: ListView, store: Store) {
+    const texts = this._texts;
+    let ai: unknown = nothing;
+    if (view.can_suggest) ai = texts.press_suggest;
+    // Only administrators can choose an AI.
+    else if (!view.ai_chosen && this.hass?.user?.is_admin) {
+      ai = this._hasAiTask()
+        ? html`${texts.ai_too} ${texts.choose_ai_in}
+            <a href=${SETUP_SCREENS}>${texts.name}</a>.`
+        : html`${texts.ai_too}
+            <a href=${ABOUT_AI} target="_blank" rel="noreferrer">${texts.read_how}</a>.`;
+    }
+    return html`<p class="how-to-teach">${texts.how_to_teach(store.name)} ${ai}</p>`;
+  }
+
+  private _hasAiTask(): boolean {
+    return Object.keys(this.hass?.states ?? {}).some((id) => id.startsWith("ai_task."));
   }
 
   private _renderCheckedOff(count: number, items: Item[], store?: Store) {
@@ -1055,6 +1082,15 @@ export class SmartGroceriesCard extends LitElement {
       color: var(--secondary-text-color);
       margin: 0;
       padding: var(--ha-space-4, 16px);
+    }
+
+    .how-to-teach {
+      font-size: var(--ha-font-size-m, 14px);
+      padding-block: var(--ha-space-1, 4px) var(--ha-space-2, 8px);
+    }
+
+    .how-to-teach a {
+      color: var(--primary-color);
     }
 
     h2,

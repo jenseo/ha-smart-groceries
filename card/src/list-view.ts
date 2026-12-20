@@ -38,6 +38,10 @@ export interface ListView {
   needs_sorting: boolean;
   /** Whether there are products to ask the AI about. Not known in older views. */
   can_suggest?: boolean;
+  /** Whether the store has been taught any section. Not known in older views. */
+  has_corrections?: boolean;
+  /** Whether an AI Task is chosen in the options. Not known in older views. */
+  ai_chosen?: boolean;
   /** Not known in older views. */
   questions?: SpellingQuestion[];
   /** How many items are checked off, also when they are not sent. */
