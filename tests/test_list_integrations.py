@@ -39,6 +39,7 @@ async def test_shopping_list_duplicates_are_cleaned_up(hass: HomeAssistant) -> N
     await add(hass, "2 l milk", "bread", entity_id=SHOPPING_LIST)
     await check_off(hass, "bread", entity_id=SHOPPING_LIST)
     await add(hass, "Milk 2 L", "bread", entity_id=SHOPPING_LIST)
+    await hass.async_block_till_done()
     await check_off(hass, "bread", entity_id=SHOPPING_LIST)
     await hass.async_block_till_done()
 
