@@ -17,6 +17,23 @@ Bug reports, questions, ideas and fixes are all welcome, in
 what is needed to look into it, such as the versions and where your to-do list
 comes from.
 
+## Translations
+
+Smart Groceries is in English and Swedish. Another language is welcome as a
+pull request, or as an issue with the texts if you would rather not touch the
+code. A language is in three places:
+
+- `custom_components/smart_groceries/translations/en.json`, copied to a file
+  named by the language code, such as `de.json`. It has the setup screens,
+  messages and the sections a new store starts with.
+- `card/src/texts.ts`, with the card's texts. Add the language beside `sv`, and
+  to `textsIn` at the bottom.
+- `LANGUAGES` in `custom_components/smart_groceries/sections.py`.
+
+If the alphabet has letters of its own after Z, as Swedish has å, ä and ö, add
+them to `LETTERS_AFTER_Z` in `custom_components/smart_groceries/alphabet.py`, so
+that items are sorted as in a dictionary.
+
 ## Development
 
 Requires Python 3.14 and [uv](https://docs.astral.sh/uv/).
