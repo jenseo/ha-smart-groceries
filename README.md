@@ -29,7 +29,8 @@ list is also quicker to scan.
   each, to uncheck when you plan.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
-  switch store, add, rename and delete.
+  switch store, add, rename and delete. While you type, it offers what you
+  checked off before, so common items take a tap.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
   Assistant, and Smart Groceries keeps no copy. Adding by voice, from
   automations or from the to-do dashboard still works, and if you remove the
