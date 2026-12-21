@@ -51,6 +51,10 @@ const en = {
   no_stores: "Add a store to see the items by section.",
   add_store: "Add store",
   edit_stores: "Edit stores",
+  edit_sections: "Edit sections",
+  done: "Done",
+  add_section: "Add section",
+  section_added: (section: string, store: string) => `${section} is added to ${store}`,
   choose_list: "Choose a to-do list",
   no_connection: "There is no connection to Home Assistant.",
 };
@@ -109,6 +113,10 @@ const sv: typeof en = {
   no_stores: "Lägg till en butik för att se varorna efter avdelning.",
   add_store: "Lägg till butik",
   edit_stores: "Redigera butiker",
+  edit_sections: "Redigera avdelningar",
+  done: "Klar",
+  add_section: "Lägg till avdelning",
+  section_added: (section, store) => `${section} har lagts till i ${store}`,
   choose_list: "Välj en att göra-lista",
   no_connection: "Det finns ingen anslutning till Home Assistant.",
 };

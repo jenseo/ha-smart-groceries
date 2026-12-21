@@ -1,5 +1,4 @@
 import type { LitElement, ReactiveController } from "lit";
-import type { Item } from "./list-view";
 
 const HOLD_MILLISECONDS = 500;
 /** How far a finger can move and still be holding. More than that is scrolling. */
@@ -10,8 +9,8 @@ const MEANT_PIXELS = 24;
 const EDGE_PIXELS = 100;
 const FASTEST_PIXELS_PER_MILLISECOND = 0.9;
 
-interface Press {
-  item: Item;
+interface Press<T> {
+  dragged: T;
   row: HTMLElement;
   pointerId: number;
   pointerType: string;
@@ -19,7 +18,7 @@ interface Press {
   y: number;
 }
 
-interface Lift extends Press {
+interface Lift<T> extends Press<T> {
   scroller: Element;
   /** From the top of the row to the finger. */
   grip: number;
@@ -33,31 +32,40 @@ interface Lift extends Press {
 }
 
 /**
- * Lets items be dragged to another section by pressing and holding their row. With a
- * mouse, pressing and moving is enough.
+ * Lets something be dragged by pressing and holding its row: an item to another
+ * section, or a section to another place among the others. With a mouse, pressing and
+ * moving is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
- * while `item` is set, and must keep the row in the page until then.
+ * while `dragged` is set, and must keep the row in the page until then.
+ *
+ * When reordering, the row is in the section that is dragged, which the card shows
+ * where it would land. Where that is, is the section it would go before: the first whose middle is below the finger. Not the one under
+ * the finger, since the card shows the others making room as it moves, which would
+ * put another one there. Sections with `data-fixed`, such as "Other", stay last.
  */
-export class Dragging implements ReactiveController {
-  private _pressed?: Press;
+export class Dragging<T> implements ReactiveController {
+  private _pressed?: Press<T>;
   private _holding?: number;
-  private _lifted?: Lift;
+  private _lifted?: Lift<T>;
   private _frame?: number;
   private _over?: string;
   private _stopListening?: () => void;
 
   constructor(
     private readonly _card: LitElement,
-    /** Called when the item is let go of. Without a section if it was not dropped. */
-    private readonly _onEnd: (item: Item, section?: string) => void,
+    /** The section it is in. Dropping it there puts it back. */
+    private readonly _ownSection: (dragged: T) => string | undefined,
+    /** Called when it is let go of. Without a section if it was not dropped. */
+    private readonly _onEnd: (dragged: T, section?: string) => void,
+    private readonly _reordering = false,
   ) {
     _card.addController(this);
   }
 
-  /** The one that is being dragged. */
-  get item(): Item | undefined {
-    return this._lifted?.item;
+  /** What is being dragged. */
+  get dragged(): T | undefined {
+    return this._lifted?.dragged;
   }
 
   /** The id of the section it would be dropped in. */
@@ -78,11 +86,11 @@ export class Dragging implements ReactiveController {
   }
 
   /** Start waiting for a hold, when a pointer is pressed on a row. */
-  press(event: PointerEvent, item: Item): void {
+  press(event: PointerEvent, dragged: T): void {
     // With the control key it is a right click on a Mac.
     if (this._pressed || event.button !== 0 || event.ctrlKey) return;
     this._pressed = {
-      item,
+      dragged,
       row: event.currentTarget as HTMLElement,
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -163,7 +171,7 @@ export class Dragging implements ReactiveController {
     };
     this._lifted = lifted;
     // Until it has moved, it belongs in its own section.
-    this._over = pressed.item.section ?? undefined;
+    this._over = this._ownSection(pressed.dragged);
     this._card.dispatchEvent(
       // The Home Assistant apps make the phone vibrate.
       new CustomEvent("haptic", { detail: "medium", bubbles: true, composed: true }),
@@ -176,22 +184,40 @@ export class Dragging implements ReactiveController {
 
   /** Show the row under the finger, and find the section that is there. */
   private _place(): void {
-    const { item, row, x, y, grip, offset, hasMoved, pointerType } = this._lifted!;
+    const { dragged, row, x, y, grip, offset, hasMoved, pointerType } = this._lifted!;
     const place = row.getBoundingClientRect().top - offset;
     this._lifted!.offset = y - grip - place;
     row.style.transform = `translateY(${this._lifted!.offset}px)`;
-    // For a finger only up and down matters, since it easily slips off the side of the
-    // card. A mouse that leaves the card means that the item should go back.
-    const under = this._sections().find((section) => {
-      const { top, bottom, left, right } = section.getBoundingClientRect();
-      const beside = pointerType === "mouse" && (x < left || x >= right);
-      return top <= y && y < bottom && !beside;
-    });
-    const over = hasMoved ? under?.dataset.id : (item.section ?? undefined);
+    const over = hasMoved ? this._landing(row, x, y, pointerType) : this._ownSection(dragged);
     if (over !== this._over) {
       this._over = over;
       this._card.requestUpdate();
     }
+  }
+
+  /**
+   * Where it would land. For a finger only up and down matters, since it easily slips
+   * off the side of the card. A mouse that leaves the card means that it goes back.
+   */
+  private _landing(row: HTMLElement, x: number, y: number, pointerType: string) {
+    const sections = this._reordering
+      ? this._sections().filter((section) => !section.contains(row))
+      : this._sections();
+    const beside = (section: HTMLElement) => {
+      const { left, right } = section.getBoundingClientRect();
+      return pointerType === "mouse" && (x < left || x >= right);
+    };
+    if (this._reordering) {
+      if (sections.some(beside)) return undefined;
+      return sections.find((section) => {
+        const { top, bottom } = section.getBoundingClientRect();
+        return section.dataset.fixed !== undefined || (top + bottom) / 2 > y;
+      })?.dataset.id;
+    }
+    return sections.find((section) => {
+      const { top, bottom } = section.getBoundingClientRect();
+      return top <= y && y < bottom && !beside(section);
+    })?.dataset.id;
   }
 
   private _scrollNearEdges(now: number, before: number): void {
@@ -219,12 +245,13 @@ export class Dragging implements ReactiveController {
 
     swallowClick(letGo);
     // A moved item lands in a section that should stay where it was dropped. Otherwise the
-    // item itself goes back to where it is shown now, under the finger.
-    const moved = section !== undefined && section !== lifted.item.section;
-    const kept = moved
+    // item itself goes back to where it is shown now, under the finger. A section that is
+    // reordered is already shown where it lands.
+    const moved = section !== undefined && section !== this._ownSection(lifted.dragged);
+    const kept = moved && !this._reordering
       ? this._sections().find(({ dataset }) => dataset.id === section)!
       : lifted.row;
-    this._onEnd(lifted.item, section);
+    this._onEnd(lifted.dragged, section);
     // Measured before the row is put back in its place.
     this._updateWithoutMoving(kept, lifted.scroller);
     lifted.row.style.transform = "";

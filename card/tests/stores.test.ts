@@ -120,6 +120,7 @@ test("administrators get the store menu also with only one store", async ({
 
   await expect(page.getByRole("menuitem")).toHaveText([
     "Corner Shop",
+    "Edit sections",
     "Edit stores",
     "Add store",
   ]);
@@ -148,15 +149,11 @@ test.describe("for those who cannot open the setup screens", () => {
 
     await page.getByRole("button", { name: "Corner Shop" }).tap();
 
-    await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Market"]);
-  });
-
-  test("the only store is shown without a menu", async ({ dashboard, page }) => {
-    const { stores } = view(items);
-    await dashboard.show(view(items, { stores: [stores[0]] }), notAdmin);
-
-    await expect(page.getByText("Corner Shop")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Corner Shop",
+      "Market",
+      "Edit sections",
+    ]);
   });
 });
 

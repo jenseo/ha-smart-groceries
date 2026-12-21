@@ -91,6 +91,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_undo_move)
     websocket_api.async_register_command(hass, _async_add_section)
     websocket_api.async_register_command(hass, _async_undo_add_section)
+    websocket_api.async_register_command(hass, _async_move_section)
     websocket_api.async_register_command(hass, _async_add_item)
     websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
@@ -208,7 +209,8 @@ async def _async_undo_move(
         probatio.Required(CONF_TYPE): f"{DOMAIN}/list/add_section",
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
         probatio.Required(ATTR_STORE): cv.string,
-        probatio.Required(ATTR_ITEM): cv.string,
+        # From "New section…" in the item's Move to. Not from Edit sections.
+        probatio.Optional(ATTR_ITEM): cv.string,
         probatio.Required(CONF_NAME): str,
     }
 )
@@ -218,9 +220,8 @@ async def _async_add_section(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Add a section last in a store, and move an item there, as moving it would."""
+    """Add a section last in a store, and move an item there if given."""
     _check_may_change(connection, msg)
-    entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     name = msg[CONF_NAME].strip()
     names_of_other = await async_names_of_other(hass)
@@ -232,10 +233,14 @@ async def _async_add_section(
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key=mistake)
     section_id = ulid_now()
     _save_sections(hass, store, [*sections, {CONF_ID: section_id, CONF_NAME: name}])
-    before = await async_remember_correction(
-        hass, store.subentry_id, product_key(msg[ATTR_ITEM]), section_id
-    )
-    await _async_sort_for_current_or_shown(hass, entity, store)
+    before = {}
+    # Only an item moved there changes the list's order. An empty section does not.
+    if ATTR_ITEM in msg:
+        entity = find_list(hass, msg[CONF_ENTITY_ID])
+        before = await async_remember_correction(
+            hass, store.subentry_id, product_key(msg[ATTR_ITEM]), section_id
+        )
+        await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(
         msg[CONF_ID], {ATTR_SECTION: section_id, ATTR_BEFORE: before}
     )
@@ -271,6 +276,43 @@ async def _async_undo_add_section(
             if section[CONF_ID] != msg[ATTR_SECTION]
         ],
     )
+    await _async_sort_for_current_or_shown(hass, entity, store)
+    connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/move_section",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_SECTION): cv.string,
+        # The section it goes before, or "Other" to go last.
+        probatio.Required(ATTR_BEFORE): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_move_section(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Move a section of a store to another place, and sort the list if possible."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    sections = store.data[CONF_SECTIONS]
+    # By id rather than place, since someone else can have changed the store meanwhile.
+    moved = next((s for s in sections if s[CONF_ID] == msg[ATTR_SECTION]), None)
+    others = [section for section in sections if section is not moved]
+    ids = [section[CONF_ID] for section in others]
+    if moved is None or msg[ATTR_BEFORE] not in (*ids, SECTION_OTHER):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="section_removed"
+        )
+    place = (
+        len(ids) if msg[ATTR_BEFORE] == SECTION_OTHER else ids.index(msg[ATTR_BEFORE])
+    )
+    _save_sections(hass, store, [*others[:place], moved, *others[place:]])
     await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID])
 
