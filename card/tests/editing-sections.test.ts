@@ -48,6 +48,25 @@ test("Edit sections shows the headings of all sections, until Done", async ({
   await expect(page.getByRole("listitem")).toHaveCount(2);
 });
 
+test("each heading that can be dragged shows a drag icon, also on a touch screen", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+
+  await editSections(page);
+
+  const withIcon = page.locator("section").filter({ has: page.locator("ha-svg-icon") });
+  await expect(withIcon.getByRole("heading")).toHaveText([
+    "Fruit and vegetables",
+    "Bakery",
+    "Dairy",
+  ]);
+  for (const icon of await page.locator("section ha-svg-icon").all()) {
+    await expect(icon).toBeVisible();
+  }
+});
+
 test.describe("dragging a heading", () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install();

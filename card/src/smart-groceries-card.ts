@@ -8,6 +8,7 @@ import {
   mdiCreation,
   mdiDeleteSweep,
   mdiDotsVertical,
+  mdiDragHorizontalVariant,
   mdiDragVertical,
   mdiHistory,
   mdiPencil,
@@ -614,6 +615,7 @@ export class SmartGroceriesCard extends LitElement {
         return html`<section
           class=${classMap({
             target: true,
+            "edited-section": true,
             draggable: canBeDragged,
             lifted: isDragged,
             "going-back": isDragged && !before,
@@ -625,6 +627,15 @@ export class SmartGroceriesCard extends LitElement {
           }}
         >
           <h2>${this._nameOf(section)}</h2>
+          ${
+            canBeDragged
+              ? html`<ha-svg-icon
+                  class="handle"
+                  aria-hidden="true"
+                  .path=${mdiDragHorizontalVariant}
+                ></ha-svg-icon>`
+              : nothing
+          }
         </section>`;
       },
     );
@@ -1546,7 +1557,25 @@ export class SmartGroceriesCard extends LitElement {
       position: relative;
     }
 
-    /* It keeps its place, so that letting go there puts it back. */
+    /* A drag icon at the end, shown also on touch screens, since that is what it is for. */
+    .edited-section {
+      align-items: center;
+      display: flex;
+    }
+
+    .edited-section h2 {
+      flex: 1;
+    }
+
+    .handle {
+      color: var(--secondary-text-color);
+      flex: none;
+      height: 24px;
+      padding-inline-end: var(--ha-space-4, 16px);
+      width: 24px;
+    }
+
+    /* It keeps a place among the others, which is where it would land. */
     section.lifted {
       inset-inline: auto;
       position: relative;
