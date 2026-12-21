@@ -32,13 +32,17 @@ interface Lift<T> extends Press<T> {
 }
 
 /**
- * Lets something be dragged to a section by pressing and holding its row: an item to
- * another section, or a section to another place. With a mouse, pressing and moving
- * is enough.
+ * Lets something be dragged by pressing and holding its row: an item to another
+ * section, or a section to another place among the others. With a mouse, pressing and
+ * moving is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
- * while `dragged` is set, and must keep the row in the page until then. A section that
- * is dragged is never dropped on itself.
+ * while `dragged` is set, and must keep the row in the page until then.
+ *
+ * When reordering, the row is a section itself, and where it would land is the section
+ * it would go before: the first whose middle is below the finger. Not the one under
+ * the finger, since the card shows the others making room as it moves, which would
+ * put another one there. Sections with `data-fixed`, such as "Other", stay last.
  */
 export class Dragging<T> implements ReactiveController {
   private _pressed?: Press<T>;
@@ -54,6 +58,7 @@ export class Dragging<T> implements ReactiveController {
     private readonly _ownSection: (dragged: T) => string | undefined,
     /** Called when it is let go of. Without a section if it was not dropped. */
     private readonly _onEnd: (dragged: T, section?: string) => void,
+    private readonly _reordering = false,
   ) {
     _card.addController(this);
   }
@@ -183,18 +188,34 @@ export class Dragging<T> implements ReactiveController {
     const place = row.getBoundingClientRect().top - offset;
     this._lifted!.offset = y - grip - place;
     row.style.transform = `translateY(${this._lifted!.offset}px)`;
-    // For a finger only up and down matters, since it easily slips off the side of the
-    // card. A mouse that leaves the card means that the item should go back.
-    const under = this._sections().find((section) => {
-      const { top, bottom, left, right } = section.getBoundingClientRect();
-      const beside = pointerType === "mouse" && (x < left || x >= right);
-      return section !== row && top <= y && y < bottom && !beside;
-    });
-    const over = hasMoved ? under?.dataset.id : this._ownSection(dragged);
+    const over = hasMoved ? this._landing(row, x, y, pointerType) : this._ownSection(dragged);
     if (over !== this._over) {
       this._over = over;
       this._card.requestUpdate();
     }
+  }
+
+  /**
+   * Where it would land. For a finger only up and down matters, since it easily slips
+   * off the side of the card. A mouse that leaves the card means that it goes back.
+   */
+  private _landing(row: HTMLElement, x: number, y: number, pointerType: string) {
+    const sections = this._sections().filter((section) => section !== row);
+    const beside = (section: HTMLElement) => {
+      const { left, right } = section.getBoundingClientRect();
+      return pointerType === "mouse" && (x < left || x >= right);
+    };
+    if (this._reordering) {
+      if (sections.some(beside)) return undefined;
+      return sections.find((section) => {
+        const { top, bottom } = section.getBoundingClientRect();
+        return section.dataset.fixed !== undefined || (top + bottom) / 2 > y;
+      })?.dataset.id;
+    }
+    return sections.find((section) => {
+      const { top, bottom } = section.getBoundingClientRect();
+      return top <= y && y < bottom && !beside(section);
+    })?.dataset.id;
   }
 
   private _scrollNearEdges(now: number, before: number): void {
@@ -222,9 +243,10 @@ export class Dragging<T> implements ReactiveController {
 
     swallowClick(letGo);
     // A moved item lands in a section that should stay where it was dropped. Otherwise the
-    // item itself goes back to where it is shown now, under the finger.
+    // item itself goes back to where it is shown now, under the finger. A section that is
+    // reordered is already shown where it lands.
     const moved = section !== undefined && section !== this._ownSection(lifted.dragged);
-    const kept = moved
+    const kept = moved && !this._reordering
       ? this._sections().find(({ dataset }) => dataset.id === section)!
       : lifted.row;
     this._onEnd(lifted.dragged, section);

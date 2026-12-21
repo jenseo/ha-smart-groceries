@@ -110,6 +110,13 @@ function twoProducts(items: Item[]): Item[] {
   return second ? [first, second] : [];
 }
 
+/** The sections with one moved to before another. */
+function movedBefore(sections: Section[], moved: Section, before: string): Section[] {
+  const others = sections.filter(({ id }) => id !== moved.id);
+  const place = others.findIndex(({ id }) => id === before);
+  return [...others.slice(0, place), moved, ...others.slice(place)];
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -187,16 +194,27 @@ export class SmartGroceriesCard extends LitElement {
     },
   );
 
-  /** Headings in Edit sections, which take the place of the one they are dropped on. */
+  /**
+   * Headings in Edit sections, which go before another section, or last before "Other".
+   * Where it is now is before the section after it.
+   */
   private readonly _draggingSection = new Dragging<Section>(
     this,
-    (section) => section.id,
-    (section, target) => {
+    (section) => this._sectionAfter(section),
+    (section, before) => {
       const store = this._shownStore!;
       this._showLatestView();
-      if (target && target !== section.id) this._moveSection(section, target, store);
+      if (before && before !== this._sectionAfter(section)) {
+        this._moveSection(section, before, store);
+      }
     },
+    true,
   );
+
+  private _sectionAfter(section: Section): string {
+    const { sections } = this._shownStore!;
+    return sections[sections.findIndex(({ id }) => id === section.id) + 1].id;
+  }
 
   private get _shownStore(): Store | undefined {
     const view = this._view;
@@ -583,25 +601,33 @@ export class SmartGroceriesCard extends LitElement {
    */
   private _renderEditSections(store: Store) {
     const dragged = this._draggingSection.dragged;
-    const sections = store.sections.map((section) => {
-      const canBeDragged = section.id !== SECTION_OTHER;
-      const isDragged = dragged?.id === section.id;
-      return html`<section
-        class=${classMap({
-          target: true,
-          draggable: canBeDragged,
-          lifted: isDragged,
-          over: !!dragged && this._draggingSection.over === section.id,
-          "going-back": isDragged && !this._draggingSection.over,
-        })}
-        data-id=${section.id}
-        @pointerdown=${(event: PointerEvent) => {
-          if (canBeDragged) this._draggingSection.press(event, section);
-        }}
-      >
-        <h2>${this._nameOf(section)}</h2>
-      </section>`;
-    });
+    const before = this._draggingSection.over;
+    // While dragged, in the order it would land in, so that the others make room.
+    const shown = dragged && before ? movedBefore(store.sections, dragged, before) : store.sections;
+    // By id, so that the row that is dragged stays the same element when it moves.
+    const sections = repeat(
+      shown,
+      (section) => section.id,
+      (section) => {
+        const canBeDragged = section.id !== SECTION_OTHER;
+        const isDragged = dragged?.id === section.id;
+        return html`<section
+          class=${classMap({
+            target: true,
+            draggable: canBeDragged,
+            lifted: isDragged,
+            "going-back": isDragged && !before,
+          })}
+          data-id=${section.id}
+          ?data-fixed=${!canBeDragged}
+          @pointerdown=${(event: PointerEvent) => {
+            if (canBeDragged) this._draggingSection.press(event, section);
+          }}
+        >
+          <h2>${this._nameOf(section)}</h2>
+        </section>`;
+      },
+    );
     return html`${sections}
       <div class="add">
         <ha-input
@@ -1180,22 +1206,9 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  /**
-   * Put a section in the place of another, and the sections between one step closer.
-   * Shown at once, and back as it was if it fails.
-   */
-  private async _moveSection(section: Section, target: string, store: Store): Promise<void> {
-    const ids = store.sections.map(({ id }) => id);
-    const to = ids.indexOf(target);
-    // "Other" is always last, so a section dropped on it goes last before it.
-    const before =
-      to < ids.indexOf(section.id) ? target : (ids[to + 1] ?? SECTION_OTHER);
-    const others = store.sections.filter(({ id }) => id !== section.id);
-    const place = others.findIndex(({ id }) => id === before);
-    this._showStore({
-      ...store,
-      sections: [...others.slice(0, place), section, ...others.slice(place)],
-    });
+  /** Put a section before another one. Shown at once, and back as it was if it fails. */
+  private async _moveSection(section: Section, before: string, store: Store): Promise<void> {
+    this._showStore({ ...store, sections: movedBefore(store.sections, section, before) });
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/move_section",

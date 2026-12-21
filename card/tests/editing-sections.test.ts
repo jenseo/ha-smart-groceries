@@ -60,7 +60,37 @@ test.describe("dragging a heading", () => {
     { ...request, section, before },
   ];
 
-  test("a heading that is pressed and held takes the place of the one it is dropped on", async ({
+  test("the others make room while a heading is dragged, so that the gap is where it lands", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Dairy"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Bakery"));
+    await finger.moveBy(-10);
+
+    await expect(page.getByRole("heading")).toHaveText([
+      "Fruit and vegetables",
+      "Dairy",
+      "Bakery",
+      "Other",
+    ]);
+    await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.moveBy(-10);
+    await expect(page.getByRole("heading")).toHaveText([
+      "Dairy",
+      "Fruit and vegetables",
+      "Bakery",
+      "Other",
+    ]);
+    expect(await dashboard.asked()).toEqual([]);
+  });
+
+  test("a heading that is pressed and held goes where it is let go", async ({
     dashboard,
     page,
   }) => {
@@ -71,6 +101,7 @@ test.describe("dragging a heading", () => {
     await finger.press(heading(page, "Dairy"));
     await finger.hold();
     await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.moveBy(-10);
     await finger.release();
 
     await expect.poll(() => dashboard.asked()).toEqual([movedBefore("dairy", "produce")]);
@@ -82,7 +113,7 @@ test.describe("dragging a heading", () => {
     ]);
   });
 
-  test("dropped further down, it goes after the one it is dropped on", async ({
+  test("past the middle of the headings below, it goes after them, but never after Other", async ({
     dashboard,
     page,
   }) => {
@@ -93,10 +124,12 @@ test.describe("dragging a heading", () => {
     await finger.press(heading(page, "Fruit and vegetables"));
     await finger.hold();
     await finger.moveTo(heading(page, "Bakery"));
+    await finger.moveBy(10);
     await finger.release();
     await finger.press(heading(page, "Bakery"));
     await finger.hold();
     await finger.moveTo(heading(page, "Other"));
+    await finger.moveBy(30);
     await finger.release();
 
     await expect
@@ -144,6 +177,7 @@ test.describe("dragging a heading", () => {
     await finger.press(heading(page, "Dairy"));
     await finger.hold();
     await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.moveBy(-10);
     await finger.release();
 
     await expect.poll(() => dashboard.get("messages")).toEqual(["Gone"]);
