@@ -84,7 +84,26 @@ test("administrators get the store menu also with only one store", async ({
 
   await page.getByRole("button", { name: "Corner Shop" }).tap();
 
-  await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Add store"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Corner Shop",
+    "Edit stores",
+    "Add store",
+  ]);
+});
+
+test("administrators can edit the stores from the store menu", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Edit stores" }).tap();
+
+  await expect
+    .poll(() => page.evaluate(() => location.pathname))
+    .toBe("/config/integrations/integration/smart_groceries");
+  expect(await dashboard.asked()).toEqual([]);
 });
 
 test.describe("for those who cannot open the setup screens", () => {

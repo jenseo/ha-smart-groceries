@@ -84,8 +84,9 @@ update, otherwise the old version keeps running. A repair under
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
 Stores are shared by all your lists, so any to-do list can be sorted for any
-store. Select a store to change its name or sections later. The card follows
-the new order at once.
+store. Select a store to change its name or sections later. Administrators
+get there from **Edit stores** in the card's store menu. The card follows the
+new order at once.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="280">
 

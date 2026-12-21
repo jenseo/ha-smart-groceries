@@ -10,6 +10,7 @@ import {
   mdiDotsVertical,
   mdiDragVertical,
   mdiHistory,
+  mdiPencil,
   mdiPlus,
   mdiSort,
   mdiStoreOutline,
@@ -291,7 +292,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderHeader(view: ListView, store: Store) {
-    // Administrators always get the menu, so that they can add another store.
+    // Administrators always get the menu, so that they can edit the stores or add one.
     const canAddStore = !!this.hass?.user?.is_admin;
     return html`<header>
       ${
@@ -301,7 +302,7 @@ export class SmartGroceriesCard extends LitElement {
                 event: CustomEvent<{ item: HTMLElement & { value: string } }>,
               ) => {
                 const chosen = event.detail.item;
-                if (chosen.dataset.action === "add-store") openSetupScreens();
+                if (chosen.dataset.action === "setup") openSetupScreens();
                 else this._useStore(chosen.value);
               }}
             >
@@ -324,10 +325,14 @@ export class SmartGroceriesCard extends LitElement {
               )}
               ${
                 canAddStore
-                  ? html`<ha-dropdown-item data-action="add-store">
-                      <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                      ${this._texts.add_store}
-                    </ha-dropdown-item>`
+                  ? html`<ha-dropdown-item data-action="setup">
+                        <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
+                        ${this._texts.edit_stores}
+                      </ha-dropdown-item>
+                      <ha-dropdown-item data-action="setup">
+                        <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
+                        ${this._texts.add_store}
+                      </ha-dropdown-item>`
                   : nothing
               }
             </ha-dropdown>`

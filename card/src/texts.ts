@@ -45,6 +45,7 @@ const en = {
   not_available: "The list is not available right now.",
   no_stores: "Add a store to see the items by section.",
   add_store: "Add store",
+  edit_stores: "Edit stores",
   choose_list: "Choose a to-do list",
   no_connection: "There is no connection to Home Assistant.",
 };
@@ -97,6 +98,7 @@ const sv: typeof en = {
   not_available: "Listan är inte tillgänglig just nu.",
   no_stores: "Lägg till en butik för att se varorna efter avdelning.",
   add_store: "Lägg till butik",
+  edit_stores: "Redigera butiker",
   choose_list: "Välj en att göra-lista",
   no_connection: "Det finns ingen anslutning till Home Assistant.",
 };
