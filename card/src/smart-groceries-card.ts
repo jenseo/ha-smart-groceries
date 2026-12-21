@@ -989,12 +989,33 @@ export class SmartGroceriesCard extends LitElement {
     this._toggling = new Set(this._toggling).add(item.uid);
     try {
       if (item.completed) await this._add(item.summary, undefined, item.uid);
-      else await this._callTodo("update_item", { item: item.uid, status: "completed" });
+      else if (await this._callTodo("update_item", { item: item.uid, status: "completed" })) {
+        this._notifyCheckedOff(item);
+      }
     } finally {
       const toggling = new Set(this._toggling);
       toggling.delete(item.uid);
       this._toggling = toggling;
     }
+  }
+
+  /**
+   * Say what was checked off, with Undo, since a wrong tap sends it to a group that can
+   * hold hundreds. Undo puts it back as it was. Any older checked-off item of the product
+   * that went meanwhile is not missed, as the product is then left to buy.
+   */
+  private _notifyCheckedOff(item: Item): void {
+    this._notify({
+      // The next one replaces this, so that Undo is always about the last item.
+      id: "smart-groceries-checked-off",
+      message: this._texts.checked_off_item(item.summary),
+      // Short, since it comes after every item checked off in the store.
+      duration: 5000,
+      action: {
+        text: this._texts.undo,
+        action: () => this._callTodo("update_item", { item: item.uid, status: "needs_action" }),
+      },
+    });
   }
 
   /** Sort the list for a store, which then is the one that is shown. */
@@ -1422,13 +1443,16 @@ export class SmartGroceriesCard extends LitElement {
     if (confirmed) await this._callTodo("remove_completed_items");
   }
 
-  private async _callTodo(action: string, data: object = {}): Promise<void> {
+  /** Returns whether it worked. */
+  private async _callTodo(action: string, data: object = {}): Promise<boolean> {
     try {
       await this.hass!.callService("todo", action, data, {
         entity_id: this._config!.entity,
       });
+      return true;
     } catch {
       // Home Assistant has already shown what went wrong.
+      return false;
     }
   }
 

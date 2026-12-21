@@ -18,6 +18,45 @@ test("the checkbox checks an item off", async ({ dashboard, page }) => {
   await expect.poll(() => dashboard.asked()).toEqual([checkedOff("apples", "completed")]);
 });
 
+test("checking an item off can be undone, so that a wrong tap is easy to put right", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["apples checked off"]);
+  // Short, since it comes after every item checked off in the store.
+  expect(await dashboard.get("notification")).toMatchObject({
+    duration: 5000,
+    action: { text: "Undo" },
+  });
+
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  // Back where it was, and not added like an item brought back from the group.
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([checkedOff("apples", "completed"), checkedOff("apples", "needs_action")]);
+});
+
+test("only the last item checked off can be undone", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toHaveLength(1);
+  const first = await dashboard.get("notification");
+  await page.getByRole("checkbox", { name: "milk" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toHaveLength(2);
+
+  // The same message, so that the second replaces the first.
+  expect((await dashboard.get("notification")).id).toBe(first.id);
+  await page.evaluate(() => (window as any).notification.action.action());
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual(checkedOff("milk", "needs_action"));
+});
+
 test("a large area around the checkbox checks an item off too", async ({
   dashboard,
   page,
@@ -57,6 +96,8 @@ test("an item that could not be checked off is not shown as checked off", async 
 
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
   await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+  // Nothing to undo.
+  expect(await dashboard.get("messages")).toEqual([]);
 });
 
 test("items cannot be checked off if the list does not allow it", async ({
