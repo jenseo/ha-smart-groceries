@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from bisect import bisect_left
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
@@ -307,18 +308,67 @@ async def _async_reorder(
     entity: TodoListEntity, current: list[TodoItem], wanted: list[TodoItem]
 ) -> None:
     """
-    Move items from the current order to the wanted order.
+    Move items from the current order to the wanted order, in the fewest moves.
 
-    Checked-off items have the same place in both, and are never moved. Items that
-    already come after the right item are left alone.
+    Checked-off items have the same place in both, and are never moved. The longest
+    run of items that is already in order stays, and each other item is moved after
+    the item that comes before it.
     """
-    uids = [item.uid for item in current]
+    staying = _already_in_order(current, wanted)
     previous = None
     for item in wanted:
-        if is_left_to_buy(item):
-            index = uids.index(item.uid)
-            if previous != (uids[index - 1] if index else None):
-                await entity.async_move_todo_item(item.uid, previous)
-                uids.remove(item.uid)
-                uids.insert(uids.index(previous) + 1 if previous else 0, item.uid)
+        if item.uid not in staying:
+            await entity.async_move_todo_item(item.uid, previous)
         previous = item.uid
+
+
+def _already_in_order(current: list[TodoItem], wanted: list[TodoItem]) -> set[str]:
+    """
+    Return the most items that can stay where they are.
+
+    Those are the checked-off items, and items left to buy that are in the same order
+    and between the same checked-off items in both.
+    """
+    place = {
+        item.uid: (checked_off_before, index)
+        for index, (item, checked_off_before) in enumerate(
+            zip(current, _checked_off_before(current), strict=True)
+        )
+    }
+    candidates = [
+        (item.uid, place[item.uid][1])
+        for item, checked_off_before in zip(
+            wanted, _checked_off_before(wanted), strict=True
+        )
+        if is_left_to_buy(item) and place[item.uid][0] == checked_off_before
+    ]
+    # Longest increasing run of current places, in wanted order.
+    ends: list[int] = []
+    end_at: list[int] = []
+    before: list[int | None] = []
+    for position, (_uid, index) in enumerate(candidates):
+        length = bisect_left(ends, index)
+        before.append(end_at[length - 1] if length else None)
+        if length == len(ends):
+            ends.append(index)
+            end_at.append(position)
+        else:
+            ends[length] = index
+            end_at[length] = position
+    staying = {item.uid for item in current if not is_left_to_buy(item)}
+    position = end_at[-1] if end_at else None
+    while position is not None:
+        staying.add(candidates[position][0])
+        position = before[position]
+    return staying
+
+
+def _checked_off_before(items: list[TodoItem]) -> list[int]:
+    """Return how many checked-off items come before each item."""
+    counts = []
+    checked_off = 0
+    for item in items:
+        counts.append(checked_off)
+        if not is_left_to_buy(item):
+            checked_off += 1
+    return counts
