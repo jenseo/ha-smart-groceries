@@ -48,6 +48,18 @@ async def async_names_of_other(hass: HomeAssistant) -> set[str]:
     return {await async_name_of_other(hass, language) for language in LANGUAGES}
 
 
+def mistake_in_section_names(names: list[str], names_of_other: set[str]) -> str | None:
+    """Return what is wrong with a store's section names, if anything."""
+    folded = [name.casefold() for name in names]
+    if not all(folded):
+        return "section_name_empty"
+    if len(set(folded)) < len(folded):
+        return "section_name_repeated"
+    if {other.casefold() for other in names_of_other} & set(folded):
+        return "section_name_other"
+    return None
+
+
 async def _async_names(hass: HomeAssistant, language: str) -> dict[str, str]:
     """Return the names of common sections and "Other" by key."""
     names = await async_get_translations(hass, language, "selector", [DOMAIN])

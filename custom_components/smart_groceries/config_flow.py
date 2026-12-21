@@ -36,7 +36,11 @@ from .const import (
     SUBENTRY_STORE,
 )
 from .person import async_language_of_person
-from .sections import async_names_of_other, async_suggested_sections
+from .sections import (
+    async_names_of_other,
+    async_suggested_sections,
+    mistake_in_section_names,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
@@ -274,17 +278,14 @@ def _find_mistakes(
 ) -> dict[str, str]:
     """Return what has to be corrected, by field."""
     errors = {}
-    names = [section[CONF_NAME].casefold() for section in sections]
     if not name:
         errors[CONF_NAME] = "store_name_empty"
     elif name.casefold() in (store.title.casefold() for store in other_stores):
         errors[CONF_NAME] = "store_name_in_use"
-    if not all(names):
-        errors[CONF_SECTIONS] = "section_name_empty"
-    elif len(set(names)) < len(names):
-        errors[CONF_SECTIONS] = "section_name_repeated"
-    elif {other.casefold() for other in names_of_other} & set(names):
-        errors[CONF_SECTIONS] = "section_name_other"
+    if mistake := mistake_in_section_names(
+        [section[CONF_NAME] for section in sections], names_of_other
+    ):
+        errors[CONF_SECTIONS] = mistake
     return errors
 
 

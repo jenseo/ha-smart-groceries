@@ -83,6 +83,15 @@
     "not_linked": {
       "message": "{spelling} is not linked to another product."
     },
+    "section_name_empty": {
+      "message": "Every section needs a name. Name or remove the empty ones."
+    },
+    "section_name_other": {
+      "message": "\"Other\" is always last in every store. Remove it or choose another name."
+    },
+    "section_name_repeated": {
+      "message": "Two sections have the same name. Rename or remove one of them."
+    },
     "section_not_found": {
       "message": "{store} has no section named {section}. Choose one of these: {sections}."
     },
