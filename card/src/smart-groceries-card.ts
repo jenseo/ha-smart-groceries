@@ -199,7 +199,8 @@ export class SmartGroceriesCard extends LitElement {
   );
 
   private get _shownStore(): Store | undefined {
-    const view = this._view as ListView;
+    const view = this._view;
+    if (!view || view === "not_available") return undefined;
     return view.stores.find(({ id }) => id === view.store);
   }
 
@@ -252,6 +253,8 @@ export class SmartGroceriesCard extends LitElement {
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
+    // Not back unasked when a store is added again.
+    if (this._editingSections && !this._shownStore) this._editingSections = false;
   }
 
   protected updated(): void {
@@ -284,6 +287,7 @@ export class SmartGroceriesCard extends LitElement {
     this._stopFollowing = undefined;
     this._dragging.cancel();
     this._draggingSection.cancel();
+    this._editingSections = false;
     this._view = this._latestView = undefined;
   }
 
@@ -305,7 +309,7 @@ export class SmartGroceriesCard extends LitElement {
     const checkedOff = this._checkedOffOpen
       ? view.items.filter((item) => item.completed)
       : [];
-    const store = view.stores.find(({ id }) => id === view.store);
+    const store = this._shownStore;
     this._twoProducts = twoProducts(view.items);
     return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
@@ -626,30 +630,18 @@ export class SmartGroceriesCard extends LitElement {
     const name = field.value.trim();
     if (!name) return;
     field.value = "";
-    const request = { entity_id: this._config!.entity, store: store.id };
-    try {
-      const { section, before } = await this.hass!.callWS<
-        Pick<Undo, "before"> & { section: string }
-      >({ type: "smart_groceries/list/add_section", ...request, name });
-      this._notify({
-        id: "smart-groceries-section-added",
-        message: this._texts.section_added(name, store.name),
-        duration: 8000,
-        action: {
-          text: this._texts.undo,
-          action: () =>
-            this._undo({
-              type: "smart_groceries/list/undo_add_section",
-              ...request,
-              section,
-              before,
-            }),
-        },
-      });
-    } catch (error) {
+    const undo = await this._sendNewSection(name, store);
+    if (!undo) {
+      // Unless something new has been typed meanwhile.
       if (!field.value) field.value = name;
-      await this._explain(error as HomeAssistantError);
+      return;
     }
+    this._notify({
+      id: "smart-groceries-section-added",
+      message: this._texts.section_added(name, store.name),
+      duration: 8000,
+      action: { text: this._texts.undo, action: undo },
+    });
   }
 
   /** Until the store is taught a first section, where the items it does not know are. */
@@ -1152,6 +1144,19 @@ export class SmartGroceriesCard extends LitElement {
     });
     const name = typed?.trim();
     if (!name) return;
+    const undo = await this._sendNewSection(name, store, item);
+    if (undo) this._notifyMoved(item, name, store, undo);
+  }
+
+  /**
+   * Add a section last in a store, before "Other", with an item to move there if any.
+   * Returns what undoes it, or nothing if it failed, which is explained.
+   */
+  private async _sendNewSection(
+    name: string,
+    store: Store,
+    item?: Item,
+  ): Promise<(() => Promise<void>) | undefined> {
     const request = { entity_id: this._config!.entity, store: store.id };
     try {
       const { section, before } = await this.hass!.callWS<
@@ -1159,19 +1164,19 @@ export class SmartGroceriesCard extends LitElement {
       >({
         type: "smart_groceries/list/add_section",
         ...request,
-        item: item.summary,
+        ...(item ? { item: item.summary } : {}),
         name,
       });
-      this._notifyMoved(item, name, store, () =>
+      return () =>
         this._undo({
           type: "smart_groceries/list/undo_add_section",
           ...request,
           section,
           before,
-        }),
-      );
+        });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
+      return undefined;
     }
   }
 

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, view, type Item } from "./card";
+import { expect, test, view, withoutStores, type Item } from "./card";
 import { Finger } from "./finger";
 
 const items: Item[] = [
@@ -225,4 +225,16 @@ test("a section that cannot be added is explained, and its name stays in the fie
 
   await expect.poll(() => dashboard.get("messages")).toEqual(["Repeated"]);
   await expect(field).toHaveValue("Dairy");
+});
+
+test("Edit sections ends when there is no store to edit", async ({ dashboard, page }) => {
+  await dashboard.show(view(items));
+  await editSections(page);
+
+  await dashboard.send(view(items.map((item) => ({ ...item, section: null })), withoutStores));
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await dashboard.send(view(items));
+
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
 });

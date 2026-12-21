@@ -37,8 +37,8 @@ interface Lift<T> extends Press<T> {
  * is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
- * while `dragged` is set, and must keep the row in the page until then. A row that is
- * a section itself is never dropped on.
+ * while `dragged` is set, and must keep the row in the page until then. A section that
+ * is dragged is never dropped on itself.
  */
 export class Dragging<T> implements ReactiveController {
   private _pressed?: Press<T>;

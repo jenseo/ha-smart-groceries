@@ -220,7 +220,7 @@ async def _async_add_section(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Add a section last in a store, and move an item there, as moving it would."""
+    """Add a section last in a store, and move an item there if given."""
     _check_may_change(connection, msg)
     store = _find_store(hass, msg[ATTR_STORE])
     name = msg[CONF_NAME].strip()
@@ -234,7 +234,7 @@ async def _async_add_section(
     section_id = ulid_now()
     _save_sections(hass, store, [*sections, {CONF_ID: section_id, CONF_NAME: name}])
     before = {}
-    # An empty section changes nothing in the list's order, so it is only sorted then.
+    # Only an item moved there changes the list's order. An empty section does not.
     if ATTR_ITEM in msg:
         entity = find_list(hass, msg[CONF_ENTITY_ID])
         before = await async_remember_correction(
