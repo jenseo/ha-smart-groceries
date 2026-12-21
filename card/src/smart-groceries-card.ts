@@ -1001,8 +1001,10 @@ export class SmartGroceriesCard extends LitElement {
 
   /**
    * Say what was checked off, with Undo, since a wrong tap sends it to a group that can
-   * hold hundreds. Undo puts it back as it was. Any older checked-off item of the product
-   * that went meanwhile is not missed, as the product is then left to buy.
+   * hold hundreds. Undo brings it back as unchecking it would, but beside any other
+   * amount of the product left to buy, as it was. The item checked off is then already
+   * gone, as a duplicate. An older checked-off item of the product that was removed is
+   * not missed, since the product is left to buy again.
    */
   private _notifyCheckedOff(item: Item): void {
     this._notify({
@@ -1013,7 +1015,8 @@ export class SmartGroceriesCard extends LitElement {
       duration: 5000,
       action: {
         text: this._texts.undo,
-        action: () => this._callTodo("update_item", { item: item.uid, status: "needs_action" }),
+        action: () =>
+          this._keepFocus(item, this._add(item.summary, { add_too: true }, item.uid).then()),
       },
     });
   }

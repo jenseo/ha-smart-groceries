@@ -18,6 +18,17 @@ test("the checkbox checks an item off", async ({ dashboard, page }) => {
   await expect.poll(() => dashboard.asked()).toEqual([checkedOff("apples", "completed")]);
 });
 
+const undone = (item: string) => [
+  "smart_groceries/list/add_item",
+  {
+    entity_id: "todo.groceries",
+    store: "shop",
+    item,
+    add_too: true,
+    uncheck: `uid-${item}`,
+  },
+];
+
 test("checking an item off can be undone, so that a wrong tap is easy to put right", async ({
   dashboard,
   page,
@@ -32,12 +43,16 @@ test("checking an item off can be undone, so that a wrong tap is easy to put rig
     action: { text: "Undo" },
   });
 
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
   await page.evaluate(() => (window as any).notification.action.action());
 
-  // Back where it was, and not added like an item brought back from the group.
+  // Brought back as it was. If another amount of it is left to buy, the item checked off
+  // is gone at once, as a duplicate, so it is added beside that again, as it was.
   await expect
-    .poll(() => dashboard.asked())
-    .toEqual([checkedOff("apples", "completed"), checkedOff("apples", "needs_action")]);
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual(undone("apples"));
 });
 
 test("only the last item checked off can be undone", async ({ dashboard, page }) => {
@@ -54,7 +69,7 @@ test("only the last item checked off can be undone", async ({ dashboard, page })
   await page.evaluate(() => (window as any).notification.action.action());
   await expect
     .poll(async () => (await dashboard.asked()).at(-1))
-    .toEqual(checkedOff("milk", "needs_action"));
+    .toEqual(undone("milk"));
 });
 
 test("a large area around the checkbox checks an item off too", async ({
