@@ -109,6 +109,29 @@ test.describe("dragging a heading", () => {
     expect(await dashboard.asked()).toEqual([]);
   });
 
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`the others glide to their new place, unless motion is reduced (${reducedMotion})`, async ({
+      dashboard,
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await dashboard.show(view(items));
+      await editSections(page);
+      const finger = new Finger(page);
+
+      await finger.press(page.getByRole("heading", { name: "Dairy" }));
+      await finger.hold();
+      await finger.moveTo(heading(page, "Bakery"));
+      await finger.moveBy(-10);
+      await expect(page.getByRole("heading").nth(2)).toHaveText("Bakery");
+
+      const gliding = await heading(page, "Bakery").evaluate(
+        (element) => element.getAnimations().length,
+      );
+      expect(gliding).toBe(reducedMotion === "reduce" ? 0 : 1);
+    });
+  }
+
   test("the spot where the heading would land is outlined and filled, and it floats above", async ({
     dashboard,
     page,

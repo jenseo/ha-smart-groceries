@@ -268,7 +268,16 @@ export class SmartGroceriesCard extends LitElement {
     this._stopFollowingList();
   }
 
+  /** Where each heading in Edit sections was before the card is drawn again, by id. */
+  private _headingTops = new Map<string, number>();
+
   protected willUpdate(): void {
+    this._headingTops = new Map(
+      this._editedSections().map((section) => [
+        section.dataset.id!,
+        section.getBoundingClientRect().top,
+      ]),
+    );
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
@@ -277,6 +286,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   protected updated(): void {
+    this._glideHeadings();
     // The checked-off items are only sent while their group is open. Until they come, or
     // go, the list stays as it is.
     const switching =
@@ -299,6 +309,31 @@ export class SmartGroceriesCard extends LitElement {
         this._showLatestView();
       },
     );
+  }
+
+  private _editedSections(): HTMLElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".edit-sections section")];
+  }
+
+  /**
+   * Let headings in Edit sections glide to a new place rather than jump, such as when
+   * they make room for one that is dragged. Not the one that is dragged, which follows
+   * the finger.
+   */
+  private _glideHeadings(): void {
+    if (!this._headingTops.size || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    for (const section of this._editedSections()) {
+      const before = this._headingTops.get(section.dataset.id!);
+      if (before === undefined || section.querySelector(".lifted")) continue;
+      const distance = before - section.getBoundingClientRect().top;
+      if (Math.abs(distance) < 1) continue;
+      section.animate(
+        [{ transform: `translateY(${distance}px)` }, { transform: "translateY(0)" }],
+        { duration: 150, easing: "ease-out" },
+      );
+    }
   }
 
   private _stopFollowingList(): void {
