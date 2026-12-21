@@ -21,7 +21,7 @@ list is also quicker to scan.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
   in its menu, and it is remembered for that store. Next time it goes straight
   there.
-- **AI if you want it.** Press **Suggest sections**, and an AI you have
+- **AI if you want it.** Press **Sort with AI**, and an AI you have
   connected to Home Assistant places the items the store does not know yet.
   It is only asked when you press the button.
 - **No duplicates.** Milk is not added twice, and duplicates that come in
@@ -84,8 +84,9 @@ update, otherwise the old version keeps running. A repair under
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
 Stores are shared by all your lists, so any to-do list can be sorted for any
-store. Select a store to change its name or sections later. The card follows
-the new order at once.
+store. Select a store to change its name or sections later. Administrators
+get there from **Edit stores** in the card's store menu. The card follows the
+new order at once.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="280">
 
@@ -208,13 +209,13 @@ OpenAI, Google or a local Ollama. To turn it on:
 1. Add the provider's integration in Home Assistant, and an AI Task to it.
 2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
 
-The AI is only asked when someone presses **Suggest sections** in the card, or
-uses the `smart_groceries.suggest_sections` action. The button is only shown
-while the list has products that the store does not know and that the AI has not
-been asked about. The answers are remembered, so each product is normally only
+The AI is only asked when someone presses **Sort with AI** in the card, or
+uses the `smart_groceries.suggest_sections` action. The sort button only says
+this while the list has products that the store does not know and that the AI
+has not been asked about. Otherwise it sorts without AI. The answers are remembered, so each product is normally only
 asked about once per store.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Suggest sections, they move to their sections" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Sort with AI, they move to their sections" width="280">
 
 The provider is sent the store's name, its sections, and the text of the items
 with those products. The AI only chooses among the store's sections. It never
