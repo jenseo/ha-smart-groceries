@@ -6,6 +6,9 @@ export interface Section {
   name?: string;
 }
 
+/** The id of "Other", which every store ends with. */
+export const SECTION_OTHER = "other";
+
 export interface Store {
   id: string;
   name: string;

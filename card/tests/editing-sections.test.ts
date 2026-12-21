@@ -1,0 +1,228 @@
+import type { Page } from "@playwright/test";
+import { expect, test, view, type Item } from "./card";
+import { Finger } from "./finger";
+
+const items: Item[] = [
+  { summary: "apples", section: "produce" },
+  { summary: "milk", section: "dairy" },
+];
+const request = { entity_id: "todo.groceries", store: "shop" };
+const oneStore = (shown = view(items)) => ({ ...shown, stores: [shown.stores[0]] });
+
+async function editSections(page: Page) {
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Edit sections" }).tap();
+}
+
+test("everyone gets Edit sections in the store menu, also with one store", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(oneStore(), { user: { is_admin: false } });
+
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+
+  await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Edit sections"]);
+});
+
+test("Edit sections shows the headings of all sections, until Done", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+
+  await editSections(page);
+
+  await expect(page.getByRole("heading")).toHaveText([
+    "Fruit and vegetables",
+    "Bakery",
+    "Dairy",
+    "Other",
+  ]);
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByPlaceholder("Add item")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Done" }).tap();
+
+  await expect(page.getByRole("heading")).toHaveText(["Fruit and vegetables", "Dairy"]);
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+});
+
+test.describe("dragging a heading", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install();
+  });
+
+  const heading = (page: Page, name: string) =>
+    page.locator("section").filter({ has: page.getByRole("heading", { name }) });
+  const movedBefore = (section: string, before: string) => [
+    "smart_groceries/list/move_section",
+    { ...request, section, before },
+  ];
+
+  test("a heading that is pressed and held takes the place of the one it is dropped on", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Dairy"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.release();
+
+    await expect.poll(() => dashboard.asked()).toEqual([movedBefore("dairy", "produce")]);
+    await expect(page.getByRole("heading")).toHaveText([
+      "Dairy",
+      "Fruit and vegetables",
+      "Bakery",
+      "Other",
+    ]);
+  });
+
+  test("dropped further down, it goes after the one it is dropped on", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Fruit and vegetables"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Bakery"));
+    await finger.release();
+    await finger.press(heading(page, "Bakery"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Other"));
+    await finger.release();
+
+    await expect
+      .poll(() => dashboard.asked())
+      .toEqual([movedBefore("produce", "dairy"), movedBefore("bakery", "other")]);
+  });
+
+  test("Other cannot be moved", async ({ dashboard, page }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Other"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Bakery"));
+    await finger.release();
+
+    await expect(page.locator(".lifted")).toHaveCount(0);
+    expect(await dashboard.asked()).toEqual([]);
+  });
+
+  test("dropped where it was, nothing changes", async ({ dashboard, page }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Bakery"));
+    await finger.hold();
+    await finger.moveBy(30);
+    await finger.moveBy(-30);
+    await finger.release();
+
+    expect(await dashboard.asked()).toEqual([]);
+  });
+
+  test("a problem with moving is explained, and the order goes back", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.fail("smart_groceries/list/move_section", { message: "Gone" });
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(heading(page, "Dairy"));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.release();
+
+    await expect.poll(() => dashboard.get("messages")).toEqual(["Gone"]);
+    await expect(page.getByRole("heading")).toHaveText([
+      "Fruit and vegetables",
+      "Bakery",
+      "Dairy",
+      "Other",
+    ]);
+  });
+});
+
+test("a field at the bottom adds a section, last before Other, with Undo", async ({
+  dashboard,
+  page,
+}) => {
+  const shown = view(items);
+  const [shop, market] = shown.stores;
+  const added = view(items, {
+    stores: [
+      {
+        ...shop,
+        sections: [...shop.sections.slice(0, 3), { id: "fridge", name: "Fridge" }, { id: "other" }],
+      },
+      market,
+    ],
+  });
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_section": { section: "fridge", before: {} },
+  });
+  await dashboard.set("changes", {
+    "smart_groceries/list/add_section": added,
+    "smart_groceries/list/undo_add_section": shown,
+  });
+  await dashboard.show(shown);
+  await editSections(page);
+
+  const field = page.getByPlaceholder("New section");
+  await field.fill(" Fridge ");
+  await field.press("Enter");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([["smart_groceries/list/add_section", { ...request, name: "Fridge" }]]);
+  await expect(page.getByRole("heading")).toHaveText([
+    "Fruit and vegetables",
+    "Bakery",
+    "Dairy",
+    "Fridge",
+    "Other",
+  ]);
+  await expect(field).toHaveValue("");
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["Fridge is added to Corner Shop"]);
+
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual([
+      "smart_groceries/list/undo_add_section",
+      { ...request, section: "fridge", before: {} },
+    ]);
+  await expect(page.getByRole("heading")).toHaveCount(4);
+});
+
+test("a section that cannot be added is explained, and its name stays in the field", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.fail("smart_groceries/list/add_section", { message: "Repeated" });
+  await dashboard.show(view(items));
+  await editSections(page);
+
+  const field = page.getByPlaceholder("New section");
+  await field.fill("Dairy");
+  await field.press("Enter");
+
+  await expect.poll(() => dashboard.get("messages")).toEqual(["Repeated"]);
+  await expect(field).toHaveValue("Dairy");
+});

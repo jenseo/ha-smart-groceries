@@ -120,6 +120,11 @@ screen, press and hold the item first. It is remembered for that store, and
 If the store is missing a section, choose **New section…** last in **Move to**.
 It is added last in the store, before "Other", and the item goes there.
 
+To reorder the sections, or add one without an item, choose **Edit sections** in
+the store menu. Press and hold a heading to drag it to its place, and select
+**Done** when you are finished. Removing and renaming sections are in the setup
+screens.
+
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
 
 ### Add items
