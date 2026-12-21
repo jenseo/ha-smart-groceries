@@ -117,6 +117,9 @@ Drag an item to another section, or use **Move to** in its menu. On a touch
 screen, press and hold the item first. It is remembered for that store, and
 **Undo** puts it back.
 
+If the store is missing a section, choose **New section…** last in **Move to**.
+It is added last in the store, before "Other", and the item goes there.
+
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
 
 ### Add items

@@ -9,12 +9,13 @@ from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.components.todo import TodoItemStatus, TodoListEntity
 from homeassistant.components.todo.const import ATTR_ITEM
 from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
-from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_TYPE
+from homeassistant.const import CONF_ENTITY_ID, CONF_ID, CONF_NAME, CONF_TYPE
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util.ulid import ulid_now
 
 from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
 from .duplicates import async_remove_duplicates
@@ -37,7 +38,7 @@ from .lists import (
     section_of_item,
 )
 from .products import product_key
-from .sections import SECTION_OTHER
+from .sections import SECTION_OTHER, async_names_of_other, mistake_in_section_names
 from .services import NOT_EMPTY, async_add_item, async_link, async_unlink, similar_view
 from .storage import (
     DATA_KNOWLEDGE,
@@ -88,6 +89,8 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_use_store)
     websocket_api.async_register_command(hass, _async_move_item)
     websocket_api.async_register_command(hass, _async_undo_move)
+    websocket_api.async_register_command(hass, _async_add_section)
+    websocket_api.async_register_command(hass, _async_undo_add_section)
     websocket_api.async_register_command(hass, _async_add_item)
     websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
@@ -196,6 +199,78 @@ async def _async_undo_move(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
+    await _async_sort_for_current_or_shown(hass, entity, store)
+    connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/add_section",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEM): cv.string,
+        probatio.Required(CONF_NAME): str,
+    }
+)
+@websocket_api.async_response
+async def _async_add_section(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Add a section last in a store, and move an item there, as moving it would."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    name = msg[CONF_NAME].strip()
+    names_of_other = await async_names_of_other(hass)
+    # Read after waiting, so that a section another card just added is kept.
+    sections = store.data[CONF_SECTIONS]
+    if mistake := mistake_in_section_names(
+        [*(section[CONF_NAME] for section in sections), name], names_of_other
+    ):
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key=mistake)
+    section_id = ulid_now()
+    _save_sections(hass, store, [*sections, {CONF_ID: section_id, CONF_NAME: name}])
+    before = await async_remember_correction(
+        hass, store.subentry_id, product_key(msg[ATTR_ITEM]), section_id
+    )
+    await _async_sort_for_current_or_shown(hass, entity, store)
+    connection.send_result(
+        msg[CONF_ID], {ATTR_SECTION: section_id, ATTR_BEFORE: before}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/undo_add_section",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_SECTION): cv.string,
+        probatio.Required(ATTR_BEFORE): {cv.string: probatio.Any(None, cv.string)},
+    }
+)
+@websocket_api.async_response
+async def _async_undo_add_section(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Move the item back, remove the section again, and sort the list if possible."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    store = _find_store(hass, msg[ATTR_STORE])
+    await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
+    # Anything else placed in it meanwhile is forgotten, as when removed in the setup.
+    _save_sections(
+        hass,
+        store,
+        [
+            section
+            for section in store.data[CONF_SECTIONS]
+            if section[CONF_ID] != msg[ATTR_SECTION]
+        ],
+    )
     await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID])
 
@@ -367,6 +442,20 @@ def _find_store(hass: HomeAssistant, store_id: str) -> ConfigSubentry:
         return store
     raise ServiceValidationError(
         translation_domain=DOMAIN, translation_key="store_removed"
+    )
+
+
+def _save_sections(
+    hass: HomeAssistant, store: ConfigSubentry, sections: list[dict[str, str]]
+) -> None:
+    """Save a store's sections, as the setup screens do. Every card follows."""
+    entry = next(
+        entry
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+        if store.subentry_id in entry.subentries
+    )
+    hass.config_entries.async_update_subentry(
+        entry, store, data={**store.data, CONF_SECTIONS: sections}
     )
 
 

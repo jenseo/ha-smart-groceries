@@ -72,7 +72,7 @@ interface CardHelpers {
     dialog: {
       title: string;
       inputLabel: string;
-      defaultValue: string;
+      defaultValue?: string;
       confirmText: string;
       dismissText: string;
     },

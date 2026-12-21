@@ -743,8 +743,9 @@ export class SmartGroceriesCard extends LitElement {
    */
   private _renderMoveTo(item: Item, store: Store) {
     const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
-    const sections = this._menuOpenFor === item.uid ? store.sections : [own];
-    return sections.map(
+    const open = this._menuOpenFor === item.uid;
+    const sections = open ? store.sections : [own];
+    return html`${sections.map(
       (section) => html`
         <ha-dropdown-item
           slot="submenu"
@@ -755,7 +756,13 @@ export class SmartGroceriesCard extends LitElement {
           ${this._nameOf(section)}
         </ha-dropdown-item>
       `,
-    );
+    )}${
+      open
+        ? html`<ha-dropdown-item slot="submenu" data-action="new-section">
+            ${this._texts.new_section_menu}
+          </ha-dropdown-item>`
+        : nothing
+    }`;
   }
 
   /**
@@ -846,7 +853,9 @@ export class SmartGroceriesCard extends LitElement {
     } else if (action === "unlink") {
       await this._keepFocus(item, this._unlink(item.summary, store, item.same_as!));
     } else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
-    else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
+    else if (action === "new-section" && store) {
+      await this._keepFocus(item, this._addSection(item, store));
+    } else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
   }
 
   private get _field(): HTMLElement & { value: string } {
@@ -999,18 +1008,45 @@ export class SmartGroceriesCard extends LitElement {
         section,
       });
       const name = this._nameOf(store.sections.find(({ id }) => id === section)!);
-      this._notify({
-        // The next one replaces this, so that Undo is always about the last move.
-        id: "smart-groceries-moved",
-        message: this._texts.moved(item.summary, name, store.name),
-        duration: 8000,
-        action: {
-          text: this._texts.undo,
-          action: () => this._keepFocus(item, this._undoMove({ ...request, before })),
-        },
-      });
+      this._notifyMoved(item, name, store, () =>
+        this._undo({ type: "smart_groceries/list/undo_move", ...request, before }),
+      );
     } catch (error) {
       this._showLatestView();
+      await this._explain(error as HomeAssistantError);
+    }
+  }
+
+  /** Add a section last in a store, before "Other", and move an item there. */
+  private async _addSection(item: Item, store: Store): Promise<void> {
+    const helpers = await window.loadCardHelpers();
+    const typed = await helpers.showPromptDialog(this, {
+      title: this._texts.new_section_title,
+      inputLabel: this._texts.name_label,
+      confirmText: this._texts.add,
+      dismissText: this._texts.cancel,
+    });
+    const name = typed?.trim();
+    if (!name) return;
+    const request = { entity_id: this._config!.entity, store: store.id };
+    try {
+      const { section, before } = await this.hass!.callWS<
+        Pick<Undo, "before"> & { section: string }
+      >({
+        type: "smart_groceries/list/add_section",
+        ...request,
+        item: item.summary,
+        name,
+      });
+      this._notifyMoved(item, name, store, () =>
+        this._undo({
+          type: "smart_groceries/list/undo_add_section",
+          ...request,
+          section,
+          before,
+        }),
+      );
+    } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
   }
@@ -1083,9 +1119,23 @@ export class SmartGroceriesCard extends LitElement {
     };
   }
 
-  private async _undoMove(request: Undo): Promise<void> {
+  /** Say where an item goes from now on, with Undo, which keeps the focus at it. */
+  private _notifyMoved(item: Item, section: string, store: Store, undo: () => Promise<void>) {
+    this._notify({
+      // The next one replaces this, so that Undo is always about the last move.
+      id: "smart-groceries-moved",
+      message: this._texts.moved(item.summary, section, store.name),
+      duration: 8000,
+      action: { text: this._texts.undo, action: () => this._keepFocus(item, undo()) },
+    });
+  }
+
+  private async _undo({
+    type,
+    ...request
+  }: Undo & { type: string; section?: string }): Promise<void> {
     try {
-      await this.hass!.callWS({ type: "smart_groceries/list/undo_move", ...request });
+      await this.hass!.callWS({ type, ...request });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }

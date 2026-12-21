@@ -83,6 +83,15 @@
     "not_linked": {
       "message": "{spelling} är inte länkad till någon annan produkt."
     },
+    "section_name_empty": {
+      "message": "Alla avdelningar måste ha ett namn. Namnge eller ta bort de tomma."
+    },
+    "section_name_other": {
+      "message": "\"Övrigt\" finns alltid sist i varje butik. Ta bort den eller välj ett annat namn."
+    },
+    "section_name_repeated": {
+      "message": "Två avdelningar har samma namn. Byt namn på eller ta bort en av dem."
+    },
     "section_not_found": {
       "message": "{store} har ingen avdelning som heter {section}. Välj någon av dessa: {sections}."
     },
