@@ -2,7 +2,7 @@
 colorlog==6.12.0
 pytest-cov
 # Keep this on the same version as Home Assistant. It installs the matching one.
-pytest-homeassistant==2026.12.2
+pytest-homeassistant[bluetooth]==2026.12.2
 # The version in Home Assistant's own manifest for the frontend.
 home-assistant-frontend==20261125.5
 # Needed by the ai_task and local_todo integrations, which the tests use.
