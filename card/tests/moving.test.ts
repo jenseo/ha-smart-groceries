@@ -57,10 +57,88 @@ test("all sections can be chosen, also empty ones and Other", async ({
     "Bakery",
     "Dairy",
     "Other",
+    "New section…",
   ]);
   await expect(sections.and(page.locator("[aria-current=true]"))).toHaveText([
     "Fruit and vegetables",
   ]);
+});
+
+test("New section… adds a section and moves the item there", async ({
+  dashboard,
+  page,
+}) => {
+  const shown = view(items);
+  const [shop, market] = shown.stores;
+  const fridge = { id: "fridge", name: "Fridge" };
+  const added = view([items[0], { summary: "milk 2 l", section: "fridge" }], {
+    stores: [
+      { ...shop, sections: [...shop.sections.slice(0, 3), fridge, { id: "other" }] },
+      market,
+    ],
+  });
+  await dashboard.set("typed", " Fridge ");
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_section": { section: "fridge", before },
+  });
+  await dashboard.set("changes", {
+    "smart_groceries/list/add_section": added,
+    "smart_groceries/list/undo_add_section": view(items),
+  });
+  await dashboard.show(view(items));
+
+  await moveInMenu(dashboard, "milk 2 l", "New section…");
+
+  await expect
+    .poll(() => dashboard.asked())
+    .toEqual([
+      [
+        "smart_groceries/list/add_section",
+        { ...request, item: "milk 2 l", name: "Fridge" },
+      ],
+    ]);
+  await expect.poll(() => dashboard.sections()).toContainEqual(["Fridge", ["milk 2 l"]]);
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["milk 2 l goes under Fridge at Corner Shop from now on"]);
+
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  await expect
+    .poll(async () => (await dashboard.asked())[1])
+    .toEqual([
+      "smart_groceries/list/undo_add_section",
+      { ...request, section: "fridge", before },
+    ]);
+  await expect.poll(() => dashboard.sections()).toContainEqual(["Dairy", ["milk 2 l"]]);
+});
+
+for (const typed of [null, "  "]) {
+  test(`New section… changes nothing when the dialog gives ${JSON.stringify(typed)}`, async ({
+    dashboard,
+  }) => {
+    await dashboard.set("typed", typed);
+    await dashboard.show(view(items));
+
+    await moveInMenu(dashboard, "milk 2 l", "New section…");
+
+    await expect.poll(() => dashboard.get("dialog")).toMatchObject({
+      title: "New section",
+      inputLabel: "Name",
+    });
+    expect(await dashboard.asked()).toEqual([]);
+  });
+}
+
+test("a problem with a new section is explained", async ({ dashboard }) => {
+  await dashboard.set("typed", "Dairy");
+  await dashboard.fail("smart_groceries/list/add_section", { message: "Repeated" });
+  await dashboard.show(view(items));
+
+  await moveInMenu(dashboard, "milk 2 l", "New section…");
+
+  await expect.poll(() => dashboard.get("messages")).toEqual(["Repeated"]);
+  await expect.poll(() => dashboard.sections()).toContainEqual(["Dairy", ["milk 2 l"]]);
 });
 
 test("moving an item can be undone", async ({ dashboard, page }) => {

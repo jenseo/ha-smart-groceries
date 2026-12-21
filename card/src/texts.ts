@@ -19,6 +19,9 @@ const en = {
   name_label: "Name",
   delete: "Delete",
   move_to: "Move to",
+  new_section_item: "New section…",
+  new_section: "New section",
+  add: "Add",
   moved: (item: string, section: string, store: string) =>
     `${item} goes under ${section} at ${store} from now on`,
   drop_in: (section: string, store: string) => `To ${section} at ${store}`,
@@ -74,6 +77,9 @@ const sv: typeof en = {
   name_label: "Namn",
   delete: "Ta bort",
   move_to: "Flytta till",
+  new_section_item: "Ny avdelning…",
+  new_section: "Ny avdelning",
+  add: "Lägg till",
   moved: (item, section, store) =>
     `${item} hamnar under ${section} på ${store} från och med nu`,
   drop_in: (section, store) => `Till ${section} på ${store}`,
