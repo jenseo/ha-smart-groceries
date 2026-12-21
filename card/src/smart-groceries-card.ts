@@ -131,10 +131,15 @@ export class SmartGroceriesCard extends LitElement {
   /** What the integration told last. Not shown until an item that is dragged is dropped. */
   private _latestView?: ListView | "not_available";
 
-  @state() private _switching = false;
+  /** The store that the list is sorted for or switched to. The list waits meanwhile. */
+  @state() private _switching?: string;
 
   /** While the AI is asked, the list waits, so that nothing changes under it. */
   @state() private _suggesting = false;
+
+  private get _waiting(): boolean {
+    return this._suggesting || this._switching !== undefined;
+  }
 
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
@@ -278,9 +283,9 @@ export class SmartGroceriesCard extends LitElement {
     return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       <div
-        class=${classMap({ waiting: this._suggesting })}
-        ?inert=${this._suggesting}
-        aria-busy=${this._suggesting}
+        class=${classMap({ waiting: this._waiting })}
+        ?inert=${this._waiting}
+        aria-busy=${this._waiting}
       >
         ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
         ${this._renderSpellingQuestion(view, store)}
@@ -310,7 +315,7 @@ export class SmartGroceriesCard extends LitElement {
                 slot="trigger"
                 appearance="plain"
                 variant="neutral"
-                .disabled=${this._suggesting}
+                .disabled=${this._waiting}
               >
                 <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
                 ${store.name}
@@ -351,16 +356,18 @@ export class SmartGroceriesCard extends LitElement {
    * since that can cost something.
    */
   private _renderSort(view: ListView, store: Store) {
-    if (this._suggesting) {
-      return html`<div class="suggesting" role="status">
-        <ha-spinner size="small"></ha-spinner>
-        ${this._texts.sorting_with_ai}
-      </div>`;
+    if (this._suggesting) return this._renderWaiting(this._texts.sorting_with_ai);
+    if (this._switching !== undefined) {
+      const to = view.stores.find(({ id }) => id === this._switching);
+      return this._renderWaiting(
+        this._switching === store.id || !to
+          ? this._texts.sorting
+          : this._texts.switching_to(to.name),
+      );
     }
     if (view.can_suggest) {
       return html`<ha-button
         appearance="filled"
-        .disabled=${this._switching}
         @click=${() => this._suggest(store.id)}
       >
         <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
@@ -370,13 +377,19 @@ export class SmartGroceriesCard extends LitElement {
     return view.needs_sorting
       ? html`<ha-button
           appearance="filled"
-          .disabled=${this._switching}
           @click=${() => this._useStore(store.id)}
         >
           <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
           ${this._texts.sort}
         </ha-button>`
       : nothing;
+  }
+
+  private _renderWaiting(text: string) {
+    return html`<div class="waiting-for" role="status">
+      <ha-spinner size="small"></ha-spinner>
+      ${text}
+    </div>`;
   }
 
   private _renderNoStores() {
@@ -789,8 +802,8 @@ export class SmartGroceriesCard extends LitElement {
   /** Sort the list for a store, which then is the one that is shown. */
   private async _useStore(store: string): Promise<void> {
     // The AI's answers would sort the list back for the store it was asked for.
-    if (this._suggesting) return;
-    this._switching = true;
+    if (this._waiting) return;
+    this._switching = store;
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/use_store",
@@ -800,12 +813,13 @@ export class SmartGroceriesCard extends LitElement {
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     } finally {
-      this._switching = false;
+      this._switching = undefined;
     }
   }
 
   /** Ask the AI about products the store does not know, and sort the list. */
   private async _suggest(store: string): Promise<void> {
+    if (this._waiting) return;
     this._suggesting = true;
     try {
       await this.hass!.callWS({
@@ -1181,7 +1195,7 @@ export class SmartGroceriesCard extends LitElement {
       padding-inline: var(--ha-space-2, 8px);
     }
 
-    .suggesting {
+    .waiting-for {
       align-items: center;
       color: var(--secondary-text-color);
       display: flex;

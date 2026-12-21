@@ -35,6 +35,8 @@ const en = {
   sort: "Sort",
   sort_with_ai: "Sort with AI",
   sorting_with_ai: "Sorting with AI…",
+  sorting: "Sorting…",
+  switching_to: (store: string) => `Switching to ${store}…`,
   how_to_teach: (store: string) =>
     `Drag items to their section, or use Move to in their menu. ${store} remembers it.`,
   press_sort_with_ai: "Or press Sort with AI at the top.",
@@ -88,6 +90,8 @@ const sv: typeof en = {
   sort: "Sortera",
   sort_with_ai: "Sortera med AI",
   sorting_with_ai: "Sorterar med AI…",
+  sorting: "Sorterar…",
+  switching_to: (store) => `Byter till ${store}…`,
   how_to_teach: (store) =>
     `Dra varorna till sin avdelning, eller välj Flytta till i deras meny. ${store} kommer ihåg det.`,
   press_sort_with_ai: "Eller tryck på Sortera med AI högst upp.",
