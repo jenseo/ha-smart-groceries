@@ -223,21 +223,15 @@ async def _async_add_section(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     name = msg[CONF_NAME].strip()
-    sections = list(store.data[CONF_SECTIONS])
+    names_of_other = await async_names_of_other(hass)
+    # Read after waiting, so that a section another card just added is kept.
+    sections = store.data[CONF_SECTIONS]
     if mistake := mistake_in_section_names(
-        [*(section[CONF_NAME] for section in sections), name],
-        await async_names_of_other(hass),
+        [*(section[CONF_NAME] for section in sections), name], names_of_other
     ):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key=mistake)
     section_id = ulid_now()
-    hass.config_entries.async_update_subentry(
-        _entry_of(hass, store),
-        store,
-        data={
-            **store.data,
-            CONF_SECTIONS: [*sections, {CONF_ID: section_id, CONF_NAME: name}],
-        },
-    )
+    _save_sections(hass, store, [*sections, {CONF_ID: section_id, CONF_NAME: name}])
     before = await async_remember_correction(
         hass, store.subentry_id, product_key(msg[ATTR_ITEM]), section_id
     )
@@ -268,17 +262,14 @@ async def _async_undo_add_section(
     store = _find_store(hass, msg[ATTR_STORE])
     await async_restore_corrections(hass, store.subentry_id, msg[ATTR_BEFORE])
     # Anything else placed in it meanwhile is forgotten, as when removed in the setup.
-    hass.config_entries.async_update_subentry(
-        _entry_of(hass, store),
+    _save_sections(
+        hass,
         store,
-        data={
-            **store.data,
-            CONF_SECTIONS: [
-                section
-                for section in store.data[CONF_SECTIONS]
-                if section[CONF_ID] != msg[ATTR_SECTION]
-            ],
-        },
+        [
+            section
+            for section in store.data[CONF_SECTIONS]
+            if section[CONF_ID] != msg[ATTR_SECTION]
+        ],
     )
     await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID])
@@ -454,12 +445,17 @@ def _find_store(hass: HomeAssistant, store_id: str) -> ConfigSubentry:
     )
 
 
-def _entry_of(hass: HomeAssistant, store: ConfigSubentry) -> ConfigEntry:
-    """Return the Smart Groceries entry that a store belongs to."""
-    return next(
+def _save_sections(
+    hass: HomeAssistant, store: ConfigSubentry, sections: list[dict[str, str]]
+) -> None:
+    """Save a store's sections, as the setup screens do. Every card follows."""
+    entry = next(
         entry
         for entry in hass.config_entries.async_loaded_entries(DOMAIN)
         if store.subentry_id in entry.subentries
+    )
+    hass.config_entries.async_update_subentry(
+        entry, store, data={**store.data, CONF_SECTIONS: sections}
     )
 
 

@@ -95,7 +95,7 @@ class Card:
     async def add_section(
         self, item: str, name: str, entity_id: str = LIST
     ) -> dict[str, Any]:
-        """Choose "New section..." in Move to, in the store that is shown."""
+        """Choose "New section…" in Move to, in the store that is shown."""
         return await self.ask(
             {
                 "type": "smart_groceries/list/add_section",
@@ -182,6 +182,12 @@ class Card:
                 "store": (await self.view())["store"],
             }
         )
+
+    async def section_names(self, store_id: str = "corner-shop") -> list[str | None]:
+        """Return the names of a store's sections, with None for "Other"."""
+        view = await self.view()
+        (store,) = (store for store in view["stores"] if store["id"] == store_id)
+        return [section.get("name") for section in store["sections"]]
 
     async def sections(self) -> dict[str, list[str]]:
         """Return the items under each section that has any."""
@@ -793,9 +799,7 @@ async def test_a_new_section_is_added_last_and_gets_the_item(
 
     assert (await card.add_section("soap", " Household "))["success"]
 
-    view = await card.view()
-    (shop,) = (store for store in view["stores"] if store["id"] == "corner-shop")
-    assert [section.get("name") for section in shop["sections"]] == [
+    assert await card.section_names() == [
         "Fruit and vegetables",
         "Bakery",
         "Dairy",
@@ -817,9 +821,7 @@ async def test_undoing_a_new_section_moves_the_item_back_and_removes_it(
 
     assert (await card.undo_add_section(added))["success"]
 
-    view = await card.view()
-    (shop,) = (store for store in view["stores"] if store["id"] == "corner-shop")
-    assert "Fridge" not in [section.get("name") for section in shop["sections"]]
+    assert "Fridge" not in await card.section_names()
     assert await items(hass) == ["apples", "bread", "milk"]
 
 
@@ -848,9 +850,7 @@ async def test_a_new_section_follows_the_rules_of_the_setup_screens(
     answer = await card.add_section("milk", name)
 
     assert answer["error"]["message"] == message
-    view = await card.view()
-    (shop,) = (store for store in view["stores"] if store["id"] == "corner-shop")
-    assert [section.get("name") for section in shop["sections"]] == [
+    assert await card.section_names() == [
         "Fruit and vegetables",
         "Bakery",
         "Dairy",

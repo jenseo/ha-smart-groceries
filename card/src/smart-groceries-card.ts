@@ -759,7 +759,7 @@ export class SmartGroceriesCard extends LitElement {
     )}${
       open
         ? html`<ha-dropdown-item slot="submenu" data-action="new-section">
-            ${this._texts.new_section_item}
+            ${this._texts.new_section_menu}
           </ha-dropdown-item>`
         : nothing
     }`;
@@ -1008,16 +1008,9 @@ export class SmartGroceriesCard extends LitElement {
         section,
       });
       const name = this._nameOf(store.sections.find(({ id }) => id === section)!);
-      this._notify({
-        // The next one replaces this, so that Undo is always about the last move.
-        id: "smart-groceries-moved",
-        message: this._texts.moved(item.summary, name, store.name),
-        duration: 8000,
-        action: {
-          text: this._texts.undo,
-          action: () => this._keepFocus(item, this._undoMove({ ...request, before })),
-        },
-      });
+      this._notifyMoved(item, name, store, () =>
+        this._undo({ type: "smart_groceries/list/undo_move", ...request, before }),
+      );
     } catch (error) {
       this._showLatestView();
       await this._explain(error as HomeAssistantError);
@@ -1028,7 +1021,7 @@ export class SmartGroceriesCard extends LitElement {
   private async _addSection(item: Item, store: Store): Promise<void> {
     const helpers = await window.loadCardHelpers();
     const typed = await helpers.showPromptDialog(this, {
-      title: this._texts.new_section,
+      title: this._texts.new_section_title,
       inputLabel: this._texts.name_label,
       confirmText: this._texts.add,
       dismissText: this._texts.cancel,
@@ -1045,24 +1038,14 @@ export class SmartGroceriesCard extends LitElement {
         item: item.summary,
         name,
       });
-      this._notify({
-        id: "smart-groceries-moved",
-        message: this._texts.moved(item.summary, name, store.name),
-        duration: 8000,
-        action: {
-          text: this._texts.undo,
-          action: () =>
-            this._keepFocus(item, this._undoAddSection({ ...request, section, before })),
-        },
-      });
-    } catch (error) {
-      await this._explain(error as HomeAssistantError);
-    }
-  }
-
-  private async _undoAddSection(request: Undo & { section: string }): Promise<void> {
-    try {
-      await this.hass!.callWS({ type: "smart_groceries/list/undo_add_section", ...request });
+      this._notifyMoved(item, name, store, () =>
+        this._undo({
+          type: "smart_groceries/list/undo_add_section",
+          ...request,
+          section,
+          before,
+        }),
+      );
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
@@ -1136,9 +1119,23 @@ export class SmartGroceriesCard extends LitElement {
     };
   }
 
-  private async _undoMove(request: Undo): Promise<void> {
+  /** Say where an item goes from now on, with Undo, which keeps the focus at it. */
+  private _notifyMoved(item: Item, section: string, store: Store, undo: () => Promise<void>) {
+    this._notify({
+      // The next one replaces this, so that Undo is always about the last move.
+      id: "smart-groceries-moved",
+      message: this._texts.moved(item.summary, section, store.name),
+      duration: 8000,
+      action: { text: this._texts.undo, action: () => this._keepFocus(item, undo()) },
+    });
+  }
+
+  private async _undo({
+    type,
+    ...request
+  }: Undo & { type: string; section?: string }): Promise<void> {
     try {
-      await this.hass!.callWS({ type: "smart_groceries/list/undo_move", ...request });
+      await this.hass!.callWS({ type, ...request });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
