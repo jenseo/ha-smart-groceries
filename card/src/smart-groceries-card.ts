@@ -336,38 +336,40 @@ export class SmartGroceriesCard extends LitElement {
               ${store.name}
             </div>`
       }
-      ${this._renderSuggest(view, store)}
-      ${
-        view.needs_sorting
-          ? html`<ha-button
-              appearance="filled"
-              .disabled=${this._switching || this._suggesting}
-              @click=${() => this._useStore(store.id)}
-            >
-              <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
-              ${this._texts.sort}
-            </ha-button>`
-          : nothing
-      }
+      ${this._renderSort(view, store)}
     </header>`;
   }
 
-  /** Only while there is something new to ask about, so that it is not pressed for nothing. */
-  private _renderSuggest(view: ListView, store: Store) {
+  /**
+   * One button for sorting, which asks the AI first while there is something new to ask
+   * it about. The AI's answers sort the list too. Its label says when the AI is asked,
+   * since that can cost something.
+   */
+  private _renderSort(view: ListView, store: Store) {
     if (this._suggesting) {
       return html`<div class="suggesting" role="status">
         <ha-spinner size="small"></ha-spinner>
-        ${this._texts.suggesting}
+        ${this._texts.sorting_with_ai}
       </div>`;
     }
-    return view.can_suggest
+    if (view.can_suggest) {
+      return html`<ha-button
+        appearance="filled"
+        .disabled=${this._switching}
+        @click=${() => this._suggest(store.id)}
+      >
+        <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
+        ${this._texts.sort_with_ai}
+      </ha-button>`;
+    }
+    return view.needs_sorting
       ? html`<ha-button
-          appearance="plain"
+          appearance="filled"
           .disabled=${this._switching}
-          @click=${() => this._suggest(store.id)}
+          @click=${() => this._useStore(store.id)}
         >
-          <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
-          ${this._texts.suggest}
+          <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
+          ${this._texts.sort}
         </ha-button>`
       : nothing;
   }
@@ -512,7 +514,7 @@ export class SmartGroceriesCard extends LitElement {
   private _renderHowToTeach(view: ListView, store: Store) {
     const texts = this._texts;
     let ai: unknown = nothing;
-    if (view.can_suggest) ai = texts.press_suggest;
+    if (view.can_suggest) ai = texts.press_sort_with_ai;
     // Only administrators can choose an AI.
     else if (!view.ai_chosen && this.hass?.user?.is_admin) {
       ai = this._hasAiTask()

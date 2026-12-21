@@ -10,7 +10,7 @@
     "step": {
       "init": {
         "title": "AI",
-        "description": "Välj en AI-uppgift som föreslår avdelningar för varor som en butik inte känner till än. Den tillfrågas bara när någon trycker på \"Föreslå avdelningar\" i kortet, och bara en gång per vara och butik. Lämna tomt för att inte använda AI.",
+        "description": "Välj en AI-uppgift som föreslår avdelningar för varor som en butik inte känner till än. Den tillfrågas bara när någon trycker på \"Sortera med AI\" i kortet, och bara en gång per vara och butik. Lämna tomt för att inte använda AI.",
         "data": {
           "ai_task_entity": "AI-uppgift"
         }
