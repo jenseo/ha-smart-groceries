@@ -39,8 +39,8 @@ interface Lift<T> extends Press<T> {
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
  * while `dragged` is set, and must keep the row in the page until then.
  *
- * When reordering, the row is a section itself, and where it would land is the section
- * it would go before: the first whose middle is below the finger. Not the one under
+ * When reordering, the row is in the section that is dragged, which the card shows
+ * where it would land. Where that is, is the section it would go before: the first whose middle is below the finger. Not the one under
  * the finger, since the card shows the others making room as it moves, which would
  * put another one there. Sections with `data-fixed`, such as "Other", stay last.
  */
@@ -200,7 +200,9 @@ export class Dragging<T> implements ReactiveController {
    * off the side of the card. A mouse that leaves the card means that it goes back.
    */
   private _landing(row: HTMLElement, x: number, y: number, pointerType: string) {
-    const sections = this._sections().filter((section) => section !== row);
+    const sections = this._reordering
+      ? this._sections().filter((section) => !section.contains(row))
+      : this._sections();
     const beside = (section: HTMLElement) => {
       const { left, right } = section.getBoundingClientRect();
       return pointerType === "mouse" && (x < left || x >= right);

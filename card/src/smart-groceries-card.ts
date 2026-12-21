@@ -613,33 +613,36 @@ export class SmartGroceriesCard extends LitElement {
         const canBeDragged = section.id !== SECTION_OTHER;
         const isDragged = dragged?.id === section.id;
         return html`<section
-          class=${classMap({
-            target: true,
-            "edited-section": true,
-            draggable: canBeDragged,
-            lifted: isDragged,
-            "going-back": isDragged && !before,
-          })}
+          class=${classMap({ target: true, landing: isDragged && !!before })}
           data-id=${section.id}
           ?data-fixed=${!canBeDragged}
-          @pointerdown=${(event: PointerEvent) => {
-            if (canBeDragged) this._draggingSection.press(event, section);
-          }}
         >
-          <h2>${this._nameOf(section)}</h2>
-          ${
-            canBeDragged
-              ? html`<ha-svg-icon
-                  class="handle"
-                  aria-hidden="true"
-                  .path=${mdiDragHorizontalVariant}
-                ></ha-svg-icon>`
-              : nothing
-          }
+          <div
+            class=${classMap({
+              "edited-section": true,
+              draggable: canBeDragged,
+              lifted: isDragged,
+              "going-back": isDragged && !before,
+            })}
+            @pointerdown=${(event: PointerEvent) => {
+              if (canBeDragged) this._draggingSection.press(event, section);
+            }}
+          >
+            <h2>${this._nameOf(section)}</h2>
+            ${
+              canBeDragged
+                ? html`<ha-svg-icon
+                    class="handle"
+                    aria-hidden="true"
+                    .path=${mdiDragHorizontalVariant}
+                  ></ha-svg-icon>`
+                : nothing
+            }
+          </div>
         </section>`;
       },
     );
-    return html`${sections}
+    return html`<div class="edit-sections">${sections}</div>
       <div class="add">
         <ha-input
           class="new-section"
@@ -1535,6 +1538,11 @@ export class SmartGroceriesCard extends LitElement {
       .draggable:hover .drag-hint {
         display: block;
       }
+
+      .edited-section.draggable:not(.lifted):hover {
+        background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
+        border-radius: var(--ha-border-radius-sm, 4px);
+      }
     }
 
     /*
@@ -1557,6 +1565,15 @@ export class SmartGroceriesCard extends LitElement {
       position: relative;
     }
 
+    /* Apart from the header, and from each other, so that each is clearly its own row. */
+    .edit-sections {
+      margin-top: var(--ha-space-4, 16px);
+    }
+
+    .edit-sections section + section {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    }
+
     /* A drag icon at the end, shown also on touch screens, since that is what it is for. */
     .edited-section {
       align-items: center;
@@ -1575,8 +1592,11 @@ export class SmartGroceriesCard extends LitElement {
       width: 24px;
     }
 
-    /* It keeps a place among the others, which is where it would land. */
-    section.lifted {
+    /*
+     * Its section stays where it would land, outlined, while the heading follows the
+     * finger. It keeps its space in the section, so that the spot is as tall as it.
+     */
+    .edited-section.lifted {
       inset-inline: auto;
       position: relative;
     }
@@ -1594,7 +1614,8 @@ export class SmartGroceriesCard extends LitElement {
       padding-block: var(--ha-space-3, 12px);
     }
 
-    .over {
+    .over,
+    .landing {
       background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
       outline: 2px solid var(--primary-color, currentColor);
     }

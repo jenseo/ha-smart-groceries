@@ -87,7 +87,7 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Dairy"));
+    await finger.press(page.getByRole("heading", { name: "Dairy" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Bakery"));
     await finger.moveBy(-10);
@@ -109,6 +109,32 @@ test.describe("dragging a heading", () => {
     expect(await dashboard.asked()).toEqual([]);
   });
 
+  test("the spot where the heading would land is outlined and filled, and it floats above", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(items));
+    await editSections(page);
+    const resting = await heading(page, "Bakery").evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    const finger = new Finger(page);
+
+    await finger.press(page.getByRole("heading", { name: "Dairy" }));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Fruit and vegetables"));
+    await finger.moveBy(-10);
+
+    await expect(heading(page, "Dairy")).toHaveCSS("outline-style", "solid");
+    await expect(heading(page, "Dairy")).not.toHaveCSS("background-color", resting);
+    await expect(heading(page, "Bakery")).toHaveCSS("outline-style", "none");
+    await expect(heading(page, "Bakery")).toHaveCSS("background-color", resting);
+    // The spot stays where it lands, while the heading follows the finger.
+    const spot = (await heading(page, "Dairy").boundingBox())!;
+    const lifted = (await page.getByRole("heading", { name: "Dairy" }).boundingBox())!;
+    expect(Math.abs(lifted.y - spot.y)).toBeGreaterThan(5);
+  });
+
   test("a heading that is pressed and held goes where it is let go", async ({
     dashboard,
     page,
@@ -117,7 +143,7 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Dairy"));
+    await finger.press(page.getByRole("heading", { name: "Dairy" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Fruit and vegetables"));
     await finger.moveBy(-10);
@@ -140,12 +166,12 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Fruit and vegetables"));
+    await finger.press(page.getByRole("heading", { name: "Fruit and vegetables" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Bakery"));
     await finger.moveBy(10);
     await finger.release();
-    await finger.press(heading(page, "Bakery"));
+    await finger.press(page.getByRole("heading", { name: "Bakery" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Other"));
     await finger.moveBy(30);
@@ -161,7 +187,7 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Other"));
+    await finger.press(page.getByRole("heading", { name: "Other" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Bakery"));
     await finger.release();
@@ -175,7 +201,7 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Bakery"));
+    await finger.press(page.getByRole("heading", { name: "Bakery" }));
     await finger.hold();
     await finger.moveBy(30);
     await finger.moveBy(-30);
@@ -193,7 +219,7 @@ test.describe("dragging a heading", () => {
     await editSections(page);
     const finger = new Finger(page);
 
-    await finger.press(heading(page, "Dairy"));
+    await finger.press(page.getByRole("heading", { name: "Dairy" }));
     await finger.hold();
     await finger.moveTo(heading(page, "Fruit and vegetables"));
     await finger.moveBy(-10);
