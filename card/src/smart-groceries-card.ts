@@ -863,8 +863,8 @@ export class SmartGroceriesCard extends LitElement {
             </div>
             <span>${item.summary}</span>
             ${
-              this._dragging.dragged?.uid === item.uid && !this._dragging.over
-                ? html`<div class="drag-label">${this._texts.back}</div>`
+              store && this._dragging.dragged?.uid === item.uid && !this._dragging.over
+                ? this._renderStaysIn(item, store)
                 : nothing
             }
             ${
@@ -881,6 +881,12 @@ export class SmartGroceriesCard extends LitElement {
         `,
       )}
     </ul>`;
+  }
+
+  /** Above the item that is dragged, when letting go would leave it where it is. */
+  private _renderStaysIn(item: Item, store: Store) {
+    const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
+    return html`<div class="drag-label">${this._texts.stays_in(this._nameOf(section))}</div>`;
   }
 
   /**

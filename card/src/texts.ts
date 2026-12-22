@@ -24,7 +24,7 @@ const en = {
   add: "Add",
   moved: (item: string, section: string, store: string) =>
     `${item} goes under ${section} at ${store} from now on`,
-  back: "Won't move",
+  stays_in: (section: string) => `Stays in ${section}`,
   same_as: "Same as",
   not_same_as: (other: string) => `Not the same as ${other}`,
   linked: (item: string, other: string) => `${item} is now the same as ${other}`,
@@ -86,7 +86,7 @@ const sv: typeof en = {
   add: "Lägg till",
   moved: (item, section, store) =>
     `${item} hamnar under ${section} på ${store} från och med nu`,
-  back: "Flyttas inte",
+  stays_in: (section) => `Stannar i ${section}`,
   same_as: "Samma som",
   not_same_as: (other) => `Inte samma som ${other}`,
   linked: (item, other) => `${item} är nu samma som ${other}`,
