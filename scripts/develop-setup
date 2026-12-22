@@ -2,10 +2,11 @@
 """
 Set up a new development Home Assistant, started with scripts/develop.
 
-Makes a login, a to-do list with made-up items, two stores and a dashboard with the
-card. Run it once, while Home Assistant is running for the first time. To start
-over, stop Home Assistant, empty config/ except configuration.yaml, and run both
-again.
+Makes a login, a to-do list with made-up items, three stores and a dashboard with the
+card. The dashboard also has the card in a Bubble Card pop-up, since many put it in
+one. The largest store has more sections than fit on the screen. Run it once, while
+Home Assistant is running for the first time. To start over, stop Home Assistant,
+empty config/ except configuration.yaml, and run both again.
 """
 
 import asyncio
@@ -16,7 +17,10 @@ import aiohttp
 
 URL = "http://localhost:8123"
 CLIENT_ID = f"{URL}/"
-LOGIN_FILE = Path(__file__).parent.parent / "config" / "login.txt"
+CONFIG = Path(__file__).parent.parent / "config"
+LOGIN_FILE = CONFIG / "login.txt"
+BUBBLE_CARD = "https://github.com/Clooos/Bubble-Card/releases/latest/download/bubble-card.js"
+BUBBLE_CARD_FILE = CONFIG / "www" / "bubble-card" / "bubble-card.js"
 LIST = "todo.groceries"
 ITEMS = [
     "milk 2 l",
@@ -33,6 +37,28 @@ ITEMS = [
 STORES = {
     "Corner Shop": ["Fruit and vegetables", "Bakery", "Dairy", "Dry goods"],
     "Market": ["Fruit and vegetables", "Dairy"],
+    "Hypermarket": [
+        "Fruit and vegetables",
+        "Bread",
+        "Cheese",
+        "Milk and eggs",
+        "Meat",
+        "Fish",
+        "Frozen",
+        "Pasta and rice",
+        "Canned food",
+        "Spices",
+        "Baking",
+        "Breakfast",
+        "Snacks",
+        "Sweets",
+        "Drinks",
+        "Coffee and tea",
+        "Cleaning",
+        "Hygiene",
+        "Baby",
+        "Pets",
+    ],
 }
 
 
@@ -54,6 +80,7 @@ async def main() -> None:
             await call(
                 session, headers, "todo/add_item", {"entity_id": LIST, "item": item}
             )
+        await download_bubble_card()
         await finish_settings(session, token)
 
     print(f"Open {URL}/smart-groceries and log in with {LOGIN_FILE}")  # noqa: T201
@@ -150,8 +177,16 @@ async def call(
         response.raise_for_status()
 
 
+async def download_bubble_card() -> None:
+    """Put Bubble Card where Home Assistant serves it, at /local/bubble-card/."""
+    async with aiohttp.ClientSession() as session, session.get(BUBBLE_CARD) as response:
+        response.raise_for_status()
+        BUBBLE_CARD_FILE.parent.mkdir(parents=True, exist_ok=True)
+        BUBBLE_CARD_FILE.write_bytes(await response.read())
+
+
 async def finish_settings(session: aiohttp.ClientSession, token: str) -> None:
-    """Set the country, and add a dashboard in the sidebar with only the card."""
+    """Set the country, and add a dashboard in the sidebar with the card."""
     async with session.ws_connect("/api/websocket") as ws:
         await ws.receive_json()
         await ws.send_json({"type": "auth", "access_token": token})
@@ -182,9 +217,44 @@ async def finish_settings(session: aiohttp.ClientSession, token: str) -> None:
                                         "entity": LIST,
                                     }
                                 ],
-                            }
+                            },
+                            {
+                                "title": "In a pop-up",
+                                "path": "pop-up",
+                                "cards": [
+                                    {
+                                        "type": "custom:bubble-card",
+                                        "card_type": "button",
+                                        "button_type": "name",
+                                        "name": "Groceries",
+                                        "icon": "mdi:cart-outline",
+                                        "tap_action": {
+                                            "action": "navigate",
+                                            "navigation_path": "#groceries",
+                                        },
+                                    },
+                                    {
+                                        "type": "custom:bubble-card",
+                                        "card_type": "pop-up",
+                                        "hash": "#groceries",
+                                        "name": "Groceries",
+                                        "icon": "mdi:cart-outline",
+                                        "cards": [
+                                            {
+                                                "type": "custom:smart-groceries-card",
+                                                "entity": LIST,
+                                            }
+                                        ],
+                                    },
+                                ],
+                            },
                         ]
                     },
+                },
+                {
+                    "type": "lovelace/resources/create",
+                    "res_type": "module",
+                    "url": "/local/bubble-card/bubble-card.js",
                 },
             ],
             start=1,

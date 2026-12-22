@@ -60,7 +60,8 @@ npm test
 
 `scripts/develop` starts a Home Assistant that loads the integration from this
 folder, with its settings in `config`. The first time, set it up with a login,
-a to-do list with made-up items, two stores and a dashboard with the card:
+a to-do list with made-up items, three stores and a dashboard with the card,
+also in a [Bubble Card](https://github.com/Clooos/Bubble-Card) pop-up:
 
 ```shell
 scripts/develop          # keep it running
