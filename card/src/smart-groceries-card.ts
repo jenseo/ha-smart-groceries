@@ -779,7 +779,7 @@ export class SmartGroceriesCard extends LitElement {
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off} (${count})
+        ${this._texts.checked_off}${this._checkedOffOpen ? "" : ` (${count})`}
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
       ${
