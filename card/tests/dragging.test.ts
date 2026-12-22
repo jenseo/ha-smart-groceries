@@ -237,14 +237,14 @@ test("only when it goes back, a label on the item says so", async ({ dashboard, 
   await expect(apples.locator(".drag-label")).toHaveCount(0);
 
   await finger.moveTo(page.getByText("Checked off (1)"));
-  await expect(apples.getByText("Back", { exact: true })).toBeVisible();
+  await expect(apples.getByText("Won't move", { exact: true })).toBeVisible();
   // Above the item, where a finger on it does not cover it.
-  const label = (await apples.getByText("Back", { exact: true }).boundingBox())!;
+  const label = (await apples.getByText("Won't move", { exact: true }).boundingBox())!;
   expect(label.y + label.height).toBeLessThanOrEqual((await apples.boundingBox())!.y + 1);
-  await expect(apples.getByText("Back", { exact: true })).toHaveCSS("opacity", "1");
+  await expect(apples.getByText("Won't move", { exact: true })).toHaveCSS("opacity", "1");
 
   await finger.release();
-  await expect(page.getByText("Back", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Won't move", { exact: true })).toHaveCount(0);
 });
 
 test("the label is in the language of the person using it", async ({ dashboard, page }) => {
@@ -255,7 +255,7 @@ test("the label is in the language of the person using it", async ({ dashboard, 
 
   await finger.moveTo(page.getByText("Avbockat (1)"));
 
-  await expect(page.getByText("Tillbaka", { exact: true })).toBeVisible();
+  await expect(page.getByText("Flyttas inte", { exact: true })).toBeVisible();
 });
 
 test("letting go where there is no section puts the item back, and it fades to show that", async ({
