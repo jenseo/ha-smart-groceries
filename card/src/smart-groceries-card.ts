@@ -1758,6 +1758,20 @@ export class SmartGroceriesCard extends LitElement {
       padding-block: 0;
     }
 
+    /* So that the row that is dragged can be shown over its heading. */
+    section.target {
+      position: relative;
+    }
+
+    section.target:first-of-type {
+      margin-top: var(--space-above-sections, 0px);
+    }
+
+    /* Over its own heading, so that it starts out over its own section. */
+    li.lifted {
+      top: var(--ha-space-2, 8px);
+    }
+
     /*
      * Large to aim at while dragging. All alike, so that nothing moves when another one
      * is aimed at, and the finger stays where it came in.

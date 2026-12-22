@@ -171,6 +171,33 @@ test("the section the item would be dropped in is outlined and filled", async ({
   await expect(section(page, "Bakery")).toHaveCSS("background-color", resting);
 });
 
+test("a lifted item stays over its own section, also when the card cannot scroll", async ({
+  dashboard,
+  page,
+}) => {
+  // At the top of the page, where folding the list moves the headings up from under it.
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  const bananas = row(page, "bananas");
+  const before = (await bananas.boundingBox())!;
+  await finger.press(bananas);
+  await finger.hold();
+
+  await expect(page.getByRole("heading")).toHaveCount(4);
+  const lifted = (await bananas.boundingBox())!;
+  expect(lifted.y).toBeCloseTo(before.y, 0);
+  const own = (await section(page, "Fruit and vegetables").boundingBox())!;
+  const middle = lifted.y + lifted.height / 2;
+  expect(middle).toBeGreaterThanOrEqual(own.y);
+  expect(middle).toBeLessThan(own.y + own.height);
+
+  // Moving a little, as a finger does, still leaves it there.
+  await finger.moveBy(20);
+  await expect(section(page, "Fruit and vegetables")).toHaveClass(/over/);
+  await finger.release();
+  expect(await dashboard.asked()).toEqual([]);
+});
+
 test("nothing moves when the section it would land in changes, and each is large", async ({
   dashboard,
   page,
@@ -630,10 +657,13 @@ test.describe("in a long list", () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await dashboard.set("answers", { "smart_groceries/list/move_item": { before: {} } });
       await dashboard.show(many);
+      // Scrolled down, so that the page can scroll as far as needed both when the list
+      // folds and when it unfolds. At the very top, the space it cannot scroll is made
+      // up above the sections while dragging, and is gone when it unfolds.
+      await page.evaluate(() => window.scrollTo(0, 250));
       const finger = new Finger(page);
       await finger.press(row(page, "item 13"));
       await finger.hold();
-      // Near the top, so that the page can scroll as far as needed to keep it there.
       const target = page.locator("section[data-id=aisle-2]");
       await finger.moveTo(target);
       await expect(target).toHaveClass(/over/);
