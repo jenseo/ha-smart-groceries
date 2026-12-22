@@ -180,10 +180,7 @@ export class Dragging<T> implements ReactiveController {
     this._lifted = lifted;
     // Until it has moved, it belongs in its own section.
     this._over = this._ownSection(pressed.dragged);
-    this._card.dispatchEvent(
-      // The Home Assistant apps make the phone vibrate.
-      new CustomEvent("haptic", { detail: "medium", bubbles: true, composed: true }),
-    );
+    haptic(this._card, "medium");
     await this._updateWithoutMoving(pressed.row, lifted.scroller);
     if (this._lifted !== lifted) return;
     this._place();
@@ -200,6 +197,8 @@ export class Dragging<T> implements ReactiveController {
     if (over !== this._over) {
       this._over = over;
       this._card.requestUpdate();
+      // A lighter one, so that a change of where it would land is felt without looking.
+      if (hasMoved) haptic(this._card, "selection");
     }
   }
 
@@ -303,6 +302,14 @@ function swallowClick(letGo: boolean): void {
   window.addEventListener("click", swallow, { capture: true });
   if (letGo) stopSoon();
   else window.addEventListener("pointerup", stopSoon, { capture: true, once: true });
+}
+
+/**
+ * Felt on a phone. Home Assistant passes it on to its apps, or vibrates if the user
+ * wants that. The types are those of Home Assistant, from Apple's guidelines.
+ */
+function haptic(card: Element, type: "medium" | "selection"): void {
+  card.dispatchEvent(new CustomEvent("haptic", { detail: type, bubbles: true, composed: true }));
 }
 
 /** The closest element around another one that can scroll, also outside the card. */

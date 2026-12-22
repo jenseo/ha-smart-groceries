@@ -225,6 +225,33 @@ test("the name of the section it would land in is shown above the item", async (
   );
 });
 
+test("a phone ticks each time the section it would land in changes", async ({
+  dashboard,
+  page,
+}) => {
+  // As Home Assistant listens for them, to pass them on to its apps or to vibrate.
+  await page.evaluate(() => {
+    (window as any).haptics = [];
+    window.addEventListener("haptic", (event) =>
+      (window as any).haptics.push((event as CustomEvent).detail),
+    );
+  });
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+  // A firmer one when it is lifted.
+  expect(await dashboard.get("haptics")).toEqual(["medium"]);
+
+  await finger.moveTo(section(page, "Bakery"));
+  await expect(section(page, "Bakery")).toHaveClass(/over/);
+  await finger.moveBy(10);
+  await finger.moveTo(page.getByText("Checked off (1)"));
+  await expect(row(page, "apples").locator(".drag-label")).toHaveCount(1);
+
+  expect(await dashboard.get("haptics")).toEqual(["medium", "selection", "selection"]);
+});
+
 test("only when it goes back, a label on the item says so", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
   const finger = new Finger(page);

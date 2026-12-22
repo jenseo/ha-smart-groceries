@@ -79,6 +79,34 @@ test.describe("dragging a heading", () => {
     { ...request, section, before },
   ];
 
+  test("a phone ticks each time the place a heading would land changes", async ({
+    dashboard,
+    page,
+  }) => {
+    await page.evaluate(() => {
+      (window as any).haptics = [];
+      window.addEventListener("haptic", (event) =>
+        (window as any).haptics.push((event as CustomEvent).detail),
+      );
+    });
+    await dashboard.show(view(items));
+    await editSections(page);
+    const finger = new Finger(page);
+
+    await finger.press(page.getByRole("heading", { name: "Dairy" }));
+    await finger.hold();
+    await finger.moveTo(heading(page, "Bakery"));
+    await finger.moveBy(-10);
+    await expect(page.getByRole("heading")).toHaveText([
+      "Fruit and vegetables",
+      "Dairy",
+      "Bakery",
+      "Other",
+    ]);
+
+    expect(await dashboard.get("haptics")).toEqual(["medium", "selection"]);
+  });
+
   test("the others make room while a heading is dragged, so that the gap is where it lands", async ({
     dashboard,
     page,
