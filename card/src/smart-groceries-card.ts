@@ -1590,7 +1590,9 @@ export class SmartGroceriesCard extends LitElement {
       cursor: pointer;
       display: flex;
       font: inherit;
-      padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-1, 4px);
+      /* As tall as a thumb needs, with the text in the middle. */
+      min-height: 48px;
+      padding: 0 var(--ha-space-4, 16px);
       text-align: start;
       width: 100%;
     }
@@ -1620,6 +1622,16 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       font-size: var(--ha-font-size-l, 16px);
       padding-inline-end: var(--ha-space-1, 4px);
+      position: relative;
+    }
+
+    /* A faint line between rows, from the text on, so that each row is clearly its own. */
+    li + li:not(.lifted)::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: 56px var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
     }
 
     /*
@@ -1627,7 +1639,7 @@ export class SmartGroceriesCard extends LitElement {
      * and update. A skipped row is as tall as it was last shown, or as an ordinary row.
      */
     li[data-uid] {
-      contain-intrinsic-block-size: auto 48px;
+      contain-intrinsic-block-size: auto 56px;
       content-visibility: auto;
     }
 
@@ -1739,8 +1751,7 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     /* Tall enough to aim at with a finger. */
-    .target h2,
-    .target .toggle {
+    .target h2 {
       padding-block: var(--ha-space-3, 12px);
     }
 
@@ -1795,7 +1806,7 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       flex: none;
       justify-content: center;
-      min-height: 48px;
+      min-height: 56px;
       width: 56px;
     }
 
