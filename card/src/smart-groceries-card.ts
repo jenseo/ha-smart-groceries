@@ -1737,8 +1737,14 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     /* Tall enough to aim at with a finger. */
+    .target h2,
     .target .toggle {
       padding-block: var(--ha-space-3, 12px);
+    }
+
+    /* Its button has the space instead, so that all of it can be tapped. */
+    .target > h2 {
+      padding-block: 0;
     }
 
     .over,
