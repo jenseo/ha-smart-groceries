@@ -157,6 +157,9 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
 
+  /** The sections of the store shown whose items are hidden, by id. */
+  @state() private _collapsed: ReadonlySet<string> = new Set();
+
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
 
@@ -617,18 +620,36 @@ export class SmartGroceriesCard extends LitElement {
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
+      const collapsed = this._collapsed.has(section.id);
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
-            <h2>${this._nameOf(section)}</h2>
+            <h2>
+              <button
+                class="toggle"
+                aria-expanded=${collapsed ? "false" : "true"}
+                @click=${() => this._toggleSection(section.id)}
+              >
+                <span class="name">${this._nameOf(section)}</span>${
+                  collapsed ? html`<span class="count">&nbsp;(${items.length})</span>` : nothing
+                }
+                <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+              </button>
+            </h2>
             ${
               !section.name && !dragged && view.has_corrections === false
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
-            ${items.length ? this._renderItems(items, store, true) : nothing}
+            ${items.length && !collapsed ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
     });
+  }
+
+  private _toggleSection(id: string) {
+    const collapsed = new Set(this._collapsed);
+    if (!collapsed.delete(id)) collapsed.add(id);
+    this._collapsed = collapsed;
   }
 
   /**
@@ -1544,6 +1565,38 @@ export class SmartGroceriesCard extends LitElement {
       padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0;
     }
 
+    section > h2 {
+      padding: 0;
+    }
+
+    /* The whole heading, so that it is easy to hit with a thumb. */
+    .toggle {
+      align-items: center;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-1, 4px);
+      text-align: start;
+      width: 100%;
+    }
+
+    .toggle .name {
+      overflow-wrap: anywhere;
+    }
+
+    .toggle ha-svg-icon {
+      flex: none;
+      margin-inline-start: auto;
+      transform: rotate(180deg);
+    }
+
+    .toggle[aria-expanded="false"] ha-svg-icon {
+      transform: none;
+    }
+
     ul {
       list-style: none;
       margin: 0;
@@ -1672,7 +1725,7 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     /* Tall enough to aim at with a finger. */
-    .target h2 {
+    .target .toggle {
       padding-block: var(--ha-space-3, 12px);
     }
 
