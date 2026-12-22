@@ -628,8 +628,8 @@ export class SmartGroceriesCard extends LitElement {
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
-      const classes = { target: !!dragged, over: this._dragging.over === section.id };
       const collapsed = !!this._collapsed[store.id]?.includes(section.id);
+      const classes = { target: !!dragged, over: this._dragging.over === section.id, collapsed };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>
@@ -1599,6 +1599,19 @@ export class SmartGroceriesCard extends LitElement {
       width: 100%;
     }
 
+    .toggle {
+      position: relative;
+    }
+
+    /* After a collapsed section, as between items, so that collapsed ones are kept apart. */
+    section.collapsed:not(.target) + section .toggle::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
+    }
+
     .toggle .name {
       overflow-wrap: anywhere;
     }
@@ -1673,6 +1686,14 @@ export class SmartGroceriesCard extends LitElement {
 
     /* Only with a mouse, since a hover would stay behind after a tap. */
     @media (hover: hover) {
+      /* The lines around what is hovered go, so that its highlight is whole. */
+      li:hover::before,
+      li:hover + li::before,
+      .toggle:hover::before,
+      section:has(> h2 .toggle:hover) + section .toggle::before {
+        opacity: 0;
+      }
+
       li:not(.lifted):hover {
         background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
         border-radius: var(--ha-border-radius-sm, 4px);

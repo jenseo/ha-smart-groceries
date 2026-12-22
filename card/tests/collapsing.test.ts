@@ -131,3 +131,50 @@ test("the count is lighter than the name, so that it reads as an aside", async (
   expect(await weight("summary .count")).toBeLessThan(await weight("summary"));
   await expect(page.locator("summary")).toHaveText("Checked off (1)");
 });
+
+const line = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .evaluate((element) => getComputedStyle(element, "::before").borderTopStyle);
+
+test("a faint line keeps collapsed sections apart, as between items", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view([...items, { summary: "candles", section: "other" }]));
+  await heading(page, "Fruit and vegetables").tap();
+
+  expect(await line(page, "section[data-id=dairy] .toggle")).toBe("solid");
+  expect(await line(page, "section[data-id=produce] .toggle")).toBe("none");
+  // Not after an open section, whose last item is apart from it already.
+  expect(await line(page, "section[data-id=other] .toggle")).toBe("none");
+});
+
+test.describe("with a mouse", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  const visible = (page: Page, selector: string) =>
+    page
+      .locator(selector)
+      .evaluate((element) => getComputedStyle(element, "::before").opacity !== "0");
+
+  test("the lines around what is hovered go, so that its highlight is whole", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(
+      view([...items, { summary: "cherries", section: "produce" }, { summary: "tea", section: "other" }]),
+    );
+    const rows = page.locator("section[data-id=produce] li");
+    expect(await visible(page, "section[data-id=produce] li:nth-child(2)")).toBe(true);
+
+    await rows.nth(1).getByText("bananas").hover();
+
+    expect(await visible(page, "section[data-id=produce] li:nth-child(2)")).toBe(false);
+    expect(await visible(page, "section[data-id=produce] li:nth-child(3)")).toBe(false);
+
+    await heading(page, "Dairy").click();
+    await heading(page, "Dairy").hover();
+    expect(await visible(page, "section[data-id=other] .toggle")).toBe(false);
+  });
+});
