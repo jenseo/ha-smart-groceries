@@ -286,8 +286,14 @@ export class Dragging<T> implements ReactiveController {
     return [...this._card.renderRoot.querySelectorAll<HTMLElement>("section")];
   }
 
+  /**
+   * Also from what is around the card, such as a pop-up that follows a finger moving
+   * down to close it.
+   */
   private readonly _keepFromScrolling = (event: Event): void => {
-    if (this._lifted && event.cancelable) event.preventDefault();
+    if (!this._lifted) return;
+    event.stopPropagation();
+    if (event.cancelable) event.preventDefault();
   };
 }
 

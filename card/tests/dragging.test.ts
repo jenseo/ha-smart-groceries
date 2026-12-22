@@ -752,6 +752,27 @@ test.describe("in a long list", () => {
       await touch("touchEnd");
       await expect(page.getByRole("heading")).toHaveCount(2);
     });
+
+    test("a pop-up that closes by sliding down does not slide with the item", async ({
+      dashboard,
+      page,
+    }) => {
+      await dashboard.show(long);
+      // Like Bubble Card's pop-ups, which follow a finger moving down from anywhere.
+      await page.evaluate(() => {
+        (window as any).slid = 0;
+        document.addEventListener("touchmove", () => (window as any).slid++);
+      });
+      const touch = await touches(page);
+
+      await touch("touchStart", 300);
+      await page.clock.runFor(600);
+      await expect(page.locator("li.lifted")).toBeVisible();
+      for (let y = 320; y <= 600; y += 20) await touch("touchMove", y);
+
+      expect(await page.evaluate(() => (window as any).slid)).toBe(0);
+      await touch("touchEnd");
+    });
   });
 });
 
