@@ -283,6 +283,30 @@ test("a phone ticks each time the section it would land in changes", async ({
   expect(await dashboard.get("haptics")).toEqual(["medium", "selection", "selection"]);
 });
 
+test("unfolded checked-off items are hidden while an item is dragged", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  await page.getByText("Checked off (1)").tap();
+  await expect(page.getByText("bread")).toBeVisible();
+  const following = await dashboard.subscriptions();
+  const finger = new Finger(page);
+
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+
+  // Heading and all, so that only the sections are left to choose from.
+  await expect(page.locator("details")).toBeHidden();
+  await finger.moveTo(section(page, "Dairy"));
+  await finger.release();
+
+  await expect(page.locator("details")).toBeVisible();
+  await expect(page.getByText("bread")).toBeVisible();
+  // Still followed, so that they do not have to load again.
+  expect(await dashboard.subscriptions()).toEqual(following);
+});
+
 test("only when it goes back, a label on the item says so", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
   const finger = new Finger(page);

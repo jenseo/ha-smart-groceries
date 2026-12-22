@@ -773,7 +773,10 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderCheckedOff(count: number, items: Item[], store?: Store) {
+    // Hidden rather than left out while an item is dragged, so that only the sections are
+    // left to choose from, and the items are there at once again afterwards.
     return html`<details
+      ?hidden=${!!this._dragging.dragged && this._checkedOffOpen}
       .open=${this._checkedOffOpen}
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
