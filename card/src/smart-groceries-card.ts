@@ -1820,6 +1820,25 @@ export class SmartGroceriesCard extends LitElement {
       text-decoration: line-through;
     }
 
+    /*
+     * Apart from the items left to buy, so that its headings are not taken for theirs.
+     * Tinted with the text colour, which works in light and dark themes alike.
+     */
+    details {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      margin-top: var(--ha-space-2, 8px);
+    }
+
+    details[open] {
+      background: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
+      padding-bottom: var(--ha-space-2, 8px);
+    }
+
+    /* Smaller than the headings of the sections above. */
+    .checked-off-section h3 {
+      font-size: var(--ha-font-size-s, 12px);
+    }
+
     .clear {
       margin-inline: var(--ha-space-2, 8px);
     }
