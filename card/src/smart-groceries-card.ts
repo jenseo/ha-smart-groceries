@@ -1666,7 +1666,9 @@ export class SmartGroceriesCard extends LitElement {
         display: block;
       }
 
-      .edited-section.draggable:not(.lifted):hover {
+      .edited-section.draggable:not(.lifted):hover,
+      section:not(.target) .toggle:hover,
+      summary:hover {
         background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
         border-radius: var(--ha-border-radius-sm, 4px);
       }
@@ -1821,17 +1823,25 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     /*
-     * Apart from the items left to buy, so that its headings are not taken for theirs.
+     * Apart from the items left to buy, also while closed, so that its headings are not
+     * taken for theirs.
      * Tinted with the text colour, which works in light and dark themes alike.
      */
     details {
+      background: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
       border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
       margin-top: var(--ha-space-2, 8px);
     }
 
     details[open] {
-      background: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
       padding-bottom: var(--ha-space-2, 8px);
+    }
+
+    /* To the bottom of the card, over its padding, rather than stopping short of it. */
+    details:last-child {
+      border-radius: 0 0 var(--ha-card-border-radius, 12px)
+        var(--ha-card-border-radius, 12px);
+      margin-bottom: calc(-1 * var(--ha-space-2, 8px));
     }
 
     /* Smaller than the headings of the sections above. */
