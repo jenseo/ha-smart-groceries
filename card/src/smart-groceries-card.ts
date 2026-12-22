@@ -1603,9 +1603,10 @@ export class SmartGroceriesCard extends LitElement {
       overflow-wrap: anywhere;
     }
 
-    /* Lighter than the name, so that it reads as an aside. */
+    /* Lighter than the name, so that it reads as an aside, and a little apart from it. */
     .count {
       font-weight: var(--ha-font-weight-normal, 400);
+      padding-inline-start: 2px;
     }
 
     .toggle ha-svg-icon {
