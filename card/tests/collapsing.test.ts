@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test, view } from "./card";
+import { Finger } from "./finger";
 
 const items = [
   { summary: "apples", section: "produce" },
@@ -62,4 +63,57 @@ test("each store and list has its own collapsed sections", async ({ dashboard, p
   await page.evaluate(() => (window as any).showCard({}, { entity: "todo.summer_house" }));
   await dashboard.send(view(other));
   await expect(heading(page, "Other")).toHaveText("Other");
+});
+
+test("an item added to a collapsed section only raises its count", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  await heading(page, "Fruit and vegetables").tap();
+
+  await dashboard.send(view([...items, { summary: "carrots", section: "produce" }]));
+
+  await expect(heading(page, "Fruit and vegetables")).toHaveText("Fruit and vegetables (3)");
+  await expect(page.getByText("carrots")).toHaveCount(0);
+});
+
+test("an item can be dragged to a collapsed section, which stays collapsed", async ({
+  dashboard,
+  page,
+}) => {
+  await page.clock.install();
+  await dashboard.show(view(items));
+  await heading(page, "Fruit and vegetables").tap();
+  const finger = new Finger(page);
+
+  await finger.press(page.getByRole("listitem").filter({ hasText: "milk" }));
+  await finger.hold();
+  await finger.moveTo(page.locator("section[data-id=produce]"));
+  await finger.release();
+
+  await expect.poll(() => dashboard.asked()).toEqual([
+    [
+      "smart_groceries/list/move_item",
+      { entity_id: "todo.groceries", store: "shop", item: "milk", section: "produce" },
+    ],
+  ]);
+  await expect(heading(page, "Fruit and vegetables")).toHaveText("Fruit and vegetables (2)");
+  await expect(heading(page, "Fruit and vegetables")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a collapsed Other still explains how to teach a new store", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(
+    view([{ summary: "milk", section: "other" }], { has_corrections: false }),
+  );
+
+  await heading(page, "Other").tap();
+
+  await expect(page.locator("section[data-id=other]")).toContainText(
+    "Drag items to their section",
+  );
+  expect(await dashboard.sections()).toEqual([["Other", []]]);
 });
