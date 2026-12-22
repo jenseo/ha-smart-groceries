@@ -214,7 +214,7 @@ test("the group stays open when the list changes", async ({ dashboard, page }) =
     ]),
   );
 
-  await expect(page.getByText("Checked off (2)")).toBeVisible();
+  await expect(page.locator("summary")).toHaveText("Checked off");
   await expect(page.getByText("milk")).toBeVisible();
 });
 
@@ -281,4 +281,28 @@ test("checked-off items are shown by section, in the store's order", async ({
       ["Other", ["candles"]],
     ]);
   await expect(page.getByRole("checkbox", { name: "milk" })).not.toBeChecked();
+});
+
+test("the group only says how many items it has while it is closed", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  const group = page.locator("summary");
+
+  await page.getByText("Checked off (1)").tap();
+
+  await expect(group).toHaveText("Checked off");
+  await group.tap();
+  await expect(group).toHaveText("Checked off (1)");
+});
+
+test("checkboxes line up with the headings above them", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  // Home Assistant's checkbox draws its box where it starts.
+  const checkbox = (await page.locator("li ha-checkbox").first().boundingBox())!;
+  const name = (await page.locator("section h2 .name").first().boundingBox())!;
+
+  expect(checkbox.x).toBeCloseTo(name.x, 0);
 });

@@ -47,6 +47,26 @@ test.describe("with a mouse", () => {
   });
 });
 
+test.describe("with a mouse, what opens and closes is highlighted when hovered", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  for (const [name, find] of [
+    ["a section's heading", (page: Page) => page.getByRole("button", { name: "Fruit and vegetables" })],
+    ["the checked-off group", (page: Page) => page.locator("summary")],
+  ] as const) {
+    test(name, async ({ dashboard, page }) => {
+      await dashboard.show(view(items));
+      const target = find(page);
+      const resting = await target.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+      await target.hover();
+
+      await expect(target).not.toHaveCSS("background-color", resting);
+      await expect(target).toHaveCSS("cursor", "pointer");
+    });
+  }
+});
+
 test("on a touch screen, no drag hint is shown", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
 

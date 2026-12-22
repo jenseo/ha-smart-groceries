@@ -1,6 +1,8 @@
 import type { LitElement, ReactiveController } from "lit";
 
 const HOLD_MILLISECONDS = 500;
+/** A CSS property on the card for space above the sections while dragging. */
+const SPACE_ABOVE = "--space-above-sections";
 /** How far a finger can move and still be holding. More than that is scrolling. */
 const STEADY_PIXELS = 8;
 /** How far a lifted row is moved before it counts, about half of its height. */
@@ -37,7 +39,8 @@ interface Lift<T> extends Press<T> {
  * moving is enough.
  *
  * Sections are `section` elements with the id in `data-id`. The card shows empty ones
- * while `dragged` is set, and must keep the row in the page until then.
+ * while `dragged` is set, and must keep the row in the page until then. It puts the
+ * space in `--space-above-sections` above the first one.
  *
  * When reordering, the row is in the section that is dragged, which the card shows
  * where it would land. Where that is, is the section it would go before: the first whose middle is below the finger. Not the one under
@@ -172,12 +175,12 @@ export class Dragging<T> implements ReactiveController {
     this._lifted = lifted;
     // Until it has moved, it belongs in its own section.
     this._over = this._ownSection(pressed.dragged);
-    this._card.dispatchEvent(
-      // The Home Assistant apps make the phone vibrate.
-      new CustomEvent("haptic", { detail: "medium", bubbles: true, composed: true }),
-    );
-    await this._updateWithoutMoving(pressed.row, lifted.scroller);
+    haptic(this._card, "medium");
+    const missing = await this._updateWithoutMoving(pressed.row, lifted.scroller);
     if (this._lifted !== lifted) return;
+    // Near the top of the page it cannot scroll as far as the list folds. The rest is
+    // made up with space above the sections, so that the row stays over its own.
+    if (missing < 0) this._card.style.setProperty(SPACE_ABOVE, `${-missing}px`);
     this._place();
     this._frame = requestAnimationFrame((now) => this._scrollNearEdges(now, now));
   }
@@ -192,6 +195,8 @@ export class Dragging<T> implements ReactiveController {
     if (over !== this._over) {
       this._over = over;
       this._card.requestUpdate();
+      // A lighter one, so that a change of where it would land is felt without looking.
+      if (hasMoved) haptic(this._card, "selection");
     }
   }
 
@@ -252,19 +257,29 @@ export class Dragging<T> implements ReactiveController {
       ? this._sections().find(({ dataset }) => dataset.id === section)!
       : lifted.row;
     this._onEnd(lifted.dragged, section);
-    // Measured before the row is put back in its place.
-    this._updateWithoutMoving(kept, lifted.scroller);
+    // Measured before the row is put back in its place, and the space above goes.
+    this._updateWithoutMoving(kept, lifted.scroller, () =>
+      this._card.style.removeProperty(SPACE_ABOVE),
+    );
     lifted.row.style.transform = "";
   }
 
-  /** Update the card, and scroll so that something stays where it is on the screen. */
-  private async _updateWithoutMoving(kept: Element, scroller: Element): Promise<void> {
+  /**
+   * Update the card, and scroll so that something stays where it is on the screen.
+   * Returns how far it still moved, such as up when the page cannot scroll further up.
+   */
+  private async _updateWithoutMoving(
+    kept: Element,
+    scroller: Element,
+    change = () => {},
+  ): Promise<number> {
     const before = kept.getBoundingClientRect().top;
+    change();
     this._card.requestUpdate();
     await this._card.updateComplete;
-    if (kept.isConnected) {
-      scroller.scrollTop += kept.getBoundingClientRect().top - before;
-    }
+    if (!kept.isConnected) return 0;
+    scroller.scrollTop += kept.getBoundingClientRect().top - before;
+    return kept.getBoundingClientRect().top - before;
   }
 
   private _sections(): HTMLElement[] {
@@ -293,6 +308,14 @@ function swallowClick(letGo: boolean): void {
   window.addEventListener("click", swallow, { capture: true });
   if (letGo) stopSoon();
   else window.addEventListener("pointerup", stopSoon, { capture: true, once: true });
+}
+
+/**
+ * Felt on a phone. Home Assistant passes it on to its apps, or vibrates if the user
+ * wants that. The types are those of Home Assistant, from Apple's guidelines.
+ */
+function haptic(card: Element, type: "medium" | "selection"): void {
+  card.dispatchEvent(new CustomEvent("haptic", { detail: type, bubbles: true, composed: true }));
 }
 
 /** The closest element around another one that can scroll, also outside the card. */

@@ -28,8 +28,11 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  collapsedSections,
+  rememberCollapsed,
   rememberView,
   rememberedView,
+  type CollapsedSections,
   SECTION_OTHER,
   type Item,
   type ListView,
@@ -157,6 +160,11 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
 
+  /** The sections whose items are hidden, per store, for the list in `_collapsedFor`. */
+  @state() private _collapsed: CollapsedSections = {};
+
+  private _collapsedFor?: string;
+
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
 
@@ -280,6 +288,10 @@ export class SmartGroceriesCard extends LitElement {
     );
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
+    }
+    if (this._config && this._collapsedFor !== this._config.entity) {
+      this._collapsedFor = this._config.entity;
+      this._collapsed = collapsedSections(this._config.entity);
     }
     // Not back unasked when a store is added again.
     if (this._editingSections && !this._shownStore) this._editingSections = false;
@@ -616,19 +628,40 @@ export class SmartGroceriesCard extends LitElement {
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
-      const classes = { target: !!dragged, over: this._dragging.over === section.id };
+      const collapsed = !!this._collapsed[store.id]?.includes(section.id);
+      const classes = { target: !!dragged, over: this._dragging.over === section.id, collapsed };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
-            <h2>${this._nameOf(section)}</h2>
+            <h2>
+              <button
+                class="toggle"
+                aria-expanded=${collapsed ? "false" : "true"}
+                @click=${() => this._toggleSection(store, section)}
+              >
+                <span class="name">${this._nameOf(section)}</span>${
+                  collapsed ? html`<span class="count">&nbsp;(${items.length})</span>` : nothing
+                }
+                <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+              </button>
+            </h2>
             ${
               !section.name && !dragged && view.has_corrections === false
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
-            ${items.length ? this._renderItems(items, store, true) : nothing}
+            ${items.length && !collapsed ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
     });
+  }
+
+  private _toggleSection(store: Store, section: Section) {
+    const before = this._collapsed[store.id] ?? [];
+    const after = before.includes(section.id)
+      ? before.filter((id) => id !== section.id)
+      : [...before, section.id];
+    this._collapsed = { ...this._collapsed, [store.id]: after };
+    rememberCollapsed(this._config!.entity, this._collapsed);
   }
 
   /**
@@ -740,13 +773,20 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderCheckedOff(count: number, items: Item[], store?: Store) {
+    // Hidden rather than left out while an item is dragged, so that only the sections are
+    // left to choose from, and the items are there at once again afterwards.
     return html`<details
+      ?hidden=${!!this._dragging.dragged && this._checkedOffOpen}
       .open=${this._checkedOffOpen}
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off} (${count})
+        <span
+          >${this._texts.checked_off}${
+            this._checkedOffOpen ? nothing : html`<span class="count">&nbsp;(${count})</span>`
+          }</span
+        >
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
       ${
@@ -829,8 +869,8 @@ export class SmartGroceriesCard extends LitElement {
             </div>
             <span>${item.summary}</span>
             ${
-              store && this._dragging.dragged?.uid === item.uid
-                ? this._renderDragLabel(store)
+              store && this._dragging.dragged?.uid === item.uid && !this._dragging.over
+                ? this._renderStaysIn(item, store)
                 : nothing
             }
             ${
@@ -849,12 +889,10 @@ export class SmartGroceriesCard extends LitElement {
     </ul>`;
   }
 
-  /** Above the item that is dragged: where it would land, or that it goes back. */
-  private _renderDragLabel(store: Store) {
-    const section = store.sections.find(({ id }) => id === this._dragging.over);
-    return html`<div class="drag-label">
-      ${section ? this._texts.drop_in(this._nameOf(section), store.name) : this._texts.back}
-    </div>`;
+  /** Above the item that is dragged, when letting go would leave it where it is. */
+  private _renderStaysIn(item: Item, store: Store) {
+    const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
+    return html`<div class="drag-label">${this._texts.stays_in(this._nameOf(section))}</div>`;
   }
 
   /**
@@ -1544,6 +1582,59 @@ export class SmartGroceriesCard extends LitElement {
       padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0;
     }
 
+    section > h2 {
+      padding: 0;
+    }
+
+    /* The whole heading, so that it is easy to hit with a thumb. */
+    .toggle {
+      align-items: center;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      /* As tall as a thumb needs, with the text in the middle. */
+      min-height: 48px;
+      padding: 0 var(--ha-space-4, 16px);
+      text-align: start;
+      width: 100%;
+    }
+
+    .toggle {
+      position: relative;
+    }
+
+    /* After a collapsed section, as between items, so that collapsed ones are kept apart. */
+    section.collapsed:not(.target) + section .toggle::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
+    }
+
+    .toggle .name {
+      overflow-wrap: anywhere;
+    }
+
+    /* Lighter than the name, so that it reads as an aside, and a little apart from it. */
+    .count {
+      font-weight: var(--ha-font-weight-normal, 400);
+      padding-inline-start: 2px;
+    }
+
+    .toggle ha-svg-icon {
+      flex: none;
+      margin-inline-start: auto;
+      transform: rotate(180deg);
+    }
+
+    .toggle[aria-expanded="false"] ha-svg-icon {
+      transform: none;
+    }
+
     ul {
       list-style: none;
       margin: 0;
@@ -1555,6 +1646,16 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       font-size: var(--ha-font-size-l, 16px);
       padding-inline-end: var(--ha-space-1, 4px);
+      position: relative;
+    }
+
+    /* A faint line between rows, from the text on, so that each row is clearly its own. */
+    li + li:not(.lifted)::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: 56px var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
     }
 
     /*
@@ -1562,7 +1663,7 @@ export class SmartGroceriesCard extends LitElement {
      * and update. A skipped row is as tall as it was last shown, or as an ordinary row.
      */
     li[data-uid] {
-      contain-intrinsic-block-size: auto 48px;
+      contain-intrinsic-block-size: auto 56px;
       content-visibility: auto;
     }
 
@@ -1588,6 +1689,14 @@ export class SmartGroceriesCard extends LitElement {
 
     /* Only with a mouse, since a hover would stay behind after a tap. */
     @media (hover: hover) {
+      /* The lines around what is hovered go, so that its highlight is whole. */
+      li:hover::before,
+      li:hover + li::before,
+      .toggle:hover::before,
+      section:has(> h2 .toggle:hover) + section .toggle::before {
+        opacity: 0;
+      }
+
       li:not(.lifted):hover {
         background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
         border-radius: var(--ha-border-radius-sm, 4px);
@@ -1601,7 +1710,9 @@ export class SmartGroceriesCard extends LitElement {
         display: block;
       }
 
-      .edited-section.draggable:not(.lifted):hover {
+      .edited-section.draggable:not(.lifted):hover,
+      section:not(.target) .toggle:hover,
+      summary:hover {
         background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
         border-radius: var(--ha-border-radius-sm, 4px);
       }
@@ -1676,6 +1787,64 @@ export class SmartGroceriesCard extends LitElement {
       padding-block: var(--ha-space-3, 12px);
     }
 
+    /* Its button has the space instead, so that all of it can be tapped. */
+    .target > h2 {
+      padding-block: 0;
+    }
+
+    /* So that the row that is dragged can be shown over its heading. */
+    section.target {
+      position: relative;
+    }
+
+    section.target:first-of-type {
+      margin-top: var(--space-above-sections, 0px);
+    }
+
+    /* Over its own heading, so that it starts out over its own section. */
+    li.lifted {
+      top: var(--ha-space-2, 8px);
+    }
+
+    /*
+     * Large to aim at while dragging. All alike, so that nothing moves when another one
+     * is aimed at, and the finger stays where it came in.
+     */
+    .target .toggle {
+      min-height: 72px;
+    }
+
+    /* What they would mean is not what dragging is about. */
+    .target .toggle ha-svg-icon,
+    .over .count {
+      display: none;
+    }
+
+    /*
+     * The name of the section it would land in sits on its outline, above the item, so
+     * that the item never covers it. Its row keeps its space, so it is as large to aim at.
+     */
+    .over > h2 {
+      position: relative;
+      z-index: 2;
+    }
+
+    .over .toggle .name {
+      background: var(--primary-color, currentColor);
+      border-radius: var(--ha-border-radius-sm, 4px);
+      color: var(--text-primary-color, #fff);
+      font-size: var(--ha-font-size-s, 12px);
+      inset-inline-start: var(--ha-space-4, 16px);
+      max-width: calc(100% - 2 * var(--ha-space-4, 16px));
+      overflow: hidden;
+      padding: var(--ha-space-1, 4px) var(--ha-space-2, 8px);
+      position: absolute;
+      text-overflow: ellipsis;
+      top: 0;
+      transform: translateY(-50%);
+      white-space: nowrap;
+    }
+
     .over,
     .landing {
       background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
@@ -1715,14 +1884,16 @@ export class SmartGroceriesCard extends LitElement {
       flex: none;
     }
 
+    /* From where the headings start, so that the left edges line up. */
     .check {
       align-items: center;
       align-self: stretch;
+      box-sizing: border-box;
       cursor: pointer;
       display: flex;
       flex: none;
-      justify-content: center;
-      min-height: 48px;
+      min-height: 56px;
+      padding-inline-start: var(--ha-space-4, 16px);
       width: 56px;
     }
 
@@ -1747,6 +1918,33 @@ export class SmartGroceriesCard extends LitElement {
     details li span {
       color: var(--secondary-text-color);
       text-decoration: line-through;
+    }
+
+    /*
+     * Apart from the items left to buy, also while closed, so that its headings are not
+     * taken for theirs.
+     * Tinted with the text colour, which works in light and dark themes alike.
+     */
+    details {
+      background: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      margin-top: var(--ha-space-2, 8px);
+    }
+
+    details[open] {
+      padding-bottom: var(--ha-space-2, 8px);
+    }
+
+    /* To the bottom of the card, over its padding, rather than stopping short of it. */
+    details:last-child {
+      border-radius: 0 0 var(--ha-card-border-radius, 12px)
+        var(--ha-card-border-radius, 12px);
+      margin-bottom: calc(-1 * var(--ha-space-2, 8px));
+    }
+
+    /* Smaller than the headings of the sections above. */
+    .checked-off-section h3 {
+      font-size: var(--ha-font-size-s, 12px);
     }
 
     .clear {

@@ -29,8 +29,9 @@ list is also quicker to scan.
   each, to uncheck when you plan.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
-  switch store, add, rename and delete. While you type, it offers what you
-  checked off before, so common items take a tap.
+  switch store, add, rename and delete. Collapse the sections you are done
+  with or saving for later. While you type, it offers what you checked off
+  before, so common items take a tap.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
   Assistant, and Smart Groceries keeps no copy. Adding by voice, from
   automations or from the to-do dashboard still works, and if you remove the
@@ -111,11 +112,20 @@ itself is not in order, such as after adding by voice, a sort button is shown.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
 
+### Collapse sections
+
+Tap a section's heading to collapse it, and tap it again to open it. A
+collapsed section shows how many items it hides, so nothing is forgotten. It
+stays collapsed in that browser, for that list and store.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/collapse.gif" alt="Tapping Fruit and vegetables and Bakery collapses them, showing 2 and 1 items hidden, then tapping Fruit and vegetables opens it again" width="280">
+
 ### Teach it where things go
 
 Drag an item to another section, or use **Move to** in its menu. On a touch
-screen, press and hold the item first. It is remembered for that store, and
-**Undo** puts it back.
+screen, press and hold the item first. While you drag, the list folds to its
+headings, and the section the item would land in is outlined, with its name
+above the item. It is remembered for that store, and **Undo** puts it back.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
 

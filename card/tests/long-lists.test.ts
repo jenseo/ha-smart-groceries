@@ -48,7 +48,7 @@ test("checked-off items are only asked for while they are open", async ({
 
   await page.getByText("Checked off (500)").tap();
   await expect(page.getByRole("checkbox", { name: "bought 499" })).toBeVisible();
-  await page.getByText("Checked off (500)").tap();
+  await page.getByText("Checked off", { exact: true }).tap();
 
   await expect.poll(() => dashboard.subscriptions()).toEqual([
     ["smart_groceries/list/subscribe", { entity_id: "todo.groceries" }],
