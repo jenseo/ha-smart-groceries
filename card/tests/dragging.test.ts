@@ -192,6 +192,39 @@ test("the section it would land in makes room for it under its heading", async (
   await expect(section(page, "Bakery").locator(".room")).toHaveCount(0);
 });
 
+test("the name of the section it would land in is shown above the item", async ({
+  dashboard,
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addStyleTag({
+    content: "smart-groceries-card { --primary-color: rgb(3, 169, 244); --text-primary-color: rgb(255, 255, 255); }",
+  });
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  // From below, where the item is over the heading of the section it is moved to.
+  await finger.press(row(page, "milk"));
+  await finger.hold();
+
+  await finger.moveTo(section(page, "Bakery"));
+  await expect(section(page, "Bakery")).toHaveClass(/over/);
+
+  const name = section(page, "Bakery").locator("h2 .name");
+  const box = (await name.boundingBox())!;
+  const shown = await page.locator("smart-groceries-card").evaluate(
+    (card, [x, y]) => card.shadowRoot!.elementFromPoint(x, y)?.closest(".name")?.textContent,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(shown).toBe("Bakery");
+  // On the outline, above where the item lands, in the colour of the outline.
+  const outline = (await section(page, "Bakery").boundingBox())!;
+  expect(box.y).toBeLessThan(outline.y);
+  await expect(name).toHaveCSS(
+    "background-color",
+    await section(page, "Bakery").evaluate((element) => getComputedStyle(element).outlineColor),
+  );
+});
+
 test("only when it goes back, a label on the item says so", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
   const finger = new Finger(page);

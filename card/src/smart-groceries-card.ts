@@ -1758,6 +1758,37 @@ export class SmartGroceriesCard extends LitElement {
       height: 56px;
     }
 
+    /* What they would mean is not what dragging is about. */
+    .target .toggle ha-svg-icon,
+    .over .count {
+      display: none;
+    }
+
+    /*
+     * The name of the section it would land in sits on its outline, above the item, so
+     * that the item never covers it. Its row keeps its space, so the room stays as large.
+     */
+    .over > h2 {
+      position: relative;
+      z-index: 2;
+    }
+
+    .over .toggle .name {
+      background: var(--primary-color, currentColor);
+      border-radius: var(--ha-border-radius-sm, 4px);
+      color: var(--text-primary-color, #fff);
+      font-size: var(--ha-font-size-s, 12px);
+      inset-inline-start: var(--ha-space-4, 16px);
+      max-width: calc(100% - 2 * var(--ha-space-4, 16px));
+      overflow: hidden;
+      padding: var(--ha-space-1, 4px) var(--ha-space-2, 8px);
+      position: absolute;
+      text-overflow: ellipsis;
+      top: 0;
+      transform: translateY(-50%);
+      white-space: nowrap;
+    }
+
     .over,
     .landing {
       background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
