@@ -1850,14 +1850,16 @@ export class SmartGroceriesCard extends LitElement {
       flex: none;
     }
 
+    /* From where the headings start, so that the left edges line up. */
     .check {
       align-items: center;
       align-self: stretch;
+      box-sizing: border-box;
       cursor: pointer;
       display: flex;
       flex: none;
-      justify-content: center;
       min-height: 56px;
+      padding-inline-start: var(--ha-space-4, 16px);
       width: 56px;
     }
 

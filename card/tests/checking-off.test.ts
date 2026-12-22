@@ -296,3 +296,13 @@ test("the group only says how many items it has while it is closed", async ({
   await group.tap();
   await expect(group).toHaveText("Checked off (1)");
 });
+
+test("checkboxes line up with the headings above them", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  // Home Assistant's checkbox draws its box where it starts.
+  const checkbox = (await page.locator("li ha-checkbox").first().boundingBox())!;
+  const name = (await page.locator("section h2 .name").first().boundingBox())!;
+
+  expect(checkbox.x).toBeCloseTo(name.x, 0);
+});
