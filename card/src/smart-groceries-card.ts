@@ -324,7 +324,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _editedSections(): HTMLElement[] {
-    return [...this.renderRoot.querySelectorAll<HTMLElement>(".edit-sections section")];
+    return [...this.renderRoot.querySelectorAll<HTMLElement>("section.target")];
   }
 
   /**
@@ -649,6 +649,7 @@ export class SmartGroceriesCard extends LitElement {
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
+            ${dragged && this._dragging.over === section.id ? html`<div class="room"></div>` : nothing}
             ${items.length && !collapsed ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
@@ -862,8 +863,8 @@ export class SmartGroceriesCard extends LitElement {
             </div>
             <span>${item.summary}</span>
             ${
-              store && this._dragging.dragged?.uid === item.uid
-                ? this._renderDragLabel(store)
+              this._dragging.dragged?.uid === item.uid && !this._dragging.over
+                ? html`<div class="drag-label">${this._texts.back}</div>`
                 : nothing
             }
             ${
@@ -880,14 +881,6 @@ export class SmartGroceriesCard extends LitElement {
         `,
       )}
     </ul>`;
-  }
-
-  /** Above the item that is dragged: where it would land, or that it goes back. */
-  private _renderDragLabel(store: Store) {
-    const section = store.sections.find(({ id }) => id === this._dragging.over);
-    return html`<div class="drag-label">
-      ${section ? this._texts.drop_in(this._nameOf(section), store.name) : this._texts.back}
-    </div>`;
   }
 
   /**
@@ -1758,6 +1751,11 @@ export class SmartGroceriesCard extends LitElement {
     /* Its button has the space instead, so that all of it can be tapped. */
     .target > h2 {
       padding-block: 0;
+    }
+
+    /* Where the item would land, under the heading, which it does not cover there. */
+    .room {
+      height: 56px;
     }
 
     .over,
