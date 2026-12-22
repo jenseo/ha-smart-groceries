@@ -28,8 +28,11 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  collapsedSections,
+  rememberCollapsed,
   rememberView,
   rememberedView,
+  type CollapsedSections,
   SECTION_OTHER,
   type Item,
   type ListView,
@@ -157,8 +160,10 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
 
-  /** The sections of the store shown whose items are hidden, by id. */
-  @state() private _collapsed: ReadonlySet<string> = new Set();
+  /** The sections whose items are hidden, per store, for the list in `_collapsedFor`. */
+  @state() private _collapsed: CollapsedSections = {};
+
+  private _collapsedFor?: string;
 
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
@@ -283,6 +288,10 @@ export class SmartGroceriesCard extends LitElement {
     );
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
+    }
+    if (this._config && this._collapsedFor !== this._config.entity) {
+      this._collapsedFor = this._config.entity;
+      this._collapsed = collapsedSections(this._config.entity);
     }
     // Not back unasked when a store is added again.
     if (this._editingSections && !this._shownStore) this._editingSections = false;
@@ -620,14 +629,14 @@ export class SmartGroceriesCard extends LitElement {
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
       const classes = { target: !!dragged, over: this._dragging.over === section.id };
-      const collapsed = this._collapsed.has(section.id);
+      const collapsed = !!this._collapsed[store.id]?.includes(section.id);
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
             <h2>
               <button
                 class="toggle"
                 aria-expanded=${collapsed ? "false" : "true"}
-                @click=${() => this._toggleSection(section.id)}
+                @click=${() => this._toggleSection(store, section)}
               >
                 <span class="name">${this._nameOf(section)}</span>${
                   collapsed ? html`<span class="count">&nbsp;(${items.length})</span>` : nothing
@@ -646,10 +655,13 @@ export class SmartGroceriesCard extends LitElement {
     });
   }
 
-  private _toggleSection(id: string) {
-    const collapsed = new Set(this._collapsed);
-    if (!collapsed.delete(id)) collapsed.add(id);
-    this._collapsed = collapsed;
+  private _toggleSection(store: Store, section: Section) {
+    const before = this._collapsed[store.id] ?? [];
+    const after = before.includes(section.id)
+      ? before.filter((id) => id !== section.id)
+      : [...before, section.id];
+    this._collapsed = { ...this._collapsed, [store.id]: after };
+    rememberCollapsed(this._config!.entity, this._collapsed);
   }
 
   /**

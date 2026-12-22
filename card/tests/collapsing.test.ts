@@ -32,3 +32,34 @@ test("tapping a heading collapses its section, and tapping it again opens it", a
     ["Dairy", ["milk"]],
   ]);
 });
+
+test("collapsed sections stay collapsed after reloading the page", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  await heading(page, "Fruit and vegetables").tap();
+
+  await dashboard.open();
+  await dashboard.show(view(items));
+
+  await expect(heading(page, "Fruit and vegetables")).toHaveText("Fruit and vegetables (2)");
+  await expect(heading(page, "Dairy")).toHaveText("Dairy");
+});
+
+test("each store and list has its own collapsed sections", async ({ dashboard, page }) => {
+  const other = [{ summary: "candles", section: "other" }];
+  await dashboard.show(view(other));
+  await heading(page, "Other").tap();
+
+  await dashboard.send(view(other, { store: "market" }));
+  await expect(heading(page, "Other")).toHaveText("Other");
+
+  await dashboard.send(view(other));
+  await expect(heading(page, "Other")).toHaveText("Other (1)");
+
+  await dashboard.open();
+  await page.evaluate(() => (window as any).showCard({}, { entity: "todo.summer_house" }));
+  await dashboard.send(view(other));
+  await expect(heading(page, "Other")).toHaveText("Other");
+});
