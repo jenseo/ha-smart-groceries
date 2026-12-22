@@ -779,7 +779,11 @@ export class SmartGroceriesCard extends LitElement {
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off}${this._checkedOffOpen ? "" : ` (${count})`}
+        <span
+          >${this._texts.checked_off}${
+            this._checkedOffOpen ? nothing : html`<span class="count">&nbsp;(${count})</span>`
+          }</span
+        >
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
       ${
@@ -1597,6 +1601,11 @@ export class SmartGroceriesCard extends LitElement {
 
     .toggle .name {
       overflow-wrap: anywhere;
+    }
+
+    /* Lighter than the name, so that it reads as an aside. */
+    .count {
+      font-weight: var(--ha-font-weight-normal, 400);
     }
 
     .toggle ha-svg-icon {

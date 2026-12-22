@@ -117,3 +117,17 @@ test("a collapsed Other still explains how to teach a new store", async ({
   );
   expect(await dashboard.sections()).toEqual([["Other", []]]);
 });
+
+test("the count is lighter than the name, so that it reads as an aside", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view([...items, { summary: "tea", section: "dairy", completed: true }]));
+  await heading(page, "Fruit and vegetables").tap();
+  const weight = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => Number(getComputedStyle(element).fontWeight));
+
+  expect(await weight(".toggle .count")).toBeLessThan(await weight(".toggle .name"));
+  expect(await weight("summary .count")).toBeLessThan(await weight("summary"));
+  await expect(page.locator("summary")).toHaveText("Checked off (1)");
+});
