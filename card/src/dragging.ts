@@ -81,8 +81,8 @@ export class Dragging<T> implements ReactiveController {
   }
 
   /**
-   * Keep the row under the finger when the card is drawn again, such as when a section
-   * above makes room for it or stops doing so, which moves the section it is in.
+   * Keep the row under the finger when the card is drawn again, such as when another
+   * card changes the list meanwhile, which can move the section it is in.
    */
   hostUpdated(): void {
     if (this._lifted) this._place();
@@ -221,8 +221,6 @@ export class Dragging<T> implements ReactiveController {
         return section.dataset.fixed !== undefined || (top + bottom) / 2 > y;
       })?.dataset.id;
     }
-    // The section it is over, which makes room for it under its heading, so that it
-    // stays the same while the row is in that room.
     return sections.find((section) => {
       const { top, bottom } = section.getBoundingClientRect();
       return top <= y && y < bottom && !beside(section);

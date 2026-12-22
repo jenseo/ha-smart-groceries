@@ -324,7 +324,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _editedSections(): HTMLElement[] {
-    return [...this.renderRoot.querySelectorAll<HTMLElement>("section.target")];
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".edit-sections section")];
   }
 
   /**
@@ -649,7 +649,6 @@ export class SmartGroceriesCard extends LitElement {
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
-            ${dragged && this._dragging.over === section.id ? html`<div class="room"></div>` : nothing}
             ${items.length && !collapsed ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
@@ -1759,9 +1758,12 @@ export class SmartGroceriesCard extends LitElement {
       padding-block: 0;
     }
 
-    /* Where the item would land, under the heading, which it does not cover there. */
-    .room {
-      height: 56px;
+    /*
+     * Large to aim at while dragging. All alike, so that nothing moves when another one
+     * is aimed at, and the finger stays where it came in.
+     */
+    .target .toggle {
+      min-height: 72px;
     }
 
     /* What they would mean is not what dragging is about. */
@@ -1772,7 +1774,7 @@ export class SmartGroceriesCard extends LitElement {
 
     /*
      * The name of the section it would land in sits on its outline, above the item, so
-     * that the item never covers it. Its row keeps its space, so the room stays as large.
+     * that the item never covers it. Its row keeps its space, so it is as large to aim at.
      */
     .over > h2 {
       position: relative;

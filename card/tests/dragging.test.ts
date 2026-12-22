@@ -132,9 +132,9 @@ test("while dragging, sections only show their heading, and the item that is dra
       ["Other", []],
     ]);
   await expect(page.getByText("Drop here")).toHaveCount(0);
-  // The item floats, and its own section, where it would go back to, makes room for it.
+  // The item floats, and leaves no gap in its own section.
   const height = async (name: string) => (await section(page, name).boundingBox())!.height;
-  expect(await height("Fruit and vegetables")).toBeCloseTo((await height("Bakery")) + 56, 0);
+  expect(await height("Fruit and vegetables")).toBeCloseTo(await height("Bakery"), 0);
 
   await finger.release();
   await expect
@@ -171,25 +171,29 @@ test("the section the item would be dropped in is outlined and filled", async ({
   await expect(section(page, "Bakery")).toHaveCSS("background-color", resting);
 });
 
-test("the section it would land in makes room for it under its heading", async ({
+test("nothing moves when the section it would land in changes, and each is large", async ({
   dashboard,
   page,
 }) => {
-  // So that the headings jump into place, rather than glide with the test's clock.
+  // So that anything that moved would be in its new place at once, rather than glide.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await dashboard.show(view(items));
   const finger = new Finger(page);
-  const apples = row(page, "apples");
-  await finger.press(apples);
+  await finger.press(row(page, "apples"));
   await finger.hold();
+  const tops = () =>
+    page.locator("section").evaluateAll((sections) =>
+      sections.map((section) => Math.round(section.getBoundingClientRect().top)),
+    );
+  const before = await tops();
 
   await finger.moveTo(section(page, "Dairy"));
-  await expect(section(page, "Dairy").locator(".room")).toHaveCount(1);
+  await expect(section(page, "Dairy")).toHaveClass(/over/);
 
-  // Coming from above, the room above closes and the heading moves up from under it.
-  const heading = (await page.getByRole("heading", { name: "Dairy" }).boundingBox())!;
-  expect(heading.y + heading.height).toBeLessThanOrEqual((await apples.boundingBox())!.y + 1);
-  await expect(section(page, "Bakery").locator(".room")).toHaveCount(0);
+  // So that coming from above, it is at the top of the section, and from below at the
+  // bottom, as where the finger is does not move.
+  expect(await tops()).toEqual(before);
+  expect((await section(page, "Dairy").boundingBox())!.height).toBeGreaterThanOrEqual(72);
 });
 
 test("the name of the section it would land in is shown above the item", async ({
@@ -632,7 +636,6 @@ test.describe("in a long list", () => {
       // Near the top, so that the page can scroll as far as needed to keep it there.
       const target = page.locator("section[data-id=aisle-2]");
       await finger.moveTo(target);
-      // Once the room has moved there from the item's own section.
       await expect(target).toHaveClass(/over/);
       const before = (await target.boundingBox())!.y;
 
