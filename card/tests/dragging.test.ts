@@ -689,6 +689,41 @@ test.describe("in a long list", () => {
       expect(card.y + card.height).toBeGreaterThanOrEqual(height - 1);
     });
 
+    test("in a pop-up that only overflows once the sections unfold, the pop-up scrolls", async ({
+      dashboard,
+      page,
+    }) => {
+      const few = view(
+        Array.from({ length: 3 }, (_, index) => ({
+          summary: `item ${index + 10}`,
+          section: "aisle-0",
+        })),
+        { stores: [store], store: "big" },
+      );
+      await dashboard.show(few);
+      // Like Bubble Card's pop-ups, in front of a dashboard that is longer than the screen.
+      await page.evaluate(() => {
+        const popUp = document.createElement("div");
+        popUp.style.cssText = "position: fixed; inset: 50px 0 0; overflow-y: auto";
+        popUp.append(document.querySelector("smart-groceries-card")!);
+        const dashboard = document.createElement("div");
+        dashboard.style.height = "5000px";
+        document.body.replaceChildren(dashboard, popUp);
+      });
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 10"));
+      await finger.hold();
+
+      await finger.moveToHeight(height - 10);
+      await page.clock.runFor(1000);
+
+      expect(await scrolled(page)).toBe(0);
+      expect(
+        await page.evaluate(() => document.querySelector("body > div:last-child")!.scrollTop),
+      ).toBeGreaterThan(200);
+    });
+
     test("the card also scrolls slowly, just inside the edge", async ({ dashboard, page }) => {
       await dashboard.show(many);
       const { height } = page.viewportSize()!;

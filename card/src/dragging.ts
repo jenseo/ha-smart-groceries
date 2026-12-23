@@ -182,7 +182,12 @@ export class Dragging<T> implements ReactiveController {
     // Until it has moved, it belongs in its own section.
     this._over = this._ownSection(pressed.dragged);
     haptic(this._card, "medium");
-    const missing = await this._updateWithoutMoving(pressed.row, lifted.scroller);
+    // Found again once the empty sections show, since a pop-up that the list fitted in
+    // before can scroll only then. Otherwise the page behind it would scroll.
+    const missing = await this._updateWithoutMoving(
+      pressed.row,
+      () => (lifted.scroller = scrollerOf(pressed.row)),
+    );
     if (this._lifted !== lifted) return;
     // Near the top of the page it cannot scroll as far as the list folds. The rest is
     // made up with space above the sections, so that the row stays over its own.
@@ -272,7 +277,7 @@ export class Dragging<T> implements ReactiveController {
       : lifted.row;
     this._onEnd(lifted.dragged, section);
     // Measured before the row is put back in its place, and the space above goes.
-    this._updateWithoutMoving(kept, lifted.scroller, () =>
+    this._updateWithoutMoving(kept, () => lifted.scroller, () =>
       this._card.style.removeProperty(SPACE_ABOVE),
     );
     lifted.row.style.transform = "";
@@ -284,7 +289,7 @@ export class Dragging<T> implements ReactiveController {
    */
   private async _updateWithoutMoving(
     kept: Element,
-    scroller: Element,
+    scroller: () => Element,
     change = () => {},
   ): Promise<number> {
     const before = kept.getBoundingClientRect().top;
@@ -292,7 +297,7 @@ export class Dragging<T> implements ReactiveController {
     this._card.requestUpdate();
     await this._card.updateComplete;
     if (!kept.isConnected) return 0;
-    scroller.scrollTop += kept.getBoundingClientRect().top - before;
+    scroller().scrollTop += kept.getBoundingClientRect().top - before;
     return kept.getBoundingClientRect().top - before;
   }
 
