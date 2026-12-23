@@ -31,6 +31,11 @@ interface Lift<T> extends Press<T> {
    * section under a finger that is still, and an edge can be near without meaning to.
    */
   hasMoved: boolean;
+  /**
+   * What is left to scroll of less than a pixel. Safari drops it from scrollTop, so slow
+   * scrolling down would not move at all.
+   */
+  unscrolled: number;
 }
 
 /**
@@ -171,6 +176,7 @@ export class Dragging<T> implements ReactiveController {
       grip: pressed.y - pressed.row.getBoundingClientRect().top,
       offset: 0,
       hasMoved,
+      unscrolled: 0,
     };
     this._lifted = lifted;
     // Until it has moved, it belongs in its own section.
@@ -226,14 +232,18 @@ export class Dragging<T> implements ReactiveController {
   }
 
   private _scrollNearEdges(now: number, before: number): void {
-    const { scroller, y, hasMoved } = this._lifted!;
+    const lifted = this._lifted!;
+    const { scroller, y, hasMoved } = lifted;
     const { top, bottom } = visiblePartOf(scroller);
     const past = Math.min(y - top - EDGE_PIXELS, 0) || Math.max(y - bottom + EDGE_PIXELS, 0);
     if (hasMoved && past) {
       const speed = (past / EDGE_PIXELS) * FASTEST_PIXELS_PER_MILLISECOND;
       const limit = FASTEST_PIXELS_PER_MILLISECOND;
-      scroller.scrollTop +=
+      lifted.unscrolled +=
         Math.max(-limit, Math.min(speed, limit)) * Math.max(now - before, 0);
+      const pixels = Math.trunc(lifted.unscrolled);
+      scroller.scrollTop += pixels;
+      lifted.unscrolled -= pixels;
       this._place();
     }
     this._frame = requestAnimationFrame((next) => this._scrollNearEdges(next, now));
