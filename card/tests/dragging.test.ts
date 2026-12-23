@@ -674,6 +674,20 @@ test.describe("in a long list", () => {
       expect(await scrolled(page)).toBeLessThan(down);
     });
 
+    test("the card also scrolls slowly, just inside the edge", async ({ dashboard, page }) => {
+      await dashboard.show(many);
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 13"));
+      await finger.hold();
+
+      // Less than a pixel each frame, which Safari drops when it is added to scrollTop.
+      await finger.moveToHeight(height - 95);
+      await page.clock.runFor(2000);
+
+      expect(await scrolled(page)).toBeGreaterThan(50);
+    });
+
     test("the section it is dropped in stays where it is when the list unfolds", async ({
       dashboard,
       page,
