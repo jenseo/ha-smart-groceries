@@ -674,6 +674,21 @@ test.describe("in a long list", () => {
       expect(await scrolled(page)).toBeLessThan(down);
     });
 
+    test("the card stops scrolling at the end of the list", async ({ dashboard, page }) => {
+      await dashboard.show(many);
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 13"));
+      await finger.hold();
+
+      // The lifted row is shown further down as it scrolls, which makes room for more.
+      await finger.moveToHeight(height - 10);
+      await page.clock.runFor(20_000);
+
+      const card = (await page.locator("smart-groceries-card").boundingBox())!;
+      expect(card.y + card.height).toBeGreaterThanOrEqual(height - 1);
+    });
+
     test("the card also scrolls slowly, just inside the edge", async ({ dashboard, page }) => {
       await dashboard.show(many);
       const { height } = page.viewportSize()!;
