@@ -241,6 +241,10 @@ export class Dragging<T> implements ReactiveController {
       const limit = FASTEST_PIXELS_PER_MILLISECOND;
       lifted.unscrolled +=
         Math.max(-limit, Math.min(speed, limit)) * Math.max(now - before, 0);
+      // The lifted row, shown further down as it scrolls, makes room below the card. It
+      // stops where the card ends instead.
+      const left = this._card.getBoundingClientRect().bottom - bottom;
+      lifted.unscrolled = Math.min(lifted.unscrolled, Math.max(left, 0));
       const pixels = Math.trunc(lifted.unscrolled);
       scroller.scrollTop += pixels;
       lifted.unscrolled -= pixels;
