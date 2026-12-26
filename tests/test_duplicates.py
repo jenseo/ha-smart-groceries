@@ -14,10 +14,12 @@ from .helpers import (
     OTHER_LIST,
     add,
     add_once,
+    add_with_note,
     check_off,
     choose_ai,
     items,
     link,
+    notes,
     restart,
     sort,
     suggest,
@@ -79,6 +81,53 @@ async def test_different_amounts_left_to_buy_are_left_alone(
     await hass.async_block_till_done()
 
     assert await items(hass) == ["milk 1 l", "milk 2 l", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_different_notes_left_to_buy_are_left_alone(hass: HomeAssistant) -> None:
+    """Both kinds should probably be bought. No note is also a difference."""
+    await sort(hass)
+
+    await add(hass, "Milk")
+    await add_with_note(hass, "Milk", "lactose-free")
+    await add_with_note(hass, "milk", "for Saturday")
+    await hass.async_block_till_done()
+
+    assert await notes(hass) == [
+        ("Milk", ""),
+        ("Milk", "lactose-free"),
+        ("milk", "for Saturday"),
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_same_note_is_kept_once(hass: HomeAssistant) -> None:
+    """An empty note is no note."""
+    await sort(hass)
+
+    await add_with_note(hass, "Milk", "lactose-free")
+    await add_with_note(hass, "milk", "lactose-free")
+    await add(hass, "bread")
+    await add_with_note(hass, "Bread", " ")
+    await hass.async_block_till_done()
+
+    assert await notes(hass) == [("Milk", "lactose-free"), ("bread", "")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_one_checked_off_item_is_kept_whatever_the_note(
+    hass: HomeAssistant,
+) -> None:
+    """They are only history, as with different amounts."""
+    await sort(hass)
+    await add_with_note(hass, "Milk", "lactose-free")
+    await add(hass, "milk 2 l")
+    await check_off(hass, "Milk")
+
+    await check_off(hass, "milk 2 l")
+    await hass.async_block_till_done()
+
+    assert await notes(hass, "completed") == [("milk 2 l", "")]
 
 
 @pytest.mark.usefixtures("stores")

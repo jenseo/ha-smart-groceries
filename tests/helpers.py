@@ -42,6 +42,16 @@ async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
         )
 
 
+async def add_with_note(hass: HomeAssistant, item: str, note: str) -> None:
+    """Add an item with a description, as in Home Assistant's own list view."""
+    await hass.services.async_call(
+        "todo",
+        "add_item",
+        {"entity_id": LIST, "item": item, "description": note},
+        blocking=True,
+    )
+
+
 async def check_off(hass: HomeAssistant, item: str, entity_id: str = LIST) -> None:
     """Mark an item as bought."""
     await hass.services.async_call(
@@ -76,6 +86,21 @@ async def items(hass: HomeAssistant, *status: str, entity_id: str = LIST) -> lis
         return_response=True,
     )
     return [item["summary"] for item in response[entity_id]["items"]]
+
+
+async def notes(hass: HomeAssistant, *status: str) -> list[tuple[str, str]]:
+    """Return the items with their notes, which are empty if there are none."""
+    response = await hass.services.async_call(
+        "todo",
+        "get_items",
+        {"entity_id": LIST, "status": list(status) or "needs_action"},
+        blocking=True,
+        return_response=True,
+    )
+    return [
+        (item["summary"], item.get("description") or "")
+        for item in response[LIST]["items"]
+    ]
 
 
 async def sort(

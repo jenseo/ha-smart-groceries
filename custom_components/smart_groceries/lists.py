@@ -218,6 +218,11 @@ def is_left_to_buy(item: TodoItem) -> bool:
     return item.status == TodoItemStatus.NEEDS_ACTION
 
 
+def note_of(item: TodoItem) -> str:
+    """Return the note of an item, its description, which is empty if there is none."""
+    return (item.description or "").strip()
+
+
 def get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
     """Return all stores."""
     return [
