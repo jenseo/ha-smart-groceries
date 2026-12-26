@@ -149,7 +149,8 @@ you wrote them. Tap one to put it back on the list.
 
 The same item is not added twice. With another amount, or if the one on the list
 has a note (its description in Home Assistant), the card asks whether to replace
-it or add the new one too.
+it or add the new one too. **Replace** also clears the note. An item you checked
+off before gets its note back if you tap it, but not if you type it again.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/duplicates.gif" alt="Adding milk again is refused, and another amount asks whether to replace it" width="280">
 

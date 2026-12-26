@@ -59,7 +59,7 @@ Sort the to-do list you already have in the order you walk through a store.
 **Adding**
 
 - The same product with the same amount and note, or both without, is not added again, and the list is not sorted.
-- A note is an item's description, such as "lactose-free". Notes are compared as they are written, and an empty one is no note. A note on only one of two items is a difference, since both kinds should probably be bought.
+- A note is an item's description, such as "lactose-free". Notes are compared as they are written, apart from spaces around them, and an empty one is no note. A note on only one of two items is a difference, since both kinds should probably be bought.
 - Amounts are the same if only their form differs: "milk 2 l" and "2L milk", or "2 milk" and "milk x2". Units are not converted or translated, so "1 l" and "10 dl" are different. When in doubt, the item is added.
 - The answer says whether the item was added, and lists what was already left to buy of the same product, whatever the amount.
 - Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
