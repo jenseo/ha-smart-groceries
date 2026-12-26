@@ -1,5 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test, view, type Item } from "./card";
+import { Finger } from "./finger";
 
 const items: Item[] = [
   { summary: "apples", section: "produce" },
@@ -16,77 +17,6 @@ const row = (page: Page, item: string) =>
   page.getByRole("listitem").filter({ hasText: item });
 const section = (page: Page, name: string) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name }) });
-
-/** A finger, with the events that a browser sends for it. */
-class Finger {
-  private _x = 0;
-  private _y = 0;
-  private _target?: Locator;
-
-  constructor(
-    private readonly _page: Page,
-    private readonly _pointerType: "touch" | "mouse" = "touch",
-  ) {}
-
-  private async _send(type: string, changes: object = {}) {
-    const event = {
-      pointerId: 7,
-      pointerType: this._pointerType,
-      isPrimary: true,
-      button: 0,
-      clientX: this._x,
-      clientY: this._y,
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-      ...changes,
-    };
-    await this._target!.dispatchEvent(type, event);
-  }
-
-  async press(target: Locator) {
-    const box = (await target.boundingBox())!;
-    this._target = target;
-    // On the text, between the checkbox and the menu.
-    this._x = box.x + box.width / 2;
-    this._y = box.y + box.height / 2;
-    await this._send("pointerdown");
-  }
-
-  async hold() {
-    await this._page.clock.runFor(600);
-  }
-
-  async moveBy(y: number) {
-    await this.moveToHeight(this._y + y);
-  }
-
-  async moveTo(target: Locator) {
-    const box = (await target.boundingBox())!;
-    this._x = box.x + box.width / 2;
-    this._y = box.y + box.height / 2;
-    await this._send("pointermove");
-  }
-
-  async moveToHeight(y: number) {
-    this._y = y;
-    await this._send("pointermove");
-  }
-
-  async moveToSide(x: number) {
-    this._x = x;
-    await this._send("pointermove");
-  }
-
-  async release() {
-    await this._send("pointerup");
-  }
-
-  /** The browser takes over, such as for scrolling. */
-  async cancel() {
-    await this._send("pointercancel");
-  }
-}
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install();
@@ -241,10 +171,143 @@ test("the section the item would be dropped in is outlined and filled", async ({
   await expect(section(page, "Bakery")).toHaveCSS("background-color", resting);
 });
 
-test("a label on the item says where it would land, or that it goes back", async ({
+test("a lifted item stays over its own section, also when the card cannot scroll", async ({
   dashboard,
   page,
 }) => {
+  // At the top of the page, where folding the list moves the headings up from under it.
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  const bananas = row(page, "bananas");
+  const before = (await bananas.boundingBox())!;
+  await finger.press(bananas);
+  await finger.hold();
+
+  await expect(page.getByRole("heading")).toHaveCount(4);
+  const lifted = (await bananas.boundingBox())!;
+  expect(lifted.y).toBeCloseTo(before.y, 0);
+  const own = (await section(page, "Fruit and vegetables").boundingBox())!;
+  const middle = lifted.y + lifted.height / 2;
+  expect(middle).toBeGreaterThanOrEqual(own.y);
+  expect(middle).toBeLessThan(own.y + own.height);
+
+  // Moving a little, as a finger does, still leaves it there.
+  await finger.moveBy(20);
+  await expect(section(page, "Fruit and vegetables")).toHaveClass(/over/);
+  await finger.release();
+  expect(await dashboard.asked()).toEqual([]);
+});
+
+test("nothing moves when the section it would land in changes, and each is large", async ({
+  dashboard,
+  page,
+}) => {
+  // So that anything that moved would be in its new place at once, rather than glide.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+  const tops = () =>
+    page.locator("section").evaluateAll((sections) =>
+      sections.map((section) => Math.round(section.getBoundingClientRect().top)),
+    );
+  const before = await tops();
+
+  await finger.moveTo(section(page, "Dairy"));
+  await expect(section(page, "Dairy")).toHaveClass(/over/);
+
+  // So that coming from above, it is at the top of the section, and from below at the
+  // bottom, as where the finger is does not move.
+  expect(await tops()).toEqual(before);
+  expect((await section(page, "Dairy").boundingBox())!.height).toBeGreaterThanOrEqual(72);
+});
+
+test("the name of the section it would land in is shown above the item", async ({
+  dashboard,
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addStyleTag({
+    content: "smart-groceries-card { --primary-color: rgb(3, 169, 244); --text-primary-color: rgb(255, 255, 255); }",
+  });
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  // From below, where the item is over the heading of the section it is moved to.
+  await finger.press(row(page, "milk"));
+  await finger.hold();
+
+  await finger.moveTo(section(page, "Bakery"));
+  await expect(section(page, "Bakery")).toHaveClass(/over/);
+
+  const name = section(page, "Bakery").locator("h2 .name");
+  const box = (await name.boundingBox())!;
+  const shown = await page.locator("smart-groceries-card").evaluate(
+    (card, [x, y]) => card.shadowRoot!.elementFromPoint(x, y)?.closest(".name")?.textContent,
+    [box.x + box.width / 2, box.y + box.height / 2],
+  );
+  expect(shown).toBe("Bakery");
+  // On the outline, above where the item lands, in the colour of the outline.
+  const outline = (await section(page, "Bakery").boundingBox())!;
+  expect(box.y).toBeLessThan(outline.y);
+  await expect(name).toHaveCSS(
+    "background-color",
+    await section(page, "Bakery").evaluate((element) => getComputedStyle(element).outlineColor),
+  );
+});
+
+test("a phone ticks each time the section it would land in changes", async ({
+  dashboard,
+  page,
+}) => {
+  // As Home Assistant listens for them, to pass them on to its apps or to vibrate.
+  await page.evaluate(() => {
+    (window as any).haptics = [];
+    window.addEventListener("haptic", (event) =>
+      (window as any).haptics.push((event as CustomEvent).detail),
+    );
+  });
+  await dashboard.show(view(items));
+  const finger = new Finger(page);
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+  // A firmer one when it is lifted.
+  expect(await dashboard.get("haptics")).toEqual(["medium"]);
+
+  await finger.moveTo(section(page, "Bakery"));
+  await expect(section(page, "Bakery")).toHaveClass(/over/);
+  await finger.moveBy(10);
+  await finger.moveTo(page.getByText("Checked off (1)"));
+  await expect(row(page, "apples").locator(".drag-label")).toHaveCount(1);
+
+  expect(await dashboard.get("haptics")).toEqual(["medium", "selection", "selection"]);
+});
+
+test("unfolded checked-off items are hidden while an item is dragged", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+  await page.getByText("Checked off (1)").tap();
+  await expect(page.getByText("bread")).toBeVisible();
+  const following = await dashboard.subscriptions();
+  const finger = new Finger(page);
+
+  await finger.press(row(page, "apples"));
+  await finger.hold();
+
+  // Heading and all, so that only the sections are left to choose from.
+  await expect(page.locator("details")).toBeHidden();
+  await finger.moveTo(section(page, "Dairy"));
+  await finger.release();
+
+  await expect(page.locator("details")).toBeVisible();
+  await expect(page.getByText("bread")).toBeVisible();
+  // Still followed, so that they do not have to load again.
+  expect(await dashboard.subscriptions()).toEqual(following);
+});
+
+test("only when it goes back, a label on the item says so", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
   const finger = new Finger(page);
   const apples = row(page, "apples");
@@ -252,17 +315,18 @@ test("a label on the item says where it would land, or that it goes back", async
   await finger.hold();
 
   await finger.moveTo(section(page, "Dairy"));
-  await expect(apples.getByText("To Dairy at Corner Shop")).toBeVisible();
-  // Above the item, where a finger on it does not cover it.
-  const label = (await apples.getByText("To Dairy at Corner Shop").boundingBox())!;
-  expect(label.y + label.height).toBeLessThanOrEqual((await apples.boundingBox())!.y + 1);
+  await expect(section(page, "Dairy")).toHaveClass(/over/);
+  await expect(apples.locator(".drag-label")).toHaveCount(0);
 
   await finger.moveTo(page.getByText("Checked off (1)"));
-  await expect(apples.getByText("Back", { exact: true })).toBeVisible();
-  await expect(apples.getByText("Back", { exact: true })).toHaveCSS("opacity", "1");
+  await expect(apples.getByText("Stays in Fruit and vegetables", { exact: true })).toBeVisible();
+  // Above the item, where a finger on it does not cover it.
+  const label = (await apples.getByText("Stays in Fruit and vegetables", { exact: true }).boundingBox())!;
+  expect(label.y + label.height).toBeLessThanOrEqual((await apples.boundingBox())!.y + 1);
+  await expect(apples.getByText("Stays in Fruit and vegetables", { exact: true })).toHaveCSS("opacity", "1");
 
   await finger.release();
-  await expect(page.getByText("Back", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Stays in Fruit and vegetables", { exact: true })).toHaveCount(0);
 });
 
 test("the label is in the language of the person using it", async ({ dashboard, page }) => {
@@ -271,9 +335,9 @@ test("the label is in the language of the person using it", async ({ dashboard, 
   await finger.press(row(page, "apples"));
   await finger.hold();
 
-  await finger.moveTo(section(page, "Dairy"));
+  await finger.moveTo(page.getByText("Avbockat (1)"));
 
-  await expect(page.getByText("Till Dairy på Corner Shop")).toBeVisible();
+  await expect(page.getByText("Stannar i Fruit and vegetables", { exact: true })).toBeVisible();
 });
 
 test("letting go where there is no section puts the item back, and it fades to show that", async ({
@@ -610,18 +674,87 @@ test.describe("in a long list", () => {
       expect(await scrolled(page)).toBeLessThan(down);
     });
 
+    test("the card stops scrolling at the end of the list", async ({ dashboard, page }) => {
+      await dashboard.show(many);
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 13"));
+      await finger.hold();
+
+      // The lifted row is shown further down as it scrolls, which makes room for more.
+      await finger.moveToHeight(height - 10);
+      await page.clock.runFor(20_000);
+
+      const card = (await page.locator("smart-groceries-card").boundingBox())!;
+      expect(card.y + card.height).toBeGreaterThanOrEqual(height - 1);
+    });
+
+    test("in a pop-up that only overflows once the sections unfold, the pop-up scrolls", async ({
+      dashboard,
+      page,
+    }) => {
+      const few = view(
+        Array.from({ length: 3 }, (_, index) => ({
+          summary: `item ${index + 10}`,
+          section: "aisle-0",
+        })),
+        { stores: [store], store: "big" },
+      );
+      await dashboard.show(few);
+      // Like Bubble Card's pop-ups, in front of a dashboard that is longer than the screen.
+      await page.evaluate(() => {
+        const popUp = document.createElement("div");
+        popUp.style.cssText = "position: fixed; inset: 50px 0 0; overflow-y: auto";
+        popUp.append(document.querySelector("smart-groceries-card")!);
+        const dashboard = document.createElement("div");
+        dashboard.style.height = "5000px";
+        document.body.replaceChildren(dashboard, popUp);
+      });
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 10"));
+      await finger.hold();
+
+      await finger.moveToHeight(height - 10);
+      await page.clock.runFor(1000);
+
+      expect(await scrolled(page)).toBe(0);
+      expect(
+        await page.evaluate(() => document.querySelector("body > div:last-child")!.scrollTop),
+      ).toBeGreaterThan(200);
+    });
+
+    test("the card also scrolls slowly, just inside the edge", async ({ dashboard, page }) => {
+      await dashboard.show(many);
+      const { height } = page.viewportSize()!;
+      const finger = new Finger(page);
+      await finger.press(row(page, "item 13"));
+      await finger.hold();
+
+      // Less than a pixel each frame, which Safari drops when it is added to scrollTop.
+      await finger.moveToHeight(height - 95);
+      await page.clock.runFor(2000);
+
+      expect(await scrolled(page)).toBeGreaterThan(50);
+    });
+
     test("the section it is dropped in stays where it is when the list unfolds", async ({
       dashboard,
       page,
     }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await dashboard.set("answers", { "smart_groceries/list/move_item": { before: {} } });
       await dashboard.show(many);
+      // Scrolled down, so that the page can scroll as far as needed both when the list
+      // folds and when it unfolds. At the very top, the space it cannot scroll is made
+      // up above the sections while dragging, and is gone when it unfolds.
+      await page.evaluate(() => window.scrollTo(0, 250));
       const finger = new Finger(page);
       await finger.press(row(page, "item 13"));
       await finger.hold();
-      // Near the top, so that the page can scroll as far as needed to keep it there.
       const target = page.locator("section[data-id=aisle-2]");
       await finger.moveTo(target);
+      await expect(target).toHaveClass(/over/);
       const before = (await target.boundingBox())!.y;
 
       await finger.release();
@@ -682,6 +815,27 @@ test.describe("in a long list", () => {
       expect(await scrolled(page)).toBe(0);
       await touch("touchEnd");
       await expect(page.getByRole("heading")).toHaveCount(2);
+    });
+
+    test("a pop-up that closes by sliding down does not slide with the item", async ({
+      dashboard,
+      page,
+    }) => {
+      await dashboard.show(long);
+      // Like Bubble Card's pop-ups, which follow a finger moving down from anywhere.
+      await page.evaluate(() => {
+        (window as any).slid = 0;
+        document.addEventListener("touchmove", () => (window as any).slid++);
+      });
+      const touch = await touches(page);
+
+      await touch("touchStart", 300);
+      await page.clock.runFor(600);
+      await expect(page.locator("li.lifted")).toBeVisible();
+      for (let y = 320; y <= 600; y += 20) await touch("touchMove", y);
+
+      expect(await page.evaluate(() => (window as any).slid)).toBe(0);
+      await touch("touchEnd");
     });
   });
 });

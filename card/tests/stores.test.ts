@@ -21,6 +21,40 @@ test("the store that is shown can be switched in a menu", async ({ dashboard, pa
   await expect(page.getByRole("button", { name: "Market" })).toBeVisible();
 });
 
+test("the list waits while the store is switched", async ({ dashboard, page }) => {
+  await dashboard.show(view(items));
+  await dashboard.hold("smart_groceries/list/use_store");
+
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Market" }).tap();
+
+  await expect(page.getByRole("status")).toHaveText("Switching to Market…");
+  await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  // Without waiting for it to be possible, since it never is.
+  await page.getByRole("checkbox", { name: "milk" }).tap({ force: true });
+  expect(await dashboard.asked()).toEqual([useStore("market")]);
+
+  await dashboard.release("smart_groceries/list/use_store");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "milk" })).toBeEnabled();
+});
+
+test("the list waits while it is sorted", async ({ dashboard, page }) => {
+  await dashboard.show(view(items, { needs_sorting: true }));
+  await dashboard.hold("smart_groceries/list/use_store");
+
+  await page.getByRole("button", { name: "Sort" }).tap();
+
+  await expect(page.getByRole("status")).toHaveText("Sorting…");
+  await expect(page.getByRole("button", { name: "Sort" })).toHaveCount(0);
+
+  await dashboard.release("smart_groceries/list/use_store");
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
 test("a problem with switching store is explained", async ({ dashboard, page }) => {
   await dashboard.show(view(items));
   await dashboard.fail("smart_groceries/list/use_store");
@@ -84,7 +118,27 @@ test("administrators get the store menu also with only one store", async ({
 
   await page.getByRole("button", { name: "Corner Shop" }).tap();
 
-  await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Add store"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Corner Shop",
+    "Edit sections",
+    "Edit stores",
+    "Add store",
+  ]);
+});
+
+test("administrators can edit the stores from the store menu", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Edit stores" }).tap();
+
+  await expect
+    .poll(() => page.evaluate(() => location.pathname))
+    .toBe("/config/integrations/integration/smart_groceries");
+  expect(await dashboard.asked()).toEqual([]);
 });
 
 test.describe("for those who cannot open the setup screens", () => {
@@ -95,15 +149,11 @@ test.describe("for those who cannot open the setup screens", () => {
 
     await page.getByRole("button", { name: "Corner Shop" }).tap();
 
-    await expect(page.getByRole("menuitem")).toHaveText(["Corner Shop", "Market"]);
-  });
-
-  test("the only store is shown without a menu", async ({ dashboard, page }) => {
-    const { stores } = view(items);
-    await dashboard.show(view(items, { stores: [stores[0]] }), notAdmin);
-
-    await expect(page.getByText("Corner Shop")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Corner Shop" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Corner Shop",
+      "Market",
+      "Edit sections",
+    ]);
   });
 });
 

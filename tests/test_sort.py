@@ -159,11 +159,35 @@ async def test_a_sorted_list_is_not_saved_again(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.usefixtures("stores")
+async def test_an_item_that_belongs_last_is_moved_alone(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The items after it are already in order, and every move is a slow save."""
+    await add(hass, "candles", "apples", "bread", "milk")
+    moved = []
+    move = LocalTodoListEntity.async_move_todo_item
+
+    async def count_moves(
+        entity: LocalTodoListEntity, uid: str, previous_uid: str | None = None
+    ) -> None:
+        moved.append(uid)
+        await move(entity, uid, previous_uid)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", count_moves)
+
+    await sort(hass)
+
+    assert await items(hass) == ["apples", "bread", "milk", "candles"]
+    assert len(moved) == 1
+
+
+@pytest.mark.usefixtures("stores")
 @pytest.mark.parametrize(
     ("before", "checked_off", "after"),
     [
         (["milk", "apples", "bread"], ["milk"], ["milk", "apples", "bread"]),
         (["milk", "bread", "apples"], ["milk"], ["milk", "apples", "bread"]),
+        (["milk", "cheese", "apples"], ["cheese"], ["apples", "cheese", "milk"]),
         (
             ["milk", "cheese", "bread", "candles", "apples"],
             ["cheese", "candles"],

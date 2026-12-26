@@ -18,6 +18,60 @@ test("the checkbox checks an item off", async ({ dashboard, page }) => {
   await expect.poll(() => dashboard.asked()).toEqual([checkedOff("apples", "completed")]);
 });
 
+const undone = (item: string) => [
+  "smart_groceries/list/add_item",
+  {
+    entity_id: "todo.groceries",
+    store: "shop",
+    item,
+    add_too: true,
+    uncheck: `uid-${item}`,
+  },
+];
+
+test("checking an item off can be undone, so that a wrong tap is easy to put right", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["apples checked off"]);
+  // Short, since it comes after every item checked off in the store.
+  expect(await dashboard.get("notification")).toMatchObject({
+    duration: 5000,
+    action: { text: "Undo" },
+  });
+
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  // Brought back as it was. If another amount of it is left to buy, the item checked off
+  // is gone at once, as a duplicate, so it is added beside that again, as it was.
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual(undone("apples"));
+});
+
+test("only the last item checked off can be undone", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toHaveLength(1);
+  const first = await dashboard.get("notification");
+  await page.getByRole("checkbox", { name: "milk" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toHaveLength(2);
+
+  // The same message, so that the second replaces the first.
+  expect((await dashboard.get("notification")).id).toBe(first.id);
+  await page.evaluate(() => (window as any).notification.action.action());
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual(undone("milk"));
+});
+
 test("a large area around the checkbox checks an item off too", async ({
   dashboard,
   page,
@@ -57,6 +111,8 @@ test("an item that could not be checked off is not shown as checked off", async 
 
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
   await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+  // Nothing to undo.
+  expect(await dashboard.get("messages")).toEqual([]);
 });
 
 test("items cannot be checked off if the list does not allow it", async ({
@@ -158,7 +214,7 @@ test("the group stays open when the list changes", async ({ dashboard, page }) =
     ]),
   );
 
-  await expect(page.getByText("Checked off (2)")).toBeVisible();
+  await expect(page.locator("summary")).toHaveText("Checked off");
   await expect(page.getByText("milk")).toBeVisible();
 });
 
@@ -225,4 +281,28 @@ test("checked-off items are shown by section, in the store's order", async ({
       ["Other", ["candles"]],
     ]);
   await expect(page.getByRole("checkbox", { name: "milk" })).not.toBeChecked();
+});
+
+test("the group only says how many items it has while it is closed", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  const group = page.locator("summary");
+
+  await page.getByText("Checked off (1)").tap();
+
+  await expect(group).toHaveText("Checked off");
+  await group.tap();
+  await expect(group).toHaveText("Checked off (1)");
+});
+
+test("checkboxes line up with the headings above them", async ({ dashboard, page }) => {
+  await dashboard.show(list);
+
+  // Home Assistant's checkbox draws its box where it starts.
+  const checkbox = (await page.locator("li ha-checkbox").first().boundingBox())!;
+  const name = (await page.locator("section h2 .name").first().boundingBox())!;
+
+  expect(checkbox.x).toBeCloseTo(name.x, 0);
 });

@@ -10,7 +10,7 @@
     "step": {
       "init": {
         "title": "AI",
-        "description": "Välj en AI-uppgift som föreslår avdelningar för varor som en butik inte känner till än. Den tillfrågas bara när någon trycker på \"Föreslå avdelningar\" i kortet, och bara en gång per vara och butik. Lämna tomt för att inte använda AI.",
+        "description": "Välj en AI-uppgift som föreslår avdelningar för varor som en butik inte känner till än. Den tillfrågas bara när någon trycker på \"Sortera med AI\" i kortet, och bara en gång per vara och butik. Lämna tomt för att inte använda AI.",
         "data": {
           "ai_task_entity": "AI-uppgift"
         }
@@ -82,6 +82,15 @@
     },
     "not_linked": {
       "message": "{spelling} är inte länkad till någon annan produkt."
+    },
+    "section_name_empty": {
+      "message": "Alla avdelningar måste ha ett namn. Namnge eller ta bort de tomma."
+    },
+    "section_name_other": {
+      "message": "\"Övrigt\" finns alltid sist i varje butik. Ta bort den eller välj ett annat namn."
+    },
+    "section_name_repeated": {
+      "message": "Två avdelningar har samma namn. Byt namn på eller ta bort en av dem."
     },
     "section_not_found": {
       "message": "{store} har ingen avdelning som heter {section}. Välj någon av dessa: {sections}."

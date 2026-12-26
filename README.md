@@ -21,7 +21,7 @@ list is also quicker to scan.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
   in its menu, and it is remembered for that store. Next time it goes straight
   there.
-- **AI if you want it.** Press **Suggest sections**, and an AI you have
+- **AI if you want it.** Press **Sort with AI**, and an AI you have
   connected to Home Assistant places the items the store does not know yet.
   It is only asked when you press the button.
 - **No duplicates.** Milk is not added twice, and duplicates that come in
@@ -29,8 +29,9 @@ list is also quicker to scan.
   each, to uncheck when you plan.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
-  switch store, add, rename and delete. While you type, it offers what you
-  checked off before, so common items take a tap.
+  switch store, add, rename and delete. Collapse the sections you are done
+  with or saving for later. While you type, it offers what you checked off
+  before, so common items take a tap.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
   Assistant, and Smart Groceries keeps no copy. Adding by voice, from
   automations or from the to-do dashboard still works, and if you remove the
@@ -84,8 +85,9 @@ update, otherwise the old version keeps running. A repair under
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
 Stores are shared by all your lists, so any to-do list can be sorted for any
-store. Select a store to change its name or sections later. The card follows
-the new order at once.
+store. Select a store to change its name or sections later. Administrators
+get there from **Edit stores** in the card's store menu. The card follows the
+new order at once.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/section-order.gif" alt="Moving Bakery first in Corner Shop, and the card following the new order" width="280">
 
@@ -110,13 +112,32 @@ itself is not in order, such as after adding by voice, a sort button is shown.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
 
+### Collapse sections
+
+Tap a section's heading to collapse it, and tap it again to open it. A
+collapsed section shows how many items it hides, so nothing is forgotten. It
+stays collapsed in that browser, for that list and store.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/collapse.gif" alt="Tapping Fruit and vegetables and Bakery collapses them, showing 2 and 1 items hidden, then tapping Fruit and vegetables opens it again" width="280">
+
 ### Teach it where things go
 
 Drag an item to another section, or use **Move to** in its menu. On a touch
-screen, press and hold the item first. It is remembered for that store, and
-**Undo** puts it back.
+screen, press and hold the item first. While you drag, the list folds to its
+headings, and the section the item would land in is outlined, with its name
+above the item. It is remembered for that store, and **Undo** puts it back.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
+
+If the store is missing a section, choose **New section…** last in **Move to**.
+It is added last in the store, before "Other", and the item goes there.
+
+To reorder the sections, or add one without an item, choose **Edit sections** in
+the store menu. Press and hold a heading to drag it to its place, and select
+**Done** when you are finished. Removing and renaming sections are in the setup
+screens.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/edit-sections.gif" alt="Choosing Edit sections in the store menu and dragging Dairy up, while the other sections make room" width="280">
 
 ### Add items
 
@@ -208,13 +229,13 @@ OpenAI, Google or a local Ollama. To turn it on:
 1. Add the provider's integration in Home Assistant, and an AI Task to it.
 2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
 
-The AI is only asked when someone presses **Suggest sections** in the card, or
-uses the `smart_groceries.suggest_sections` action. The button is only shown
-while the list has products that the store does not know and that the AI has not
-been asked about. The answers are remembered, so each product is normally only
+The AI is only asked when someone presses **Sort with AI** in the card, or
+uses the `smart_groceries.suggest_sections` action. The sort button only says
+this while the list has products that the store does not know and that the AI
+has not been asked about. Otherwise it sorts without AI. The answers are remembered, so each product is normally only
 asked about once per store.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Suggest sections, they move to their sections" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Sort with AI, they move to their sections" width="280">
 
 The provider is sent the store's name, its sections, and the text of the items
 with those products. The AI only chooses among the store's sections. It never

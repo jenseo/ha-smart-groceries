@@ -45,7 +45,7 @@ test("the AI is pointed to when there is something to ask it", async ({
   await dashboard.show(view(items, { ...newStore, ai_chosen: true, can_suggest: true }));
 
   await expect(page.locator("section[data-id=other]")).toContainText(
-    "Or press Suggest sections at the top.",
+    "Or press Sort with AI at the top.",
   );
 });
 

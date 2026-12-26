@@ -60,7 +60,7 @@ jobs:
         env:
           VERSION: ${{ matrix.home-assistant.version }}
         run: |
-          python3 -m pip install "pytest-homeassistant==$VERSION"
+          python3 -m pip install "pytest-homeassistant[bluetooth]==$VERSION"
           python3 scripts/home_assistant_test_requirements.py > "$RUNNER_TEMP/requirements.txt"
           python3 -m pip install -r "$RUNNER_TEMP/requirements.txt"
 

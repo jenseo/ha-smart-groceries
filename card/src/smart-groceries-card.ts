@@ -8,9 +8,12 @@ import {
   mdiCreation,
   mdiDeleteSweep,
   mdiDotsVertical,
+  mdiDragHorizontalVariant,
   mdiDragVertical,
   mdiHistory,
+  mdiPencil,
   mdiPlus,
+  mdiReorderHorizontal,
   mdiSort,
   mdiStoreOutline,
 } from "@mdi/js";
@@ -25,8 +28,12 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  collapsedSections,
+  rememberCollapsed,
   rememberView,
   rememberedView,
+  type CollapsedSections,
+  SECTION_OTHER,
   type Item,
   type ListView,
   type Section,
@@ -107,6 +114,13 @@ function twoProducts(items: Item[]): Item[] {
   return second ? [first, second] : [];
 }
 
+/** The sections with one moved to before another. */
+function movedBefore(sections: Section[], moved: Section, before: string): Section[] {
+  const others = sections.filter(({ id }) => id !== moved.id);
+  const place = others.findIndex(({ id }) => id === before);
+  return [...others.slice(0, place), moved, ...others.slice(place)];
+}
+
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
 /**
@@ -130,13 +144,26 @@ export class SmartGroceriesCard extends LitElement {
   /** What the integration told last. Not shown until an item that is dragged is dropped. */
   private _latestView?: ListView | "not_available";
 
-  @state() private _switching = false;
+  /** The store that the list is sorted for or switched to. The list waits meanwhile. */
+  @state() private _switching?: string;
 
   /** While the AI is asked, the list waits, so that nothing changes under it. */
   @state() private _suggesting = false;
 
+  /** Whether the card shows the store's sections to reorder and add to, without items. */
+  @state() private _editingSections = false;
+
+  private get _waiting(): boolean {
+    return this._suggesting || this._switching !== undefined;
+  }
+
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
+
+  /** The sections whose items are hidden, per store, for the list in `_collapsedFor`. */
+  @state() private _collapsed: CollapsedSections = {};
+
+  private _collapsedFor?: string;
 
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
@@ -166,12 +193,43 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the list is followed with its checked-off items. */
   private _followingCheckedOff = false;
 
-  private readonly _dragging = new Dragging(this, (item, section) => {
-    const view = this._view as ListView;
-    const store = view.stores.find(({ id }) => id === view.store)!;
-    this._showLatestView();
-    if (section && section !== item.section) this._move(item, section, store);
-  });
+  private readonly _dragging = new Dragging<Item>(
+    this,
+    (item) => item.section ?? undefined,
+    (item, section) => {
+      const store = this._shownStore!;
+      this._showLatestView();
+      if (section && section !== item.section) this._move(item, section, store);
+    },
+  );
+
+  /**
+   * Headings in Edit sections, which go before another section, or last before "Other".
+   * Where it is now is before the section after it.
+   */
+  private readonly _draggingSection = new Dragging<Section>(
+    this,
+    (section) => this._sectionAfter(section),
+    (section, before) => {
+      const store = this._shownStore!;
+      this._showLatestView();
+      if (before && before !== this._sectionAfter(section)) {
+        this._moveSection(section, before, store);
+      }
+    },
+    true,
+  );
+
+  private _sectionAfter(section: Section): string {
+    const { sections } = this._shownStore!;
+    return sections[sections.findIndex(({ id }) => id === section.id) + 1].id;
+  }
+
+  private get _shownStore(): Store | undefined {
+    const view = this._view;
+    if (!view || view === "not_available") return undefined;
+    return view.stores.find(({ id }) => id === view.store);
+  }
 
   static getStubConfig(
     _hass: HomeAssistant,
@@ -218,13 +276,29 @@ export class SmartGroceriesCard extends LitElement {
     this._stopFollowingList();
   }
 
+  /** Where each heading in Edit sections was before the card is drawn again, by id. */
+  private _headingTops = new Map<string, number>();
+
   protected willUpdate(): void {
+    this._headingTops = new Map(
+      this._editedSections().map((section) => [
+        section.dataset.id!,
+        section.getBoundingClientRect().top,
+      ]),
+    );
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
+    if (this._config && this._collapsedFor !== this._config.entity) {
+      this._collapsedFor = this._config.entity;
+      this._collapsed = collapsedSections(this._config.entity);
+    }
+    // Not back unasked when a store is added again.
+    if (this._editingSections && !this._shownStore) this._editingSections = false;
   }
 
   protected updated(): void {
+    this._glideHeadings();
     // The checked-off items are only sent while their group is open. Until they come, or
     // go, the list stays as it is.
     const switching =
@@ -249,15 +323,44 @@ export class SmartGroceriesCard extends LitElement {
     );
   }
 
+  private _editedSections(): HTMLElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".edit-sections section")];
+  }
+
+  /**
+   * Let headings in Edit sections glide to a new place rather than jump, such as when
+   * they make room for one that is dragged. Not the one that is dragged, which follows
+   * the finger.
+   */
+  private _glideHeadings(): void {
+    if (!this._headingTops.size || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    for (const section of this._editedSections()) {
+      const before = this._headingTops.get(section.dataset.id!);
+      if (before === undefined || section.querySelector(".lifted")) continue;
+      const distance = before - section.getBoundingClientRect().top;
+      if (Math.abs(distance) < 1) continue;
+      section.animate(
+        [{ transform: `translateY(${distance}px)` }, { transform: "translateY(0)" }],
+        { duration: 150, easing: "ease-out" },
+      );
+    }
+  }
+
   private _stopFollowingList(): void {
     this._stopFollowing?.();
     this._stopFollowing = undefined;
     this._dragging.cancel();
+    this._draggingSection.cancel();
+    this._editingSections = false;
     this._view = this._latestView = undefined;
   }
 
   private _showLatestView(): void {
-    if (!this._dragging.item) this._view = this._latestView;
+    if (!this._dragging.dragged && !this._draggingSection.dragged) {
+      this._view = this._latestView;
+    }
   }
 
   protected render() {
@@ -272,104 +375,136 @@ export class SmartGroceriesCard extends LitElement {
     const checkedOff = this._checkedOffOpen
       ? view.items.filter((item) => item.completed)
       : [];
-    const store = view.stores.find(({ id }) => id === view.store);
+    const store = this._shownStore;
     this._twoProducts = twoProducts(view.items);
     return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       <div
-        class=${classMap({ waiting: this._suggesting })}
-        ?inert=${this._suggesting}
-        aria-busy=${this._suggesting}
+        class=${classMap({ waiting: this._waiting })}
+        ?inert=${this._waiting}
+        aria-busy=${this._waiting}
       >
-        ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
-        ${this._renderSpellingQuestion(view, store)}
-        ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
-        ${store ? this._renderSections(view, store, left) : this._renderItems(left)}
-        ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
+        ${
+          store && this._editingSections
+            ? this._renderEditSections(store)
+            : html`
+              ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
+              ${this._renderSpellingQuestion(view, store)}
+              ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
+              ${store ? this._renderSections(view, store, left) : this._renderItems(left)}
+              ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
+            `
+        }
       </div>
     </ha-card>`;
   }
 
+  /**
+   * Everyone gets the menu, also with one store, for Edit sections. The integration
+   * stops those who may not change the list. Only administrators can open the setup
+   * screens, to edit the stores or add one.
+   */
   private _renderHeader(view: ListView, store: Store) {
-    // Administrators always get the menu, so that they can add another store.
     const canAddStore = !!this.hass?.user?.is_admin;
     return html`<header>
+      <ha-dropdown
+        @wa-select=${(
+          event: CustomEvent<{ item: HTMLElement & { value: string } }>,
+        ) => {
+          const chosen = event.detail.item;
+          if (chosen.dataset.action === "setup") openSetupScreens();
+          else if (chosen.dataset.action === "edit-sections") {
+            this._editingSections = true;
+          } else this._useStore(chosen.value);
+        }}
+      >
+        <ha-button
+          slot="trigger"
+          appearance="plain"
+          variant="neutral"
+          .disabled=${this._waiting}
+        >
+          <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
+          ${store.name}
+          <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
+        </ha-button>
+        ${view.stores.map(
+          ({ id, name }) => html`
+            <ha-dropdown-item .value=${id} .selected=${id === store.id}>
+              ${name}
+            </ha-dropdown-item>
+          `,
+        )}
+        <ha-dropdown-item data-action="edit-sections">
+          <ha-svg-icon slot="icon" .path=${mdiReorderHorizontal}></ha-svg-icon>
+          ${this._texts.edit_sections}
+        </ha-dropdown-item>
+        ${
+          canAddStore
+            ? html`<ha-dropdown-item data-action="setup">
+                  <ha-svg-icon slot="icon" .path=${mdiPencil}></ha-svg-icon>
+                  ${this._texts.edit_stores}
+                </ha-dropdown-item>
+                <ha-dropdown-item data-action="setup">
+                  <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
+                  ${this._texts.add_store}
+                </ha-dropdown-item>`
+            : nothing
+        }
+      </ha-dropdown>
       ${
-        view.stores.length > 1 || canAddStore
-          ? html`<ha-dropdown
-              @wa-select=${(
-                event: CustomEvent<{ item: HTMLElement & { value: string } }>,
-              ) => {
-                const chosen = event.detail.item;
-                if (chosen.dataset.action === "add-store") openSetupScreens();
-                else this._useStore(chosen.value);
-              }}
-            >
-              <ha-button
-                slot="trigger"
-                appearance="plain"
-                variant="neutral"
-                .disabled=${this._suggesting}
-              >
-                <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
-                ${store.name}
-                <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
-              </ha-button>
-              ${view.stores.map(
-                ({ id, name }) => html`
-                  <ha-dropdown-item .value=${id} .selected=${id === store.id}>
-                    ${name}
-                  </ha-dropdown-item>
-                `,
-              )}
-              ${
-                canAddStore
-                  ? html`<ha-dropdown-item data-action="add-store">
-                      <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                      ${this._texts.add_store}
-                    </ha-dropdown-item>`
-                  : nothing
-              }
-            </ha-dropdown>`
-          : html`<div class="store">
-              <ha-svg-icon .path=${mdiStoreOutline}></ha-svg-icon>
-              ${store.name}
-            </div>`
-      }
-      ${this._renderSuggest(view, store)}
-      ${
-        view.needs_sorting
+        this._editingSections
           ? html`<ha-button
               appearance="filled"
-              .disabled=${this._switching || this._suggesting}
-              @click=${() => this._useStore(store.id)}
+              @click=${() => (this._editingSections = false)}
             >
-              <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
-              ${this._texts.sort}
+              ${this._texts.done}
             </ha-button>`
-          : nothing
+          : this._renderSort(view, store)
       }
     </header>`;
   }
 
-  /** Only while there is something new to ask about, so that it is not pressed for nothing. */
-  private _renderSuggest(view: ListView, store: Store) {
-    if (this._suggesting) {
-      return html`<div class="suggesting" role="status">
-        <ha-spinner size="small"></ha-spinner>
-        ${this._texts.suggesting}
-      </div>`;
+  /**
+   * One button for sorting, which asks the AI first while there is something new to ask
+   * it about. The AI's answers sort the list too. Its label says when the AI is asked,
+   * since that can cost something.
+   */
+  private _renderSort(view: ListView, store: Store) {
+    if (this._suggesting) return this._renderWaiting(this._texts.sorting_with_ai);
+    if (this._switching !== undefined) {
+      const to = view.stores.find(({ id }) => id === this._switching);
+      return this._renderWaiting(
+        this._switching === store.id || !to
+          ? this._texts.sorting
+          : this._texts.switching_to(to.name),
+      );
     }
-    return view.can_suggest
+    if (view.can_suggest) {
+      return html`<ha-button
+        appearance="filled"
+        @click=${() => this._suggest(store.id)}
+      >
+        <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
+        ${this._texts.sort_with_ai}
+      </ha-button>`;
+    }
+    return view.needs_sorting
       ? html`<ha-button
-          appearance="plain"
-          .disabled=${this._switching}
-          @click=${() => this._suggest(store.id)}
+          appearance="filled"
+          @click=${() => this._useStore(store.id)}
         >
-          <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
-          ${this._texts.suggest}
+          <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
+          ${this._texts.sort}
         </ha-button>`
       : nothing;
+  }
+
+  private _renderWaiting(text: string) {
+    return html`<div class="waiting-for" role="status">
+      <ha-spinner size="small"></ha-spinner>
+      ${text}
+    </div>`;
   }
 
   private _renderNoStores() {
@@ -489,22 +624,131 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderSections(view: ListView, store: Store, left: Item[]) {
-    const dragged = this._dragging.item;
+    const dragged = this._dragging.dragged;
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
-      const classes = { target: !!dragged, over: this._dragging.over === section.id };
+      const collapsed = !!this._collapsed[store.id]?.includes(section.id);
+      const classes = { target: !!dragged, over: this._dragging.over === section.id, collapsed };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
-            <h2>${this._nameOf(section)}</h2>
+            <h2>
+              <button
+                class="toggle"
+                aria-expanded=${collapsed ? "false" : "true"}
+                @click=${() => this._toggleSection(store, section)}
+              >
+                <span class="name">${this._nameOf(section)}</span>${
+                  collapsed ? html`<span class="count">&nbsp;(${items.length})</span>` : nothing
+                }
+                <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+              </button>
+            </h2>
             ${
               !section.name && !dragged && view.has_corrections === false
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
-            ${items.length ? this._renderItems(items, store, true) : nothing}
+            ${items.length && !collapsed ? this._renderItems(items, store, true) : nothing}
           </section>`
         : nothing;
+    });
+  }
+
+  private _toggleSection(store: Store, section: Section) {
+    const before = this._collapsed[store.id] ?? [];
+    const after = before.includes(section.id)
+      ? before.filter((id) => id !== section.id)
+      : [...before, section.id];
+    this._collapsed = { ...this._collapsed, [store.id]: after };
+    rememberCollapsed(this._config!.entity, this._collapsed);
+  }
+
+  /**
+   * The headings of all sections, also empty ones, as while an item is dragged. Each but
+   * "Other" can be pressed and held to drag it to another place.
+   */
+  private _renderEditSections(store: Store) {
+    const dragged = this._draggingSection.dragged;
+    const before = this._draggingSection.over;
+    // While dragged, in the order it would land in, so that the others make room.
+    const shown = dragged && before ? movedBefore(store.sections, dragged, before) : store.sections;
+    // By id, so that the row that is dragged stays the same element when it moves.
+    const sections = repeat(
+      shown,
+      (section) => section.id,
+      (section) => {
+        const canBeDragged = section.id !== SECTION_OTHER;
+        const isDragged = dragged?.id === section.id;
+        return html`<section
+          class=${classMap({ target: true, landing: isDragged && !!before })}
+          data-id=${section.id}
+          ?data-fixed=${!canBeDragged}
+        >
+          <div
+            class=${classMap({
+              "edited-section": true,
+              draggable: canBeDragged,
+              lifted: isDragged,
+              "going-back": isDragged && !before,
+            })}
+            @pointerdown=${(event: PointerEvent) => {
+              if (canBeDragged) this._draggingSection.press(event, section);
+            }}
+          >
+            <h2>${this._nameOf(section)}</h2>
+            ${
+              canBeDragged
+                ? html`<ha-svg-icon
+                    class="handle"
+                    aria-hidden="true"
+                    .path=${mdiDragHorizontalVariant}
+                  ></ha-svg-icon>`
+                : nothing
+            }
+          </div>
+        </section>`;
+      },
+    );
+    return html`<div class="edit-sections">${sections}</div>
+      <div class="add">
+        <ha-input
+          class="new-section"
+          .placeholder=${this._texts.new_section_title}
+          enterkeyhint="done"
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === "Enter" && !event.isComposing) this._addSectionFromField(store);
+          }}
+        >
+          <ha-icon-button
+            slot="end"
+            .label=${this._texts.add_section}
+            .path=${mdiPlus}
+            @click=${() => this._addSectionFromField(store)}
+          ></ha-icon-button>
+        </ha-input>
+      </div>`;
+  }
+
+  /** Add the section typed in Edit sections, which is back in the field if it fails. */
+  private async _addSectionFromField(store: Store): Promise<void> {
+    const field = this.renderRoot.querySelector<HTMLElement & { value: string }>(
+      ".new-section",
+    )!;
+    const name = field.value.trim();
+    if (!name) return;
+    field.value = "";
+    const undo = await this._sendNewSection(name, store);
+    if (!undo) {
+      // Unless something new has been typed meanwhile.
+      if (!field.value) field.value = name;
+      return;
+    }
+    this._notify({
+      id: "smart-groceries-section-added",
+      message: this._texts.section_added(name, store.name),
+      duration: 8000,
+      action: { text: this._texts.undo, action: undo },
     });
   }
 
@@ -512,7 +756,7 @@ export class SmartGroceriesCard extends LitElement {
   private _renderHowToTeach(view: ListView, store: Store) {
     const texts = this._texts;
     let ai: unknown = nothing;
-    if (view.can_suggest) ai = texts.press_suggest;
+    if (view.can_suggest) ai = texts.press_sort_with_ai;
     // Only administrators can choose an AI.
     else if (!view.ai_chosen && this.hass?.user?.is_admin) {
       ai = this._hasAiTask()
@@ -529,13 +773,20 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderCheckedOff(count: number, items: Item[], store?: Store) {
+    // Hidden rather than left out while an item is dragged, so that only the sections are
+    // left to choose from, and the items are there at once again afterwards.
     return html`<details
+      ?hidden=${!!this._dragging.dragged && this._checkedOffOpen}
       .open=${this._checkedOffOpen}
       @toggle=${(event: Event) =>
         (this._checkedOffOpen = (event.currentTarget as HTMLDetailsElement).open)}
     >
       <summary>
-        ${this._texts.checked_off} (${count})
+        <span
+          >${this._texts.checked_off}${
+            this._checkedOffOpen ? nothing : html`<span class="count">&nbsp;(${count})</span>`
+          }</span
+        >
         <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
       ${
@@ -588,11 +839,11 @@ export class SmartGroceriesCard extends LitElement {
           <li
             class=${classMap({
               draggable: canBeDragged,
-              lifted: this._dragging.item?.uid === item.uid,
+              lifted: this._dragging.dragged?.uid === item.uid,
               "menu-open": this._menuOpenFor === item.uid,
               // Letting go would put it back where it was.
               "going-back":
-                this._dragging.item?.uid === item.uid && !this._dragging.over,
+                this._dragging.dragged?.uid === item.uid && !this._dragging.over,
             })}
             data-uid=${item.uid}
             @pointerdown=${(event: PointerEvent) => {
@@ -618,8 +869,8 @@ export class SmartGroceriesCard extends LitElement {
             </div>
             <span>${item.summary}</span>
             ${
-              store && this._dragging.item?.uid === item.uid
-                ? this._renderDragLabel(store)
+              store && this._dragging.dragged?.uid === item.uid && !this._dragging.over
+                ? this._renderStaysIn(item, store)
                 : nothing
             }
             ${
@@ -638,12 +889,10 @@ export class SmartGroceriesCard extends LitElement {
     </ul>`;
   }
 
-  /** Above the item that is dragged: where it would land, or that it goes back. */
-  private _renderDragLabel(store: Store) {
-    const section = store.sections.find(({ id }) => id === this._dragging.over);
-    return html`<div class="drag-label">
-      ${section ? this._texts.drop_in(this._nameOf(section), store.name) : this._texts.back}
-    </div>`;
+  /** Above the item that is dragged, when letting go would leave it where it is. */
+  private _renderStaysIn(item: Item, store: Store) {
+    const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
+    return html`<div class="drag-label">${this._texts.stays_in(this._nameOf(section))}</div>`;
   }
 
   /**
@@ -723,8 +972,9 @@ export class SmartGroceriesCard extends LitElement {
    */
   private _renderMoveTo(item: Item, store: Store) {
     const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
-    const sections = this._menuOpenFor === item.uid ? store.sections : [own];
-    return sections.map(
+    const open = this._menuOpenFor === item.uid;
+    const sections = open ? store.sections : [own];
+    return html`${sections.map(
       (section) => html`
         <ha-dropdown-item
           slot="submenu"
@@ -735,7 +985,13 @@ export class SmartGroceriesCard extends LitElement {
           ${this._nameOf(section)}
         </ha-dropdown-item>
       `,
-    );
+    )}${
+      open
+        ? html`<ha-dropdown-item slot="submenu" data-action="new-section">
+            ${this._texts.new_section_menu}
+          </ha-dropdown-item>`
+        : nothing
+    }`;
   }
 
   /**
@@ -771,7 +1027,9 @@ export class SmartGroceriesCard extends LitElement {
     this._toggling = new Set(this._toggling).add(item.uid);
     try {
       if (item.completed) await this._add(item.summary, undefined, item.uid);
-      else await this._callTodo("update_item", { item: item.uid, status: "completed" });
+      else if (await this._callTodo("update_item", { item: item.uid, status: "completed" })) {
+        this._notifyCheckedOff(item);
+      }
     } finally {
       const toggling = new Set(this._toggling);
       toggling.delete(item.uid);
@@ -779,11 +1037,33 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
+  /**
+   * Say what was checked off, with Undo, since a wrong tap sends it to a group that can
+   * hold hundreds. Undo brings it back as unchecking it would, but beside any other
+   * amount of the product left to buy, as it was. The item checked off is then already
+   * gone, as a duplicate. An older checked-off item of the product that was removed is
+   * not missed, since the product is left to buy again.
+   */
+  private _notifyCheckedOff(item: Item): void {
+    this._notify({
+      // The next one replaces this, so that Undo is always about the last item.
+      id: "smart-groceries-checked-off",
+      message: this._texts.checked_off_item(item.summary),
+      // Short, since it comes after every item checked off in the store.
+      duration: 5000,
+      action: {
+        text: this._texts.undo,
+        action: () =>
+          this._keepFocus(item, this._add(item.summary, { add_too: true }, item.uid).then()),
+      },
+    });
+  }
+
   /** Sort the list for a store, which then is the one that is shown. */
   private async _useStore(store: string): Promise<void> {
     // The AI's answers would sort the list back for the store it was asked for.
-    if (this._suggesting) return;
-    this._switching = true;
+    if (this._waiting) return;
+    this._switching = store;
     try {
       await this.hass!.callWS({
         type: "smart_groceries/list/use_store",
@@ -793,12 +1073,13 @@ export class SmartGroceriesCard extends LitElement {
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     } finally {
-      this._switching = false;
+      this._switching = undefined;
     }
   }
 
   /** Ask the AI about products the store does not know, and sort the list. */
   private async _suggest(store: string): Promise<void> {
+    if (this._waiting) return;
     this._suggesting = true;
     try {
       await this.hass!.callWS({
@@ -825,7 +1106,9 @@ export class SmartGroceriesCard extends LitElement {
     } else if (action === "unlink") {
       await this._keepFocus(item, this._unlink(item.summary, store, item.same_as!));
     } else if (action === "delete") await this._callTodo("remove_item", { item: item.uid });
-    else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
+    else if (action === "new-section" && store) {
+      await this._keepFocus(item, this._addSection(item, store));
+    } else if (store) await this._keepFocus(item, this._move(item, chosen.value, store));
   }
 
   private get _field(): HTMLElement & { value: string } {
@@ -978,20 +1261,86 @@ export class SmartGroceriesCard extends LitElement {
         section,
       });
       const name = this._nameOf(store.sections.find(({ id }) => id === section)!);
-      this._notify({
-        // The next one replaces this, so that Undo is always about the last move.
-        id: "smart-groceries-moved",
-        message: this._texts.moved(item.summary, name, store.name),
-        duration: 8000,
-        action: {
-          text: this._texts.undo,
-          action: () => this._keepFocus(item, this._undoMove({ ...request, before })),
-        },
+      this._notifyMoved(item, name, store, () =>
+        this._undo({ type: "smart_groceries/list/undo_move", ...request, before }),
+      );
+    } catch (error) {
+      this._showLatestView();
+      await this._explain(error as HomeAssistantError);
+    }
+  }
+
+  /** Add a section last in a store, before "Other", and move an item there. */
+  private async _addSection(item: Item, store: Store): Promise<void> {
+    const helpers = await window.loadCardHelpers();
+    const typed = await helpers.showPromptDialog(this, {
+      title: this._texts.new_section_title,
+      inputLabel: this._texts.name_label,
+      confirmText: this._texts.add,
+      dismissText: this._texts.cancel,
+    });
+    const name = typed?.trim();
+    if (!name) return;
+    const undo = await this._sendNewSection(name, store, item);
+    if (undo) this._notifyMoved(item, name, store, undo);
+  }
+
+  /**
+   * Add a section last in a store, before "Other", with an item to move there if any.
+   * Returns what undoes it, or nothing if it failed, which is explained.
+   */
+  private async _sendNewSection(
+    name: string,
+    store: Store,
+    item?: Item,
+  ): Promise<(() => Promise<void>) | undefined> {
+    const request = { entity_id: this._config!.entity, store: store.id };
+    try {
+      const { section, before } = await this.hass!.callWS<
+        Pick<Undo, "before"> & { section: string }
+      >({
+        type: "smart_groceries/list/add_section",
+        ...request,
+        ...(item ? { item: item.summary } : {}),
+        name,
+      });
+      return () =>
+        this._undo({
+          type: "smart_groceries/list/undo_add_section",
+          ...request,
+          section,
+          before,
+        });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+      return undefined;
+    }
+  }
+
+  /** Put a section before another one. Shown at once, and back as it was if it fails. */
+  private async _moveSection(section: Section, before: string, store: Store): Promise<void> {
+    this._showStore({ ...store, sections: movedBefore(store.sections, section, before) });
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/list/move_section",
+        entity_id: this._config!.entity,
+        store: store.id,
+        section: section.id,
+        before,
       });
     } catch (error) {
       this._showLatestView();
       await this._explain(error as HomeAssistantError);
     }
+  }
+
+  /** Until the integration has answered, so that a section does not jump back first. */
+  private _showStore(store: Store): void {
+    const view = this._view as ListView;
+    this._view = {
+      ...view,
+      stores: view.stores.map((other) => (other.id === store.id ? store : other)),
+    };
   }
 
   /**
@@ -1062,9 +1411,23 @@ export class SmartGroceriesCard extends LitElement {
     };
   }
 
-  private async _undoMove(request: Undo): Promise<void> {
+  /** Say where an item goes from now on, with Undo, which keeps the focus at it. */
+  private _notifyMoved(item: Item, section: string, store: Store, undo: () => Promise<void>) {
+    this._notify({
+      // The next one replaces this, so that Undo is always about the last move.
+      id: "smart-groceries-moved",
+      message: this._texts.moved(item.summary, section, store.name),
+      duration: 8000,
+      action: { text: this._texts.undo, action: () => this._keepFocus(item, undo()) },
+    });
+  }
+
+  private async _undo({
+    type,
+    ...request
+  }: Undo & { type: string; section?: string }): Promise<void> {
     try {
-      await this.hass!.callWS({ type: "smart_groceries/list/undo_move", ...request });
+      await this.hass!.callWS({ type, ...request });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
@@ -1121,13 +1484,16 @@ export class SmartGroceriesCard extends LitElement {
     if (confirmed) await this._callTodo("remove_completed_items");
   }
 
-  private async _callTodo(action: string, data: object = {}): Promise<void> {
+  /** Returns whether it worked. */
+  private async _callTodo(action: string, data: object = {}): Promise<boolean> {
     try {
       await this.hass!.callService("todo", action, data, {
         entity_id: this._config!.entity,
       });
+      return true;
     } catch {
       // Home Assistant has already shown what went wrong.
+      return false;
     }
   }
 
@@ -1150,7 +1516,6 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     header,
-    .store,
     .no-stores {
       align-items: center;
       display: flex;
@@ -1164,17 +1529,12 @@ export class SmartGroceriesCard extends LitElement {
       padding-inline: var(--ha-space-2, 8px);
     }
 
-    .store,
     .no-stores {
       min-height: 40px;
       padding-inline: var(--ha-space-4, 16px);
     }
 
-    header .store {
-      padding-inline: var(--ha-space-2, 8px);
-    }
-
-    .suggesting {
+    .waiting-for {
       align-items: center;
       color: var(--secondary-text-color);
       display: flex;
@@ -1222,6 +1582,59 @@ export class SmartGroceriesCard extends LitElement {
       padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) 0;
     }
 
+    section > h2 {
+      padding: 0;
+    }
+
+    /* The whole heading, so that it is easy to hit with a thumb. */
+    .toggle {
+      align-items: center;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      font: inherit;
+      /* As tall as a thumb needs, with the text in the middle. */
+      min-height: 48px;
+      padding: 0 var(--ha-space-4, 16px);
+      text-align: start;
+      width: 100%;
+    }
+
+    .toggle {
+      position: relative;
+    }
+
+    /* After a collapsed section, as between items, so that collapsed ones are kept apart. */
+    section.collapsed:not(.target) + section .toggle::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
+    }
+
+    .toggle .name {
+      overflow-wrap: anywhere;
+    }
+
+    /* Lighter than the name, so that it reads as an aside, and a little apart from it. */
+    .count {
+      font-weight: var(--ha-font-weight-normal, 400);
+      padding-inline-start: 2px;
+    }
+
+    .toggle ha-svg-icon {
+      flex: none;
+      margin-inline-start: auto;
+      transform: rotate(180deg);
+    }
+
+    .toggle[aria-expanded="false"] ha-svg-icon {
+      transform: none;
+    }
+
     ul {
       list-style: none;
       margin: 0;
@@ -1233,6 +1646,16 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       font-size: var(--ha-font-size-l, 16px);
       padding-inline-end: var(--ha-space-1, 4px);
+      position: relative;
+    }
+
+    /* A faint line between rows, from the text on, so that each row is clearly its own. */
+    li + li:not(.lifted)::before {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      content: "";
+      inset-inline: 56px var(--ha-space-4, 16px);
+      position: absolute;
+      top: 0;
     }
 
     /*
@@ -1240,7 +1663,7 @@ export class SmartGroceriesCard extends LitElement {
      * and update. A skipped row is as tall as it was last shown, or as an ordinary row.
      */
     li[data-uid] {
-      contain-intrinsic-block-size: auto 48px;
+      contain-intrinsic-block-size: auto 56px;
       content-visibility: auto;
     }
 
@@ -1266,6 +1689,14 @@ export class SmartGroceriesCard extends LitElement {
 
     /* Only with a mouse, since a hover would stay behind after a tap. */
     @media (hover: hover) {
+      /* The lines around what is hovered go, so that its highlight is whole. */
+      li:hover::before,
+      li:hover + li::before,
+      .toggle:hover::before,
+      section:has(> h2 .toggle:hover) + section .toggle::before {
+        opacity: 0;
+      }
+
       li:not(.lifted):hover {
         background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
         border-radius: var(--ha-border-radius-sm, 4px);
@@ -1277,6 +1708,13 @@ export class SmartGroceriesCard extends LitElement {
 
       .draggable:hover .drag-hint {
         display: block;
+      }
+
+      .edited-section.draggable:not(.lifted):hover,
+      section:not(.target) .toggle:hover,
+      summary:hover {
+        background: color-mix(in srgb, var(--primary-text-color, currentColor) 8%, transparent);
+        border-radius: var(--ha-border-radius-sm, 4px);
       }
     }
 
@@ -1300,6 +1738,42 @@ export class SmartGroceriesCard extends LitElement {
       position: relative;
     }
 
+    /* Apart from the header, and from each other, so that each is clearly its own row. */
+    .edit-sections {
+      margin-top: var(--ha-space-4, 16px);
+    }
+
+    .edit-sections section + section {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    }
+
+    /* A drag icon at the end, shown also on touch screens, since that is what it is for. */
+    .edited-section {
+      align-items: center;
+      display: flex;
+    }
+
+    .edited-section h2 {
+      flex: 1;
+    }
+
+    .handle {
+      color: var(--secondary-text-color);
+      flex: none;
+      height: 24px;
+      padding-inline-end: var(--ha-space-4, 16px);
+      width: 24px;
+    }
+
+    /*
+     * Its section stays where it would land, outlined, while the heading follows the
+     * finger. It keeps its space in the section, so that the spot is as tall as it.
+     */
+    .edited-section.lifted {
+      inset-inline: auto;
+      position: relative;
+    }
+
     /*
      * While dragging, only the headings are drop targets, so that all fit on the screen.
      * The other rows are hidden rather than removed, so that they come back as they were.
@@ -1313,7 +1787,66 @@ export class SmartGroceriesCard extends LitElement {
       padding-block: var(--ha-space-3, 12px);
     }
 
-    .over {
+    /* Its button has the space instead, so that all of it can be tapped. */
+    .target > h2 {
+      padding-block: 0;
+    }
+
+    /* So that the row that is dragged can be shown over its heading. */
+    section.target {
+      position: relative;
+    }
+
+    section.target:first-of-type {
+      margin-top: var(--space-above-sections, 0px);
+    }
+
+    /* Over its own heading, so that it starts out over its own section. */
+    li.lifted {
+      top: var(--ha-space-2, 8px);
+    }
+
+    /*
+     * Large to aim at while dragging. All alike, so that nothing moves when another one
+     * is aimed at, and the finger stays where it came in.
+     */
+    .target .toggle {
+      min-height: 72px;
+    }
+
+    /* What they would mean is not what dragging is about. */
+    .target .toggle ha-svg-icon,
+    .over .count {
+      display: none;
+    }
+
+    /*
+     * The name of the section it would land in sits on its outline, above the item, so
+     * that the item never covers it. Its row keeps its space, so it is as large to aim at.
+     */
+    .over > h2 {
+      position: relative;
+      z-index: 2;
+    }
+
+    .over .toggle .name {
+      background: var(--primary-color, currentColor);
+      border-radius: var(--ha-border-radius-sm, 4px);
+      color: var(--text-primary-color, #fff);
+      font-size: var(--ha-font-size-s, 12px);
+      inset-inline-start: var(--ha-space-4, 16px);
+      max-width: calc(100% - 2 * var(--ha-space-4, 16px));
+      overflow: hidden;
+      padding: var(--ha-space-1, 4px) var(--ha-space-2, 8px);
+      position: absolute;
+      text-overflow: ellipsis;
+      top: 0;
+      transform: translateY(-50%);
+      white-space: nowrap;
+    }
+
+    .over,
+    .landing {
       background: color-mix(in srgb, var(--primary-color, currentColor) 12%, transparent);
       outline: 2px solid var(--primary-color, currentColor);
     }
@@ -1351,14 +1884,16 @@ export class SmartGroceriesCard extends LitElement {
       flex: none;
     }
 
+    /* From where the headings start, so that the left edges line up. */
     .check {
       align-items: center;
       align-self: stretch;
+      box-sizing: border-box;
       cursor: pointer;
       display: flex;
       flex: none;
-      justify-content: center;
-      min-height: 48px;
+      min-height: 56px;
+      padding-inline-start: var(--ha-space-4, 16px);
       width: 56px;
     }
 
@@ -1383,6 +1918,33 @@ export class SmartGroceriesCard extends LitElement {
     details li span {
       color: var(--secondary-text-color);
       text-decoration: line-through;
+    }
+
+    /*
+     * Apart from the items left to buy, also while closed, so that its headings are not
+     * taken for theirs.
+     * Tinted with the text colour, which works in light and dark themes alike.
+     */
+    details {
+      background: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      margin-top: var(--ha-space-2, 8px);
+    }
+
+    details[open] {
+      padding-bottom: var(--ha-space-2, 8px);
+    }
+
+    /* To the bottom of the card, over its padding, rather than stopping short of it. */
+    details:last-child {
+      border-radius: 0 0 var(--ha-card-border-radius, 12px)
+        var(--ha-card-border-radius, 12px);
+      margin-bottom: calc(-1 * var(--ha-space-2, 8px));
+    }
+
+    /* Smaller than the headings of the sections above. */
+    .checked-off-section h3 {
+      font-size: var(--ha-font-size-s, 12px);
     }
 
     .clear {

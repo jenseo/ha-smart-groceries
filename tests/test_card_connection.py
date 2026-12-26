@@ -92,6 +92,49 @@ class Card:
             }
         )
 
+    async def add_section(
+        self, item: str | None, name: str, entity_id: str = LIST
+    ) -> dict[str, Any]:
+        """
+        Add a section to the store that is shown.
+
+        With an item from "New section…" in its Move to, without from Edit sections.
+        """
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/add_section",
+                "entity_id": entity_id,
+                "store": (await self.view())["store"],
+                **({"item": item} if item else {}),
+                "name": name,
+            }
+        )
+
+    async def move_section(self, section_id: str, before: str) -> dict[str, Any]:
+        """Drag a heading in Edit sections, to before another section or "Other"."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/move_section",
+                "entity_id": LIST,
+                "store": (await self.view())["store"],
+                "section": section_id,
+                "before": before,
+            }
+        )
+
+    async def undo_add_section(
+        self, added: dict[str, Any], store_id: str = "corner-shop"
+    ) -> dict[str, Any]:
+        """Undo a new section, with what the card was told when it was added."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/undo_add_section",
+                "entity_id": LIST,
+                "store": store_id,
+                **added["result"],
+            }
+        )
+
     async def add(
         self, item: str, store_id: str | None = "corner-shop", **choice: Any
     ) -> dict[str, Any]:
@@ -155,6 +198,12 @@ class Card:
                 "store": (await self.view())["store"],
             }
         )
+
+    async def section_names(self, store_id: str = "corner-shop") -> list[str | None]:
+        """Return the names of a store's sections, with None for "Other"."""
+        view = await self.view()
+        (store,) = (store for store in view["stores"] if store["id"] == store_id)
+        return [section.get("name") for section in store["sections"]]
 
     async def sections(self) -> dict[str, list[str]]:
         """Return the items under each section that has any."""
@@ -757,6 +806,182 @@ async def test_only_those_who_may_change_the_list_can_move_items(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_a_new_section_is_added_last_and_gets_the_item(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Before "Other", in the store that is shown. The list is sorted for it."""
+    await add(hass, "soap", "apples", "milk")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.add_section("soap", " Household "))["success"]
+
+    assert await card.section_names() == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+        "Household",
+        None,
+    ]
+    assert await items(hass) == ["apples", "milk", "soap"]
+    assert (await card.sections())["Household"] == ["soap"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_new_section_moves_the_item_back_and_removes_it(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The store is as it was, and the list is sorted again."""
+    await add(hass, "apples", "milk", "bread")
+    card = await show(hass, hass_ws_client)
+    added = await card.add_section("milk", "Fridge")
+
+    assert (await card.undo_add_section(added))["success"]
+
+    assert "Fridge" not in await card.section_names()
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        (" ", "Every section needs a name. Name or remove the empty ones"),
+        (
+            "dairy",
+            "Two sections have the same name. Rename or remove one of them",
+        ),
+        (
+            "Övrigt",
+            '"Other" is always last in every store. Remove it or choose another name',
+        ),
+    ],
+)
+@pytest.mark.usefixtures("stores")
+async def test_a_new_section_follows_the_rules_of_the_setup_screens(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, name: str, message: str
+) -> None:
+    """Nothing changes, and the card is told why, as in the setup screens."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.add_section("milk", name)
+
+    assert answer["error"]["message"] == message
+    assert await card.section_names() == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+        None,
+    ]
+    assert await card.sections() == {"Dairy": ["milk"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_add_sections(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """The same rule as for moving an item. They do not have to be administrators."""
+    await add(hass, "soap")
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: True}}})
+    added = await card.add_section("soap", "Household")
+    assert added["success"]
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+    assert (await card.add_section("soap", "Cleaning"))["error"]["code"] == (
+        "unauthorized"
+    )
+    assert (await card.undo_add_section(added))["error"]["code"] == "unauthorized"
+    assert await card.sections() == {"Household": ["soap"]}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_section_can_be_added_without_an_item(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """From Edit sections. It is empty, and Undo removes it again."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+
+    added = await card.add_section(None, "Fridge")
+
+    assert added["success"]
+    assert (await card.section_names())[-2:] == ["Fridge", None]
+    assert await card.sections() == {"Dairy": ["milk"]}
+    assert (await card.undo_add_section(added))["success"]
+    assert "Fridge" not in await card.section_names()
+
+
+@pytest.mark.usefixtures("stores")
+async def test_moving_a_section_changes_the_order_and_sorts_the_list(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Before another section, or last before "Other"."""
+    await add(hass, "apples", "bread", "milk")
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.move_section("dairy", "produce"))["success"]
+    assert await card.section_names() == [
+        "Dairy",
+        "Fruit and vegetables",
+        "Bakery",
+        None,
+    ]
+    assert await items(hass) == ["milk", "apples", "bread"]
+
+    assert (await card.move_section("dairy", "other"))["success"]
+    assert await card.section_names() == [
+        "Fruit and vegetables",
+        "Bakery",
+        "Dairy",
+        None,
+    ]
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+
+@pytest.mark.parametrize(
+    ("section_id", "before"), [("gone", "dairy"), ("dairy", "gone")]
+)
+@pytest.mark.usefixtures("stores")
+async def test_moving_a_section_that_was_just_removed_is_explained(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    section_id: str,
+    before: str,
+) -> None:
+    """Edit sections can be open while someone else edits the store in the setup."""
+    card = await show(hass, hass_ws_client)
+    names = await card.section_names()
+
+    answer = await card.move_section(section_id, before)
+
+    assert answer["error"]["message"] == "That section no longer exists"
+    assert await card.section_names() == names
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_move_sections(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """The same rule as for moving an item. They do not have to be administrators."""
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: True}}})
+    assert (await card.move_section("dairy", "produce"))["success"]
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+    answer = await card.move_section("dairy", "other")
+    assert answer["error"]["code"] == "unauthorized"
+    assert (await card.section_names())[0] == "Dairy"
+
+
+@pytest.mark.usefixtures("stores")
 async def test_correcting_a_section_with_the_action_does_not_sort(
     hass: HomeAssistant,
 ) -> None:
@@ -859,6 +1084,27 @@ async def test_an_item_that_is_gone_is_not_replaced(
     assert await items(hass) == ["milk x3"]
     # Not kept as checked off either, since the product is left to buy.
     assert await items(hass, "completed") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_check_off_beside_another_amount_brings_it_back(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The item checked off is gone at once, as a duplicate, so Undo adds it again."""
+    await sort(hass)
+    await add(hass, "milk 1 l", "milk 2 l")
+    card = await show(hass, hass_ws_client)
+    tapped = next(
+        item for item in (await card.view())["items"] if item["summary"] == "milk 2 l"
+    )
+    await check_off(hass, "milk 2 l")
+    await hass.async_block_till_done()
+    assert await items(hass, "completed") == []
+
+    answer = await card.add("milk 2 l", uncheck=tapped["uid"], add_too=True)
+
+    assert answer["result"]["result"] == "added"
+    assert sorted(await items(hass)) == ["milk 1 l", "milk 2 l"]
 
 
 @pytest.mark.usefixtures("stores")

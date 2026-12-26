@@ -6,6 +6,9 @@ export interface Section {
   name?: string;
 }
 
+/** The id of "Other", which every store ends with. */
+export const SECTION_OTHER = "other";
+
 export interface Store {
   id: string;
   name: string;
@@ -81,6 +84,28 @@ export function rememberView(entityId: string, view: ListView): void {
     } else localStorage.removeItem(storageKey(entityId));
   } catch {
     // It is only shown until the integration answers.
+  }
+}
+
+const collapsedKey = (entityId: string) => `smart-groceries-card:collapsed:1:${entityId}`;
+
+/** The sections whose items are hidden in a list, by store id and then section id. */
+export type CollapsedSections = Record<string, string[]>;
+
+/** Which sections were collapsed in a list, in this browser. */
+export function collapsedSections(entityId: string): CollapsedSections {
+  try {
+    return JSON.parse(localStorage.getItem(collapsedKey(entityId)) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function rememberCollapsed(entityId: string, collapsed: CollapsedSections): void {
+  try {
+    localStorage.setItem(collapsedKey(entityId), JSON.stringify(collapsed));
+  } catch {
+    // Only how the list is shown.
   }
 }
 
