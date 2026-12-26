@@ -65,7 +65,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
 - The same product with a different amount or note is added beside the first. The card asks first, see below.
 - An item is only ever replaced after the user said yes in the card. Actions cannot replace. The item becomes what was typed, so its old note is cleared, unless only the list's own app can change notes.
-- Adding a product that is checked off unchecks that item, with the text just typed. Its note only comes back if the user picked that item, by unchecking it or among those offered while typing, since a note such as "for Saturday" may be about last time. A product is never both left to buy and checked off.
+- Adding a product that is checked off unchecks that item, with the text just typed. Its note only comes back if the user picked that item, by unchecking it or among those offered while typing, since a note such as "for Saturday" may be about last time, or if only the list's own app can change notes. A product is never both left to buy and checked off.
 - Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for the cleanup.
 
 **Checked off and duplicates**
