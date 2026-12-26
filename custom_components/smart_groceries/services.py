@@ -46,10 +46,11 @@ from .lists import (
     find_similar,
     get_current_store,
     get_stores,
+    kind_of,
     list_id,
     note_of,
 )
-from .products import amount_key, product_key
+from .products import product_key
 from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
 from .storage import (
     DATA_KNOWLEDGE,
@@ -187,11 +188,8 @@ async def async_add_item(  # noqa: PLR0913
         checked_off = find_checked_off(hass, entity, text, uncheck)
         if checked_off and checked_off.uid == uncheck:
             note = note_of(checked_off)
-        same_thing = amount_key(text), note
-        if any(
-            (amount_key(item.summary or ""), note_of(item)) == same_thing
-            for item in similar
-        ):
+        kind = kind_of(text, note)
+        if any(kind_of(item.summary, note_of(item)) == kind for item in similar):
             # Such as a checked-off item of it that the user unchecked.
             await _async_use_for_shopping(hass, entity)
             return ALREADY_THERE, similar

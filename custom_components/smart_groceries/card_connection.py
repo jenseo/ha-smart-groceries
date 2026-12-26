@@ -337,7 +337,7 @@ async def _async_move_section(
         probatio.Exclusive(ATTR_REPLACE, "choice"): cv.string,
         probatio.Optional(ATTR_UNCHECK): cv.string,
         # That of the item to uncheck, which can be gone as a duplicate.
-        probatio.Optional(ATTR_NOTE, default=""): cv.string,
+        probatio.Optional(ATTR_NOTE, default=""): probatio.All(cv.string, str.strip),
     }
 )
 @websocket_api.async_response
@@ -359,7 +359,7 @@ async def _async_add_item(
         add_too=msg.get(ATTR_ADD_TOO, False),
         replace=msg.get(ATTR_REPLACE),
         uncheck=msg.get(ATTR_UNCHECK),
-        note=msg[ATTR_NOTE].strip(),
+        note=msg[ATTR_NOTE],
     )
     connection.send_result(
         msg[CONF_ID],

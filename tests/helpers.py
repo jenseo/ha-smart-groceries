@@ -43,7 +43,7 @@ async def add(hass: HomeAssistant, *items: str, entity_id: str = LIST) -> None:
 
 
 async def add_with_note(hass: HomeAssistant, item: str, note: str) -> None:
-    """Add an item with a description, as in Home Assistant's own list view."""
+    """Add an item with a note, as in Home Assistant's own list view."""
     await hass.services.async_call(
         "todo",
         "add_item",
