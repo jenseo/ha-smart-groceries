@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.ulid import ulid_now
 
-from .const import ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
+from .const import ATTR_NOTE, ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
 from .duplicates import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
@@ -39,7 +39,14 @@ from .lists import (
 )
 from .products import product_key
 from .sections import SECTION_OTHER, async_names_of_other, mistake_in_section_names
-from .services import NOT_EMPTY, async_add_item, async_link, async_unlink, similar_view
+from .services import (
+    NOT_EMPTY,
+    async_add_item,
+    async_link,
+    async_unlink,
+    item_refs,
+    note_view,
+)
 from .storage import (
     DATA_KNOWLEDGE,
     SIGNAL_KNOWLEDGE_CHANGED,
@@ -324,10 +331,13 @@ async def _async_move_section(
         # The store that is shown. None without stores.
         probatio.Optional(ATTR_STORE): cv.string,
         probatio.Required(ATTR_ITEM): NOT_EMPTY,
-        # What the user chose when asked about the same product with another amount.
+        # What the user chose when asked about the same product with another amount
+        # or note.
         probatio.Exclusive(ATTR_ADD_TOO, "choice"): True,
         probatio.Exclusive(ATTR_REPLACE, "choice"): cv.string,
         probatio.Optional(ATTR_UNCHECK): cv.string,
+        # That of the item to uncheck, which can be gone as a duplicate.
+        probatio.Optional(ATTR_NOTE, default=""): cv.string,
     }
 )
 @websocket_api.async_response
@@ -349,10 +359,11 @@ async def _async_add_item(
         add_too=msg.get(ATTR_ADD_TOO, False),
         replace=msg.get(ATTR_REPLACE),
         uncheck=msg.get(ATTR_UNCHECK),
+        note=msg[ATTR_NOTE].strip(),
     )
     connection.send_result(
         msg[CONF_ID],
-        {"result": result, "similar": similar_view(similar)},
+        {"result": result, "similar": item_refs(similar)},
     )
 
 
@@ -378,12 +389,11 @@ def _async_find_checked_off(
     connection.send_result(
         msg[CONF_ID],
         {
-            "items": [
-                {"uid": item.uid, "summary": item.summary}
-                for item in find_checked_off_matching(
+            "items": item_refs(
+                find_checked_off_matching(
                     hass, entity, msg[ATTR_TEXT], OFFERED_WHILE_TYPING
                 )
-            ]
+            )
         },
     )
 
@@ -627,6 +637,8 @@ def _view(
                 # Only compared, so that "Same as" offers each other product once.
                 "product": product_of(hass, item.summary),
                 "same_as": same_as(item),
+                # Not shown, but sent back to undo checking the item off.
+                **note_view(item),
             }
             for item in items
         ],

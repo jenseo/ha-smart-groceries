@@ -303,6 +303,12 @@ def can_delete(entity: TodoListEntity) -> bool:
     return bool(features & TodoListEntityFeature.DELETE_TODO_ITEM)
 
 
+def can_change_notes(entity: TodoListEntity) -> bool:
+    """Return whether items can be given a note, or have it cleared."""
+    features = entity.supported_features or 0
+    return bool(features & TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM)
+
+
 def can_be_sorted(entity: TodoListEntity) -> bool:
     """Return whether the order of the items can be changed."""
     features = entity.supported_features or 0
