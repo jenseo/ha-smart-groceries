@@ -14,7 +14,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Never merge on spelling similarity alone.** In Swedish, "mjöl" (flour) and "mjölk" (milk) are closer than "tomat" and "tomater".
 - **Sorting may use AI guesses about names. Duplicate handling may not:** only exact matches after cleanup, or pairs the user approved.
 - **The user's text is never rewritten.** "grädde 2 x 5 dl" keeps its amount but is recognised as "grädde".
-- **A product is on a list at most once,** unless the user added it again on purpose with a different amount. Checked-off items are the list's only history, with one per product, to uncheck when planning. Duplicates are only removed automatically when nothing is lost.
+- **A product is on a list at most once,** unless the user added it again on purpose with a different amount or note. Checked-off items are the list's only history, with one per product, to uncheck when planning. Duplicates are only removed automatically when nothing is lost.
 - **Code, comments and docs are in English.** English and Swedish translations ship from the start.
 
 ## How it behaves
@@ -58,20 +58,21 @@ Sort the to-do list you already have in the order you walk through a store.
 
 **Adding**
 
-- The same product with the same amount, or both without one, is not added again, and the list is not sorted.
+- The same product with the same amount and note, or both without, is not added again, and the list is not sorted.
+- A note is an item's description, such as "lactose-free". Notes are compared as they are written, and an empty one is no note. A note on only one of two items is a difference, since both kinds should probably be bought.
 - Amounts are the same if only their form differs: "milk 2 l" and "2L milk", or "2 milk" and "milk x2". Units are not converted or translated, so "1 l" and "10 dl" are different. When in doubt, the item is added.
 - The answer says whether the item was added, and lists what was already left to buy of the same product, whatever the amount.
 - Without a current store, or if the list cannot be sorted, the item is just added. If sorting fails, the item is still added and the answer says so.
-- The same product with a different amount is added beside the first. The card asks first, see below.
-- An item is only ever replaced after the user said yes in the card. Actions cannot replace.
-- Adding a product that is checked off unchecks that item, with the text just typed. A product is never both left to buy and checked off.
+- The same product with a different amount or note is added beside the first. The card asks first, see below.
+- An item is only ever replaced after the user said yes in the card. Actions cannot replace. The item becomes what was typed, so its old note is cleared, unless only the list's own app can change notes.
+- Adding a product that is checked off unchecks that item, with the text just typed. Its note only comes back if the user picked that item, by unchecking it or among those offered while typing, since a note such as "for Saturday" may be about last time. A product is never both left to buy and checked off.
 - Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for the cleanup.
 
 **Checked off and duplicates**
 
-- Checking an item off removes an older checked-off item of the same product. The one checked off last stays, written as it was.
-- Unchecking an item whose product is left to buy works like adding: with the same amount the checked-off item is removed, since the product is already there. With a different amount the card asks first, as when adding.
-- On lists used for shopping, duplicates that bypass Smart Groceries are removed automatically when nothing is lost: extra checked-off items of a product (the one checked off last stays), the same amount left to buy twice, and a checked-off item of a product that is left to buy. Two items left to buy with different amounts are left alone, since that is what "Add too" makes.
+- Checking an item off removes an older checked-off item of the same product. The one checked off last stays, written as it was. Notes can be lost here, as amounts are, since it is only history.
+- Unchecking an item whose product is left to buy works like adding: with the same amount and note the checked-off item is removed, since the product is already there. With a different amount or note the card asks first, as when adding.
+- On lists used for shopping, duplicates that bypass Smart Groceries are removed automatically when nothing is lost: extra checked-off items of a product (the one checked off last stays), the same amount and note left to buy twice, and a checked-off item of a product that is left to buy. Two items left to buy with different amounts or notes are left alone, since that is what "Add too" makes.
 - A list is used for shopping once Smart Groceries has sorted it, been used to add to it (also if the user then cancels), or had a store chosen for it in the card. This is remembered. Other to-do lists, such as chores, are never touched. Showing a list in the card is not enough, since anyone who may see it can do that.
 - Duplicates are found when the list changes, never by asking the AI.
 - Lists that cannot delete items keep their duplicates.
@@ -79,14 +80,14 @@ Sort the to-do list you already have in the order you walk through a store.
 
 **The card**
 
-- Replaces Home Assistant's own to-do card for shopping. Shows one list, chosen in the card's settings, without due dates and descriptions. Designed first for one hand on a phone in the store.
+- Replaces Home Assistant's own to-do card for shopping. Shows one list, chosen in the card's settings, without due dates and descriptions. Notes are only shown where the user chooses between items: when asked about adding, and among the checked-off items offered while typing. Designed first for one hand on a phone in the store.
 - Uses Home Assistant's own components, icons and theme colours, and none of its own, so that it works with any theme. Those components may change, so a Home Assistant update can require a fix.
 - Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ until the next sort.
 - Empty sections are only shown while dragging and in Edit sections. They are always in the "Move to" menu.
 - Faint lines between the items, from the text on, keep each row clearly its own, and so do lines after collapsed sections. Under a mouse, the lines around what is hovered go, so that its highlight is whole. Rows are a little taller than a thumb needs, and headings are as tall, with the text in the middle.
 - Tapping anywhere on a section's heading collapses it, and tapping it again opens it. A collapsed heading says how many items it hides. Items added or moved to it only raise that number. It is remembered in the browser for each list and store, since it is a personal view and not shared like the sections. There is no button to collapse all, since sections that are done disappear anyway. Dragging and Edit sections fold the list as before, and afterwards it is collapsed as it was. A collapsed "Other" still explains how to teach a new store.
 - A large area at the checkbox checks an item off, not the whole row, so that scrolling does not do it by accident. Checked-off items go to a collapsed group at the bottom, which shows them under section headings when opened. It says how many there are only while it is closed. A line above it, and a tint and smaller headings while it is open, keep it apart from the items left to buy. Clearing that group asks first.
-- After an item is checked off, a message says so for five seconds, with Undo, since a wrong tap is hard to find among hundreds of checked-off items. Undo puts the item back as it was, also beside another amount of the product left to buy. Only the last item checked off can be undone, as each message replaces the one before. If checking off removed another checked-off item of the same product, Undo does not bring that one back, since the product is left to buy again.
+- After an item is checked off, a message says so for five seconds, with Undo, since a wrong tap is hard to find among hundreds of checked-off items. Undo puts the item back as it was, with its note, also beside another amount or note of the product left to buy. Only the last item checked off can be undone, as each message replaces the one before. If checking off removed another checked-off item of the same product, Undo does not bring that one back, since the product is left to buy again.
 - Checked-off items are only counted until their group is opened, since there can be hundreds. Only then are they sent to the card and kept up to date.
 - The card shows the list as it was last time at once, also after the page is reloaded, and updates it when the integration answers. Each to-do list is remembered on its own in the browser, without its checked-off items. It is forgotten when the list is gone, but not while Home Assistant restarts.
 - Rows that are off screen are skipped by the browser until they are scrolled to, so that long lists are cheap to lay out.
@@ -105,7 +106,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - With a mouse, pressing and moving is enough to drag, since a mouse does not scroll. Hovering a row highlights it like Home Assistant's own lists, and a row that can be dragged shows a hand and a faint drag icon. Touch screens show none of this.
 - Dragging only changes the section. There is no order by hand within a section.
 - "Sort with AI" asks once for all products the AI can be asked about, and is only "Sort" again, or gone, when they are answered. Only those who may change the list can use it. While the AI is asked, the rest of the card is dimmed and cannot be used, and says that it sorts with AI. If the AI fails, the list is left as it is and the button stays.
-- Adding a product that is already there with a different amount asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount, it only says that the item is already there.
+- Adding a product that is already there with a different amount or note asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount and note, it only says that the item is already there.
 - While typing in the field for adding, up to five checked-off items are offered in a box right under it and over the list, so that the list does not move, as they were written: products that start with the text first, then those that have it anywhere, alphabetically in each. Cleanup and amounts are ignored, as everywhere. One tap brings an item back, as unchecking it would. The integration looks them up after a short pause in typing, since the card only has the checked-off items while their group is open. Answers about older text are left out. With a keyboard, the arrow keys choose one for Enter to add: down from the last goes to the first, and up from the first back to what is typed. Escape or touching anything else closes the box until more is typed. Deleted and cleared items are gone, so they are not offered.
 - Whether a suggested spelling is the same product is asked under the field for adding, with Same and Not the same, until it is answered. Every card asks the same, and the list can be used meanwhile. It waits while the card asks about adding.
 
