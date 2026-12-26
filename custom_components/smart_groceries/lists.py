@@ -20,7 +20,7 @@ from homeassistant.util.hass_dict import HassKey
 from .alphabet import alphabetical_key
 from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import linked_product, section_of
-from .products import product_key
+from .products import amount_key, product_key
 from .sections import SECTION_OTHER
 from .storage import (
     DATA_KNOWLEDGE,
@@ -218,6 +218,16 @@ def is_left_to_buy(item: TodoItem) -> bool:
     return item.status == TodoItemStatus.NEEDS_ACTION
 
 
+def note_of(item: TodoItem) -> str:
+    """Return the note of an item, its description, which is empty if there is none."""
+    return (item.description or "").strip()
+
+
+def kind_of(text: str | None, note: str) -> tuple[tuple[str, ...], str]:
+    """Return what tells items of the same product apart: the amount and the note."""
+    return amount_key(text or ""), note
+
+
 def get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
     """Return all stores."""
     return [
@@ -296,6 +306,12 @@ def can_delete(entity: TodoListEntity) -> bool:
     """Return whether items can be removed."""
     features = entity.supported_features or 0
     return bool(features & TodoListEntityFeature.DELETE_TODO_ITEM)
+
+
+def can_change_notes(entity: TodoListEntity) -> bool:
+    """Return whether items can be given a note, or have it cleared."""
+    features = entity.supported_features or 0
+    return bool(features & TodoListEntityFeature.SET_DESCRIPTION_ON_ITEM)
 
 
 def can_be_sorted(entity: TodoListEntity) -> bool:

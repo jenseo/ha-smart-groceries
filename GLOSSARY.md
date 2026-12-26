@@ -32,6 +32,10 @@ _Avoid_: Item, article
 A separate number first in an item, or last with a unit or an "x", such as "2 l" in "milk 2 l". It is not part of the product. Numbers in a name, as in "7up" and "omega 3", are not an amount, and neither is a percentage.
 _Avoid_: Quantity
 
+**Note**:
+What an item's description says, such as "lactose-free". Items of the same product with different notes are not duplicates.
+_Avoid_: Description, comment
+
 **Cleanup**:
 What is ignored when recognising a product, without asking anyone: capitals, spaces, hyphens, stray question marks, and acute, grave and circumflex accents on vowels, so that "crème", "créme" and "creme" are the same. Letters of their own, such as å, ä, ö, ü and ñ, are kept, so "mal" and "mål" are different. The item's text is never changed.
 _Avoid_: Normalisation

@@ -23,10 +23,11 @@ from .lists import (
     change_lock,
     get_list,
     is_left_to_buy,
+    kind_of,
     list_id,
+    note_of,
     product_of,
 )
-from .products import amount_key
 from .storage import DATA_KNOWLEDGE, SIGNAL_KNOWLEDGE_CHANGED
 
 if TYPE_CHECKING:
@@ -51,9 +52,9 @@ def duplicates(
 
     Known is the status of each item after duplicates were last removed, or None if
     they have not been since the list was loaded. Of
-    items left to buy with the same amount, the one that was there first stays. Of
-    checked-off items, the one checked off last stays. A checked-off item goes if its
-    product is left to buy. Items left to buy with different amounts all stay.
+    items left to buy with the same amount and note, the one that was there first stays.
+    Of checked-off items, the one checked off last stays. A checked-off item goes if its
+    product is left to buy. Items left to buy with different amounts or notes all stay.
     """
     known = known or {}
     position = {item.uid: index for index, item in enumerate(items)}
@@ -83,11 +84,11 @@ def duplicates(
             removed += (item for item in same_product if item is not kept)
             continue
         removed += (item for item in same_product if not is_left_to_buy(item))
-        for same_amount in _grouped(
-            left_to_buy, lambda item: amount_key(item.summary or "")
+        for same_kind in _grouped(
+            left_to_buy, lambda item: kind_of(item.summary, note_of(item))
         ):
-            kept = min(same_amount, key=was_there_first)
-            removed += (item for item in same_amount if item is not kept)
+            kept = min(same_kind, key=was_there_first)
+            removed += (item for item in same_kind if item is not kept)
     return removed
 
 

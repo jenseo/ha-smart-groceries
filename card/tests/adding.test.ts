@@ -5,7 +5,7 @@ const items = [
   { summary: "milk 2 l", section: "dairy" },
   { summary: "milk x3", section: "dairy" },
 ];
-const similar = [
+const similar: { uid: string; summary: string; note?: string }[] = [
   { uid: "uid-milk 2 l", summary: "milk 2 l" },
   { uid: "uid-milk x3", summary: "milk x3" },
 ];
@@ -69,6 +69,25 @@ test("another amount asks first, with Replace beside each similar item", async (
     "Add too",
   ]);
   expect(await dashboard.get("messages")).toEqual([]);
+});
+
+test("the question shows notes, to tell the items apart", async ({ dashboard, page }) => {
+  await answer(dashboard, "similar", [
+    { uid: "uid-1", summary: "Milk", note: "lactose-free" },
+    { uid: "uid-2", summary: "Milk 2 l" },
+  ]);
+  await dashboard.show(view(items));
+
+  await add(dashboard, "Milk");
+
+  const question = page.getByRole("group", { name: "Also add Milk? The list already has:" });
+  await expect(question.getByRole("listitem")).toHaveText([
+    /^\s*Milk\s+lactose-free\s+Replace\s*$/,
+    /^\s*Milk 2 l\s+Replace\s*$/,
+  ]);
+  await expect(
+    question.getByRole("button", { name: "Replace Milk (lactose-free)" }),
+  ).toBeVisible();
 });
 
 test("only the chosen item is replaced", async ({ dashboard, page }) => {
@@ -204,6 +223,58 @@ test("checked-off items are offered while typing, and one tap brings one back", 
     ]);
   await expect(page.getByRole("textbox", { name: "Add item" })).toHaveValue("");
   await expect(offered).toHaveCount(0);
+});
+
+test("a checked-off item is offered with its note, and brought back with it", async ({
+  dashboard,
+  page,
+}) => {
+  const milk = { uid: "uid-1", summary: "Milk", note: "lactose-free" };
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": { items: [milk] },
+    "smart_groceries/list/add_item": {
+      result: "similar",
+      similar: [{ uid: "uid-2", summary: "Milk" }],
+    },
+  });
+  await dashboard.show(view([{ summary: "Milk", section: "dairy" }]));
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mi");
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  await expect(offered.getByRole("button")).toHaveText(/^\s*Milk\s+lactose-free\s*$/);
+  await offered.getByRole("button").tap();
+  await page
+    .getByRole("group", { name: "Also add Milk (lactose-free)? The list already has:" })
+    .getByRole("button", { name: "Add too" })
+    .tap();
+
+  const brought = { ...request, item: "Milk", uncheck: "uid-1", note: "lactose-free" };
+  await expect
+    .poll(async () => (await dashboard.asked()).slice(1))
+    .toEqual([
+      ["smart_groceries/list/add_item", brought],
+      ["smart_groceries/list/add_item", { ...brought, add_too: true }],
+    ]);
+});
+
+test("a long note does not make what is offered wider than the field", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", {
+    "smart_groceries/list/find_checked_off": {
+      items: [{ uid: "uid-1", summary: "Milk", note: "the one in the blue carton ".repeat(20) }],
+    },
+  });
+  await dashboard.show(view([{ summary: "apples", section: "produce" }]));
+
+  await page.getByRole("textbox", { name: "Add item" }).fill("mi");
+
+  const offered = page.getByRole("group", { name: "Checked off before" });
+  const box = (await offered.boundingBox())!;
+  const note = (await offered.locator(".note").boundingBox())!;
+  expect(note.x + note.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(note.height).toBeLessThan(30);
 });
 
 test("what is offered is always for what is typed now", async ({ dashboard, page }) => {

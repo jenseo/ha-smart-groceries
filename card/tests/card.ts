@@ -11,6 +11,8 @@ export interface Item {
   product?: string;
   /** What the item's spelling is linked to. */
   same_as?: string | null;
+  /** Only told if there is one. */
+  note?: string;
 }
 
 const shop = {

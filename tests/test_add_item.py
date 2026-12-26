@@ -12,7 +12,17 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import LIST, add, add_once, check_off, items, link, sort
+from .helpers import (
+    LIST,
+    add,
+    add_once,
+    add_with_note,
+    check_off,
+    items,
+    link,
+    notes,
+    sort,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -94,6 +104,30 @@ async def test_a_checked_off_item_is_unchecked_beside_another_amount(
 
     assert await items(hass) == ["milk 1 l", "milk 3 l"]
     assert await items(hass, "completed") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_is_added_beside_one_with_a_note(hass: HomeAssistant) -> None:
+    """Both kinds should probably be bought. The next one is already there."""
+    await add_with_note(hass, "Milk", "lactose-free")
+
+    assert await add_once(hass, "Milk") == (True, ["Milk"])
+    assert await add_once(hass, "Milk") == (False, ["Milk", "Milk"])
+
+    assert await notes(hass) == [("Milk", "lactose-free"), ("Milk", "")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_note_of_a_checked_off_item_is_gone_when_it_is_typed_again(
+    hass: HomeAssistant,
+) -> None:
+    """It may have been about last time, such as "for Saturday"."""
+    await add_with_note(hass, "Milk", "for Saturday")
+    await check_off(hass, "Milk")
+
+    assert await add_once(hass, "Milk") == (True, [])
+
+    assert await notes(hass) == [("Milk", "")]
 
 
 @pytest.mark.usefixtures("stores")

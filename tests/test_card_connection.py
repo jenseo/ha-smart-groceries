@@ -15,11 +15,13 @@ from .helpers import (
     OTHER_LIST,
     add,
     add_once,
+    add_with_note,
     check_off,
     choose_ai,
     correct,
     items,
     link,
+    notes,
     set_up_list,
     sort,
     unlink,
@@ -172,17 +174,21 @@ class Card:
             }
         )
 
-    async def type_in_field(self, text: str, entity_id: str = LIST) -> list[str]:
+    async def type_in_field(self, text: str) -> list[str]:
+        """Type in the field for adding, and return the texts of what is offered."""
+        return [item["summary"] for item in await self.offered(text)]
+
+    async def offered(self, text: str) -> list[dict[str, Any]]:
         """Type in the field for adding, and return the checked-off items offered."""
         answer = await self.ask(
             {
                 "type": "smart_groceries/list/find_checked_off",
-                "entity_id": entity_id,
+                "entity_id": LIST,
                 "text": text,
             }
         )
         assert answer["success"], answer
-        return [item["summary"] for item in answer["result"]["items"]]
+        return answer["result"]["items"]
 
     async def item(self, summary: str) -> dict[str, Any]:
         """Return what the card is told about an item."""
@@ -1105,6 +1111,94 @@ async def test_undoing_a_check_off_beside_another_amount_brings_it_back(
 
     assert answer["result"]["result"] == "added"
     assert sorted(await items(hass)) == ["milk 1 l", "milk 2 l"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_another_note_asks_first_and_is_told(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """So that the user can tell the items apart. Replacing clears the note."""
+    await add_with_note(hass, "Milk", "lactose-free")
+    card = await show(hass, hass_ws_client)
+
+    asked = (await card.add("Milk"))["result"]
+
+    assert asked["result"] == "similar"
+    [similar] = asked["similar"]
+    assert (similar["summary"], similar["note"]) == ("Milk", "lactose-free")
+    assert await notes(hass) == [("Milk", "lactose-free")]
+
+    answer = await card.add("Milk", replace=similar["uid"])
+
+    assert answer["result"]["result"] == "replaced"
+    assert await notes(hass) == [("Milk", "")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_that_is_picked_is_brought_back_with_its_note(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Whether unchecked, or offered while typing, which tells the note."""
+    await add_with_note(hass, "Milk", "lactose-free")
+    await check_off(hass, "Milk")
+    card = await show(hass, hass_ws_client)
+    [offered] = await card.offered("mi")
+    assert (offered["summary"], offered["note"]) == ("Milk", "lactose-free")
+
+    answer = await card.add("Milk", uncheck=offered["uid"])
+
+    assert answer["result"]["result"] == "added"
+    assert await notes(hass) == [("Milk", "lactose-free")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_a_check_off_beside_another_note_brings_it_back(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The item checked off is gone at once, so the card tells what its note was."""
+    await sort(hass)
+    await add_with_note(hass, "Milk", "lactose-free")
+    await add(hass, "Milk")
+    card = await show(hass, hass_ws_client)
+    tapped = next(item for item in (await card.view())["items"] if "note" in item)
+    await check_off(hass, tapped["uid"])
+    await hass.async_block_till_done()
+    assert await notes(hass) == [("Milk", "")]
+    assert await notes(hass, "completed") == []
+
+    answer = await card.add(
+        "Milk", uncheck=tapped["uid"], note=tapped["note"], add_too=True
+    )
+
+    assert answer["result"]["result"] == "added"
+    assert sorted(await notes(hass)) == [("Milk", ""), ("Milk", "lactose-free")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_an_item_can_be_replaced_if_the_list_cannot_change_notes(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The note then stays, since only the app of the list can change it."""
+    await add_with_note(hass, "Milk", "lactose-free")
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+            )
+        ),
+    )
+    card = await show(hass, hass_ws_client)
+    [similar] = (await card.add("milk 2 l"))["result"]["similar"]
+
+    answer = await card.add("milk 2 l", replace=similar["uid"])
+
+    assert answer["result"]["result"] == "replaced"
+    assert await notes(hass) == [("milk 2 l", "lactose-free")]
 
 
 @pytest.mark.usefixtures("stores")

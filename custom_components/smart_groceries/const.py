@@ -2,6 +2,7 @@
 
 DOMAIN = "smart_groceries"
 
+ATTR_NOTE = "note"
 ATTR_PRODUCT = "product"
 ATTR_SECTION = "section"
 ATTR_SPELLING = "spelling"

@@ -6,6 +6,7 @@ import probatio
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.components.todo import TodoItemStatus
 from homeassistant.components.todo.const import (
+    ATTR_DESCRIPTION,
     ATTR_ITEM,
     ATTR_RENAME,
     ATTR_STATUS,
@@ -23,6 +24,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
+    ATTR_NOTE,
     ATTR_PRODUCT,
     ATTR_SECTION,
     ATTR_SPELLING,
@@ -36,6 +38,7 @@ from .lists import (
     async_sort_after_change,
     async_sort_for,
     can_be_sorted,
+    can_change_notes,
     change_lock,
     find_checked_off,
     find_current_store,
@@ -43,9 +46,11 @@ from .lists import (
     find_similar,
     get_current_store,
     get_stores,
+    kind_of,
     list_id,
+    note_of,
 )
-from .products import amount_key, product_key
+from .products import product_key
 from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
 from .storage import (
     DATA_KNOWLEDGE,
@@ -64,9 +69,9 @@ if TYPE_CHECKING:
 ADDED = "added"
 REPLACED = "replaced"
 ALREADY_THERE = "already_there"
-"""The same product with the same amount, which is not added again."""
+"""The same product with the same amount and note, which is not added again."""
 SIMILAR = "similar"
-"""The same product with another amount, which the user is asked about first."""
+"""The same product with another amount or note, which the user is asked about first."""
 
 NOT_EMPTY = probatio.All(cv.string, str.strip, probatio.Length(min=1))
 
@@ -154,7 +159,7 @@ async def _async_add_item(call: ServiceCall) -> ServiceResponse:
         call.context,
         add_too=True,
     )
-    return {"added": result == ADDED, "similar": similar_view(similar)}
+    return {"added": result == ADDED, "similar": item_refs(similar)}
 
 
 async def async_add_item(  # noqa: PLR0913
@@ -167,19 +172,24 @@ async def async_add_item(  # noqa: PLR0913
     add_too: bool,
     replace: str | None = None,
     uncheck: str | None = None,
+    note: str = "",
 ) -> tuple[str, list[TodoItem]]:
     """
     Add an item and sort for a store, unless the same thing is left to buy already.
 
-    The same product with another amount is only added if asked to, or replaces one
-    of those items. A checked-off item of the product is unchecked instead of adding
-    another, the one with the uid to uncheck if it is there. Returns what was done,
-    and what was left to buy of the product.
+    The same product with another amount or note is only added if asked to, or replaces
+    one of those items. A checked-off item of the product is unchecked instead of adding
+    another, the one with the uid to uncheck if it is there. That one keeps its note.
+    Otherwise the item gets the note given, which is that of an item to uncheck that is
+    gone. Returns what was done, and what was left to buy of the product.
     """
     async with change_lock(hass, entity):
         similar = find_similar(hass, entity, text)
-        amount = amount_key(text)
-        if any(amount_key(item.summary or "") == amount for item in similar):
+        checked_off = find_checked_off(hass, entity, text, uncheck)
+        if checked_off and checked_off.uid == uncheck:
+            note = note_of(checked_off)
+        kind = kind_of(text, note)
+        if any(kind_of(item.summary, note_of(item)) == kind for item in similar):
             # Such as a checked-off item of it that the user unchecked.
             await _async_use_for_shopping(hass, entity)
             return ALREADY_THERE, similar
@@ -192,7 +202,7 @@ async def async_add_item(  # noqa: PLR0913
         if replaced:
             service = TodoServices.UPDATE_ITEM
             data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
-        elif checked_off := find_checked_off(hass, entity, text, uncheck):
+        elif checked_off:
             service = TodoServices.UPDATE_ITEM
             data = {
                 ATTR_ITEM: checked_off.uid,
@@ -201,6 +211,11 @@ async def async_add_item(  # noqa: PLR0913
             }
         else:
             service, data = TodoServices.ADD_ITEM, {ATTR_ITEM: text}
+        changed = replaced or checked_off
+        note_before = note_of(changed) if changed else ""
+        # Some lists have notes that only their own app can change.
+        if note != note_before and can_change_notes(entity):
+            data[ATTR_DESCRIPTION] = note or None
         await hass.services.async_call(
             TODO_DOMAIN,
             service,
@@ -223,9 +238,17 @@ async def _async_use_for_shopping(hass: HomeAssistant, entity: TodoListEntity) -
     await async_remove_duplicates(hass, entity)
 
 
-def similar_view(similar: list[TodoItem]) -> list[dict[str, str | None]]:
-    """Return what is left to buy of a product, as answers tell it."""
-    return [{"uid": item.uid, "summary": item.summary} for item in similar]
+def item_refs(items: list[TodoItem]) -> list[dict[str, str | None]]:
+    """Return items as answers tell them, with their notes if they have any."""
+    return [
+        {"uid": item.uid, "summary": item.summary, **note_view(item)} for item in items
+    ]
+
+
+def note_view(item: TodoItem) -> dict[str, str]:
+    """Return the note of an item, or nothing if there is none, as for most items."""
+    note = note_of(item)
+    return {ATTR_NOTE: note} if note else {}
 
 
 async def _async_sort(call: ServiceCall) -> None:
