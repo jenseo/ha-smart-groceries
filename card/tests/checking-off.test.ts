@@ -55,6 +55,23 @@ test("checking an item off can be undone, so that a wrong tap is easy to put rig
     .toEqual(undone("apples"));
 });
 
+test("undo brings an item back with its note", async ({ dashboard, page }) => {
+  await dashboard.show(view([{ summary: "Milk", section: "dairy", note: "lactose-free" }]));
+
+  await page.getByRole("checkbox", { name: "Milk" }).tap();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["Milk checked off"]);
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await page.evaluate(() => (window as any).notification.action.action());
+
+  // It can be gone, as a duplicate of one without a note, so its note is told.
+  const [name, sent] = undone("Milk") as [string, object];
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual([name, { ...sent, note: "lactose-free" }]);
+});
+
 test("only the last item checked off can be undone", async ({ dashboard, page }) => {
   await dashboard.show(list);
 

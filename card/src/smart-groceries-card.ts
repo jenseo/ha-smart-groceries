@@ -58,6 +58,8 @@ interface Undo {
 interface ItemRef {
   uid: string;
   summary: string;
+  /** Only if it has one. */
+  note?: string;
 }
 
 /** What the integration answers when an item is added. */
@@ -67,15 +69,15 @@ interface AddAnswer {
   similar: ItemRef[];
 }
 
-/** An item that has the same product with another amount on the list. */
+/** An item that has the same product with another amount or note on the list. */
 interface Question {
   text: string;
   similar: ItemRef[];
   /** The checked-off item that is brought back, if it is one. */
-  uncheck?: string;
+  uncheck?: ItemRef;
 }
 
-/** The user chose this when asked about the same product with another amount. */
+/** The user chose this when asked about the same product with another amount or note. */
 type Choice = { add_too: true } | { replace: string };
 
 /** How long typing pauses before checked-off items are looked up. */
@@ -120,6 +122,9 @@ function movedBefore(sections: Section[], moved: Section, before: string): Secti
   const place = others.findIndex(({ id }) => id === before);
   return [...others.slice(0, place), moved, ...others.slice(place)];
 }
+
+/** An item's text with its note, for names that cannot be styled. */
+const withNote = (text: string, note?: string) => (note ? `${text} (${note})` : text);
 
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
@@ -554,28 +559,33 @@ export class SmartGroceriesCard extends LitElement {
           @click=${() => this._addOffered(item)}
         >
           <ha-svg-icon slot="start" .path=${mdiHistory}></ha-svg-icon>
-          ${item.summary}
+          ${item.summary} ${this._renderNote(item)}
         </ha-button>`,
       )}
     </div>`;
   }
 
+  /** So that items with the same text can be told apart when one has to be chosen. */
+  private _renderNote({ note }: ItemRef) {
+    return note ? html`<small class="note">${note}</small>` : nothing;
+  }
+
   /** Replace, beside each item of the same product, Add too, or Cancel. */
   private _renderQuestion(asked: Question) {
-    const { text, similar } = asked;
+    const { text, similar, uncheck } = asked;
     const canReplace = this._supports(CAN_UPDATE_ITEMS);
-    const question = this._texts.add_question(text);
+    const question = this._texts.add_question(withNote(text, uncheck?.note));
     return html`<div class="question" role="group" aria-label=${question}>
       <div>${question}</div>
       <ul>
         ${similar.map(
           (item) => html`<li>
-            <span>${item.summary}</span>
+            <span>${item.summary} ${this._renderNote(item)}</span>
             ${
               canReplace
                 ? html`<ha-button
                     appearance="plain"
-                    aria-label=${this._texts.replace_item(item.summary)}
+                    aria-label=${this._texts.replace_item(withNote(item.summary, item.note))}
                     @click=${() => this._answer(asked, { replace: item.uid })}
                   >
                     ${this._texts.replace}
@@ -1026,7 +1036,7 @@ export class SmartGroceriesCard extends LitElement {
     if (this._toggling.has(item.uid)) return;
     this._toggling = new Set(this._toggling).add(item.uid);
     try {
-      if (item.completed) await this._add(item.summary, undefined, item.uid);
+      if (item.completed) await this._add(item.summary, undefined, item);
       else if (await this._callTodo("update_item", { item: item.uid, status: "completed" })) {
         this._notifyCheckedOff(item);
       }
@@ -1040,8 +1050,8 @@ export class SmartGroceriesCard extends LitElement {
   /**
    * Say what was checked off, with Undo, since a wrong tap sends it to a group that can
    * hold hundreds. Undo brings it back as unchecking it would, but beside any other
-   * amount of the product left to buy, as it was. The item checked off is then already
-   * gone, as a duplicate. An older checked-off item of the product that was removed is
+   * amount or note of the product left to buy, as it was. The item checked off is then
+   * already gone, as a duplicate. An older checked-off item of the product that was removed is
    * not missed, since the product is left to buy again.
    */
   private _notifyCheckedOff(item: Item): void {
@@ -1054,7 +1064,7 @@ export class SmartGroceriesCard extends LitElement {
       action: {
         text: this._texts.undo,
         action: () =>
-          this._keepFocus(item, this._add(item.summary, { add_too: true }, item.uid).then()),
+          this._keepFocus(item, this._add(item.summary, { add_too: true }, item).then()),
       },
     });
   }
@@ -1188,7 +1198,7 @@ export class SmartGroceriesCard extends LitElement {
     const field = this._field;
     const text = field.value;
     this._clearField();
-    if (!(await this._add(item.summary, undefined, item.uid)) && !field.value) {
+    if (!(await this._add(item.summary, undefined, item)) && !field.value) {
       field.value = text;
     }
   }
@@ -1209,9 +1219,10 @@ export class SmartGroceriesCard extends LitElement {
 
   /**
    * Add an item, sorted for the store that is shown, unless it is there already.
-   * Returns whether the integration answered.
+   * Returns whether the integration answered. A checked-off item to bring back keeps
+   * its note, which is told since the item can be gone.
    */
-  private async _add(text: string, choice?: Choice, uncheck?: string): Promise<boolean> {
+  private async _add(text: string, choice?: Choice, uncheck?: ItemRef): Promise<boolean> {
     const view = this._view;
     if (!view || view === "not_available") return false;
     try {
@@ -1221,7 +1232,8 @@ export class SmartGroceriesCard extends LitElement {
         ...(view.store ? { store: view.store } : {}),
         item: text,
         ...choice,
-        ...(uncheck ? { uncheck } : {}),
+        ...(uncheck ? { uncheck: uncheck.uid } : {}),
+        ...(uncheck?.note ? { note: uncheck.note } : {}),
       });
       if (result === "similar") this._question = { text, similar, uncheck };
       if (result === "already_there") {
@@ -1989,6 +2001,23 @@ export class SmartGroceriesCard extends LitElement {
     .offered .chosen {
       background-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
       border-radius: var(--ha-border-radius-sm, 4px);
+    }
+
+    .note {
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-s, 12px);
+      font-weight: var(--ha-font-weight-normal, 400);
+    }
+
+    /* Beside the text, and cut off if it is long, so that each stays on one line. */
+    .offered .note {
+      display: inline-block;
+      margin-inline-start: var(--ha-space-1, 4px);
+      max-width: 16ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: bottom;
+      white-space: nowrap;
     }
 
     .question {

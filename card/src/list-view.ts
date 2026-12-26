@@ -26,6 +26,8 @@ export interface Item {
   product?: string;
   /** What the item's spelling is linked to, as written on the list if it is there. */
   same_as?: string | null;
+  /** The item's description, if it has one. Not shown in the list. */
+  note?: string;
 }
 
 /** A spelling the AI suggested, to ask the user whether it is the same product. */
