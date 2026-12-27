@@ -165,8 +165,8 @@ list. Two items with different amounts or notes are kept, since that is what
 
 An item's note, its description in Home Assistant, is shown under its name, with
 at most two lines. Choose **Add note** or **Edit note** in the item's menu, if
-your to-do list supports descriptions. Save it empty to remove it. Links in the
-note can be opened from **Edit note**.
+your to-do list supports descriptions. Save it empty to remove it. Web addresses
+in the note can be opened from **Edit note**.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/notes.gif" alt="Choosing Add note in the menu for bananas and writing ripe, for baking, which is then shown under the item" width="280">
 

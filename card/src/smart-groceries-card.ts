@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, render } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { live } from "lit/directives/live.js";
@@ -42,6 +42,7 @@ import {
   type Store,
 } from "./list-view";
 import { textsIn } from "./texts";
+import { webAddressesToFollow } from "./web-addresses";
 
 interface CardConfig {
   type: string;
@@ -126,35 +127,6 @@ function movedBefore(sections: Section[], moved: Section, before: string): Secti
 
 /** An item's text with its note, for names that cannot be styled. */
 const withNote = (text: string, note?: string) => (note ? `${text} (${note})` : text);
-
-/** The web addresses in a note, each once, without what the sentence around them adds. */
-function linksIn(note: string): string[] {
-  const links = (note.match(/https?:\/\/[^\s<>"]+/gi) ?? []).map((found) => {
-    const link = found.replace(/[.,;:!?'*\])]+$/, "");
-    // An address can end with a parenthesis of its own.
-    return link.includes("(") && found[link.length] === ")" ? `${link})` : link;
-  });
-  return [...new Set(links)];
-}
-
-/**
- * The links in a note, to follow where it is edited, or nothing if it has none. An
- * element, since Home Assistant shows it with its own version of Lit.
- */
-function linksElement(note: string): HTMLElement | undefined {
-  const links = linksIn(note);
-  if (!links.length) return undefined;
-  const element = document.createElement("div");
-  render(
-    links.map(
-      (link) => html`<div style="overflow-wrap: anywhere; padding-block: 8px">
-        <a href=${link} target="_blank" rel="noreferrer">${link}</a>
-      </div>`,
-    ),
-    element,
-  );
-  return element;
-}
 
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
@@ -1305,7 +1277,7 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  /** Change, add or remove an item's note. Its links can be followed from here. */
+  /** Change, add or remove an item's note. Its web addresses can be followed from here. */
   private async _editNote(item: Item): Promise<void> {
     const before = item.note ?? "";
     const helpers = await window.loadCardHelpers();
@@ -1314,7 +1286,7 @@ export class SmartGroceriesCard extends LitElement {
       inputLabel: this._texts.note_label,
       defaultValue: before,
       multiline: true,
-      textBelowInput: linksElement(before),
+      textBelowInput: webAddressesToFollow(before),
       confirmText: this._texts.save,
       dismissText: this._texts.cancel,
     });

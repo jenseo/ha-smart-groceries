@@ -190,7 +190,7 @@ for (const [what, typed] of [
   });
 }
 
-test("links in a note can be followed where it is edited", async ({ dashboard, page }) => {
+test("web addresses in a note can be followed where it is edited", async ({ dashboard, page }) => {
   const note =
     "See https://shop.example/milk?size=2, or [this](https://shop.example/oat).\n" +
     "Not javascript:alert(1) or https://shop.example/milk?size=2 again.\n" +
@@ -209,3 +209,21 @@ test("links in a note can be followed where it is edited", async ({ dashboard, p
   await expect(links.first()).toHaveAttribute("href", "https://shop.example/milk?size=2");
   await expect(links.first()).toHaveAttribute("target", "_blank");
 });
+
+for (const [note, addresses] of [
+  ["[https://a.example](https://a.example)", ["https://a.example"]],
+  ["[a](https://a.example/x),[b](https://b.example)", ["https://a.example/x", "https://b.example"]],
+  ["(see https://a.example/x_(y)/z)", ["https://a.example/x_(y)/z"]],
+  ["“https://a.example/x”", ["https://a.example/x"]],
+  ["https://a.example/?q=[x]", ["https://a.example/?q=[x]"]],
+  ["https://... https://a.example!", ["https://a.example"]],
+] as const) {
+  test(`the web addresses are found in ${note}`, async ({ dashboard, page }) => {
+    await dashboard.set("typed", null);
+    await dashboard.show(view([{ ...milk, note }]), withNotes);
+
+    await openNote(page);
+
+    await expect(page.getByRole("dialog").getByRole("link")).toHaveText([...addresses]);
+  });
+}
