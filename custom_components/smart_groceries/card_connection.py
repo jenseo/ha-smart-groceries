@@ -637,7 +637,7 @@ def _view(
                 # Only compared, so that "Same as" offers each other product once.
                 "product": product_of(hass, item.summary),
                 "same_as": same_as(item),
-                # Not shown, but sent back to undo checking the item off.
+                # Shown under the item, and sent back to undo checking it off.
                 **note_view(item),
             }
             for item in items

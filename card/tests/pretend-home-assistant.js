@@ -148,6 +148,13 @@ window.loadCardHelpers = async () => ({
   // What the user types, or null if they cancel.
   showPromptDialog: async (_element, dialog) => {
     window.dialog = dialog;
+    // Left open, so that a test can look at it.
+    if (dialog.textBelowInput) {
+      const shown = document.createElement("div");
+      shown.setAttribute("role", "dialog");
+      shown.append(dialog.textBelowInput);
+      document.body.append(shown);
+    }
     return window.typed;
   },
 });
