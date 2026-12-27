@@ -11,6 +11,7 @@ from .helpers import (
     FakeAI,
     add,
     add_once,
+    add_with_note,
     choose_ai,
     correct,
     items,
@@ -43,6 +44,16 @@ async def test_unknown_products_are_sorted_into_the_suggested_section(
     await suggest(hass)
 
     assert await items(hass) == ["apples", "rolls", "cheese 500 g"]
+
+
+async def test_notes_are_not_sent_to_the_ai(hass: HomeAssistant, ai: FakeAI) -> None:
+    """They can be personal, and the name is what tells the section."""
+    await add_with_note(hass, "cheese", "for the neighbour")
+
+    await suggest(hass)
+
+    assert ai.asked_about == [["cheese"]]
+    assert "neighbour" not in str(ai.requests)
 
 
 async def test_each_product_is_only_asked_about_once_per_store(

@@ -1114,6 +1114,30 @@ async def test_undoing_a_check_off_beside_another_amount_brings_it_back(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_a_note_that_is_edited_or_removed_is_told(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """As the card does it, with Home Assistant's own action."""
+    await add_with_note(hass, "Milk", "lactose-free")
+    card = await show(hass, hass_ws_client)
+
+    async def edit(note: str | None) -> dict[str, Any]:
+        """Save a note and return the item as the card then shows it."""
+        [item] = (await card.view())["items"]
+        await hass.services.async_call(
+            "todo",
+            "update_item",
+            {"entity_id": LIST, "item": item["uid"], "description": note},
+            blocking=True,
+        )
+        [item] = (await card.view())["items"]
+        return item
+
+    assert (await edit("for Saturday\n2 l"))["note"] == "for Saturday\n2 l"
+    assert "note" not in await edit(None)
+
+
+@pytest.mark.usefixtures("stores")
 async def test_another_note_asks_first_and_is_told(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
