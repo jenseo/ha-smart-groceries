@@ -41,7 +41,7 @@ import {
   type SpellingQuestion,
   type Store,
 } from "./list-view";
-import { textsIn } from "./texts";
+import { fill, textsIn } from "./texts";
 import { webAddressesToFollow } from "./web-addresses";
 
 interface CardConfig {
@@ -484,7 +484,7 @@ export class SmartGroceriesCard extends LitElement {
       return this._renderWaiting(
         this._switching === store.id || !to
           ? this._texts.sorting
-          : this._texts.switching_to(to.name),
+          : fill(this._texts.switching_to, { store: to.name }),
       );
     }
     if (view.can_suggest) {
@@ -576,7 +576,7 @@ export class SmartGroceriesCard extends LitElement {
   private _renderQuestion(asked: Question) {
     const { text, similar, uncheck } = asked;
     const canReplace = this._supports(CAN_UPDATE_ITEMS);
-    const question = this._texts.add_question(withNote(text, uncheck?.note));
+    const question = fill(this._texts.add_question, { item: withNote(text, uncheck?.note) });
     return html`<div class="question" role="group" aria-label=${question}>
       <div>${question}</div>
       <ul>
@@ -587,7 +587,9 @@ export class SmartGroceriesCard extends LitElement {
               canReplace
                 ? html`<ha-button
                     appearance="plain"
-                    aria-label=${this._texts.replace_item(withNote(item.summary, item.note))}
+                    aria-label=${fill(this._texts.replace_item, {
+                      item: withNote(item.summary, item.note),
+                    })}
                     @click=${() => this._answer(asked, { replace: item.uid })}
                   >
                     ${this._texts.replace}
@@ -618,7 +620,7 @@ export class SmartGroceriesCard extends LitElement {
   private _renderSpellingQuestion(view: ListView, store?: Store) {
     const asked: SpellingQuestion | undefined = view.questions?.[0];
     if (!asked || this._question) return nothing;
-    const question = this._texts.is_same(asked.item, asked.same_as);
+    const question = fill(this._texts.is_same, { item: asked.item, other: asked.same_as });
     return html`<div class="question" role="group" aria-label=${question}>
       <div>${question}</div>
       <div class="answers">
@@ -758,7 +760,7 @@ export class SmartGroceriesCard extends LitElement {
     }
     this._notify({
       id: "smart-groceries-section-added",
-      message: this._texts.section_added(name, store.name),
+      message: fill(this._texts.section_added, { section: name, store: store.name }),
       duration: 8000,
       action: { text: this._texts.undo, action: undo },
     });
@@ -777,7 +779,9 @@ export class SmartGroceriesCard extends LitElement {
         : html`${texts.ai_too}
             <a href=${ABOUT_AI} target="_blank" rel="noreferrer">${texts.read_how}</a>.`;
     }
-    return html`<p class="how-to-teach">${texts.how_to_teach(store.name)} ${ai}</p>`;
+    return html`<p class="how-to-teach">
+      ${fill(texts.how_to_teach, { store: store.name })} ${ai}
+    </p>`;
   }
 
   private _hasAiTask(): boolean {
@@ -910,7 +914,9 @@ export class SmartGroceriesCard extends LitElement {
   /** Above the item that is dragged, when letting go would leave it where it is. */
   private _renderStaysIn(item: Item, store: Store) {
     const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
-    return html`<div class="drag-label">${this._texts.stays_in(this._nameOf(section))}</div>`;
+    return html`<div class="drag-label">
+      ${fill(this._texts.stays_in, { section: this._nameOf(section) })}
+    </div>`;
   }
 
   /**
@@ -933,7 +939,7 @@ export class SmartGroceriesCard extends LitElement {
     >
       <ha-icon-button
         slot="trigger"
-        .label=${this._texts.menu_for(withNote(item.summary, item.note))}
+        .label=${fill(this._texts.menu_for, { item: withNote(item.summary, item.note) })}
         .path=${mdiDotsVertical}
       ></ha-icon-button>
       ${
@@ -963,7 +969,7 @@ export class SmartGroceriesCard extends LitElement {
       ${
         open && item.same_as
           ? html`<ha-dropdown-item data-action="unlink">
-              ${this._texts.not_same_as(item.same_as)}
+              ${fill(this._texts.not_same_as, { other: item.same_as })}
             </ha-dropdown-item>`
           : nothing
       }
@@ -1073,7 +1079,7 @@ export class SmartGroceriesCard extends LitElement {
     this._notify({
       // The next one replaces this, so that Undo is always about the last item.
       id: "smart-groceries-checked-off",
-      message: this._texts.checked_off_item(item.summary),
+      message: fill(this._texts.checked_off_item, { item: item.summary }),
       // Short, since it comes after every item checked off in the store.
       duration: 5000,
       action: {
@@ -1253,7 +1259,7 @@ export class SmartGroceriesCard extends LitElement {
       });
       if (result === "similar") this._question = { text, similar, uncheck };
       if (result === "already_there") {
-        this._notify({ message: this._texts.already_there(text) });
+        this._notify({ message: fill(this._texts.already_there, { item: text }) });
       }
       return true;
     } catch (error) {
@@ -1408,7 +1414,7 @@ export class SmartGroceriesCard extends LitElement {
       });
       this._notify({
         id: "smart-groceries-linked",
-        message: this._texts.linked(text, sameAs),
+        message: fill(this._texts.linked, { item: text, other: sameAs }),
         duration: 8000,
         action: {
           text: this._texts.undo,
@@ -1430,7 +1436,10 @@ export class SmartGroceriesCard extends LitElement {
         type: "smart_groceries/list/unlink_item",
         ...this._linkRequest(text, store),
       });
-      if (sameAs) this._notify({ message: this._texts.unlinked(text, sameAs) });
+      if (sameAs) {
+        const message = fill(this._texts.unlinked, { item: text, other: sameAs });
+        this._notify({ message });
+      }
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
@@ -1463,7 +1472,7 @@ export class SmartGroceriesCard extends LitElement {
     this._notify({
       // The next one replaces this, so that Undo is always about the last move.
       id: "smart-groceries-moved",
-      message: this._texts.moved(item.summary, section, store.name),
+      message: fill(this._texts.moved, { item: item.summary, section, store: store.name }),
       duration: 8000,
       action: { text: this._texts.undo, action: () => this._keepFocus(item, undo()) },
     });

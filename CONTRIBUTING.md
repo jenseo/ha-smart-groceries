@@ -19,20 +19,28 @@ comes from.
 
 ## Translations
 
-Smart Groceries is in English and Swedish. Another language is welcome as a
-pull request, or as an issue with the texts if you would rather not touch the
-code. A language is in four places:
+Smart Groceries is in English and Swedish. If a text is wrong or sounds odd in
+your language, open an issue or a pull request. Another language is welcome in the
+same way, also as an issue with the texts if you would rather not touch the code.
 
-- `custom_components/smart_groceries/translations/en.json`, copied to a file
-  named by the language code, such as `de.json`. It has the setup screens,
-  messages and the sections a new store starts with.
-- `custom_components/smart_groceries/common_products_data/en.json`, copied in the
-  same way. It has the names of common products: singular, plural and other
-  spellings that people use. Keep the keys before the colons in English. Capitals,
-  spaces and hyphens do not matter, so they need no spellings of their own.
-- `card/src/texts.ts`, with the card's texts. Add the language beside `sv`, and
-  to `textsIn` at the bottom.
-- `LANGUAGES` in `custom_components/smart_groceries/sections.py`.
+The texts are in JSON files, one for each language and named by its code, such as
+`de.json`. For a new language, copy `en.json` in each of these folders. Only change
+what is after the colons, and keep names in braces, such as `{item}`, as they are.
+
+- `custom_components/smart_groceries/translations` has the setup screens, messages
+  and the sections a new store starts with.
+- `custom_components/smart_groceries/common_products_data` has the names of common
+  products: singular, plural and other spellings that people use. Capitals, spaces
+  and hyphens do not matter, so they need no spellings of their own.
+- `card/src/translations` has the card's texts.
+
+Then add the language to `LANGUAGES` in `custom_components/smart_groceries/sections.py`
+and in `card/src/texts.ts`.
+
+Units, such as "bottles" and "burkar", are in `UNITS` in
+`custom_components/smart_groceries/products.py`, so that the amount in "3 burkar
+tomater" is recognised. They count in all languages at once. Put those that can also
+be the start of a product's name, as in "can opener", in `UNITS_THAT_START_NAMES`.
 
 If the alphabet has letters of its own after Z, as Swedish has å, ä and ö, add
 them to `LETTERS_AFTER_Z` in `custom_components/smart_groceries/alphabet.py`, so
