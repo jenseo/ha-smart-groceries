@@ -49,7 +49,7 @@ Sort the to-do list you already have in the order you walk through a store.
 
 - The word list has a few hundred products in each language, each with its suggested section, and its singular, plural and other common spellings. Only exact matches after cleanup count, as everywhere. Each product has a fixed key in English, so that the files are easy to translate.
 - It only counts for sections that still have their suggested name, in the language of the store and regardless of capitals. A section that was renamed can have become something else, so it gets no help, even if it was only from "Dairy" to "Dairy and eggs". Products whose suggested section the store does not have are unknown.
-- Corrections count before it, and so does what the AI has already suggested in the store. The AI is not asked about products that the word list places.
+- Corrections count before it, and so does what the AI has already suggested in the store. The AI is not asked about products that the word list places. The price is that in a store with both "Dairy" and an added "Cheese", cheese is in "Dairy" until someone moves it.
 - It is looked up when needed and never saved with the store, so it also helps stores that are already set up, and additions to it help all of them.
 - It only says which section a product is in. It never says that two spellings are the same product, so it does not count for duplicates.
 

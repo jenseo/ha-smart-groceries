@@ -213,11 +213,15 @@ def test_each_common_product_has_a_section_and_names(language: str) -> None:
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_no_name_is_used_for_two_common_products(language: str) -> None:
-    """Otherwise it would be chance which section it gets."""
-    products = defaultdict(set)
-    for product, names in names_in(language).items():
-        for name in names:
-            products[product_key(name)].add(product)
+def test_each_name_is_only_given_once(language: str) -> None:
+    """
+    Of two products with the same name, it would be chance which section counts.
 
-    assert {name: same for name, same in products.items() if len(same) > 1} == {}
+    Spellings that cleanup makes the same are not needed either.
+    """
+    names = defaultdict(list)
+    for product_names in names_in(language).values():
+        for name in product_names:
+            names[product_key(name)].append(name)
+
+    assert [same for same in names.values() if len(same) > 1] == []

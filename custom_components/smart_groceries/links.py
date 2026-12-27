@@ -35,7 +35,11 @@ def section_of(
     corrections: dict[str, str], links: dict[str, str], spelling: str
 ) -> str | None:
     """Return the section id of a product in a store, if any spelling has one."""
-    for same_product in all_spellings(links, spelling):
-        if section_id := corrections.get(same_product):
-            return section_id
-    return None
+    return first_known(corrections, all_spellings(links, spelling))
+
+
+def first_known(sections: dict[str, str], spellings: list[str]) -> str | None:
+    """Return the section of the first of these spellings that has one, if any."""
+    return next(
+        (sections[spelling] for spelling in spellings if spelling in sections), None
+    )

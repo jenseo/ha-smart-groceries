@@ -20,7 +20,7 @@ from homeassistant.util.hass_dict import HassKey
 from .alphabet import alphabetical_key
 from .common_products import common_products
 from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
-from .links import linked_product, section_of
+from .links import all_spellings, first_known, linked_product
 from .products import amount_key, product_key
 from .sections import SECTION_OTHER
 from .storage import (
@@ -137,23 +137,24 @@ def known_section(
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
     links = knowledge["links"]
+    # Found once, since going through the links for each item adds up in long lists.
+    spellings = all_spellings(links, product)
+    same_as = knowledge["suggested_spellings"].get(product)
+    suggested = all_spellings(links, linked_product(links, same_as)) if same_as else []
     if store_knowledge := knowledge["stores"].get(store.subentry_id):
         corrections = store_knowledge["corrections"]
         section_id = (
-            section_of(corrections, links, product)
-            or (
-                (same_as := knowledge["suggested_spellings"].get(product))
-                and section_of(corrections, links, linked_product(links, same_as))
-            )
-            or section_of(store_knowledge["suggestions"], links, product)
+            first_known(corrections, spellings)
+            or first_known(corrections, suggested)
+            or first_known(store_knowledge["suggestions"], spellings)
         )
         if section_id:
             return section_id
-    return _section_of_common_product(hass, store, product)
+    return _section_of_common_product(hass, store, spellings + suggested)
 
 
 def _section_of_common_product(
-    hass: HomeAssistant, store: ConfigSubentry, product: str
+    hass: HomeAssistant, store: ConfigSubentry, spellings: list[str]
 ) -> str | None:
     """
     Return the id of the suggested section of a common product, if the store has it.
@@ -161,14 +162,8 @@ def _section_of_common_product(
     Only a section that still has the suggested name counts, since one that was
     renamed can have become something else.
     """
-    common = common_products(hass, language_of(hass, store))
-    knowledge = hass.data[DATA_KNOWLEDGE]
-    links = knowledge["links"]
-    name = section_of(common, links, product) or (
-        (same_as := knowledge["suggested_spellings"].get(product))
-        and section_of(common, links, linked_product(links, same_as))
-    )
-    if not name:
+    name = first_known(common_products(hass, language_of(hass, store)), spellings)
+    if name is None:
         return None
     return next(
         (
