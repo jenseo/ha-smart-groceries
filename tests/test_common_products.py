@@ -153,6 +153,23 @@ async def test_common_products_are_in_the_language_of_the_store(
     assert await items(hass) == expected
 
 
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [("de", ["1 Tube Senf", "Brot"]), ("en", ["Brot", "1 Tube Senf"])],
+)
+async def test_units_follow_the_language_of_home_assistant(
+    hass: HomeAssistant, language: str, expected: list[str]
+) -> None:
+    """Not that of the store, since products are shared by all stores."""
+    hass.config.language = language
+    await set_up_store(hass, "Vorräte", "Brot und Backwaren", language="de")
+    await add(hass, "Brot", "1 Tube Senf")
+
+    await sort(hass, None)
+
+    assert await items(hass) == expected
+
+
 async def test_a_spelling_linked_to_a_common_product_gets_its_section(
     hass: HomeAssistant,
 ) -> None:
@@ -223,6 +240,6 @@ def test_each_name_is_only_given_once(language: str) -> None:
     names = defaultdict(list)
     for product_names in names_in(language).values():
         for name in product_names:
-            names[product_key(name)].append(name)
+            names[product_key(name, language)].append(name)
 
     assert [same for same in names.values() if len(same) > 1] == []

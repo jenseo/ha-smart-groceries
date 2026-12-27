@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from functools import lru_cache
+from typing import NamedTuple
 
 HYPHENS = "-\N{HYPHEN}\N{NON-BREAKING HYPHEN}\N{EN DASH}"
 
@@ -43,13 +44,23 @@ UNITS = (
 )
 
 # Before a product these need an "of", since they can also be the start of its name:
-# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate. "EL" is German
-# for tablespoon, but "El Paso" is a brand. "Stangen" is German for sticks, but
-# "Stangen Sellerie" is celery, while "Sellerie" is mostly celeriac.
+# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate, but starts
+# "back bacon". "EL" is German for tablespoon, but "El Paso" is a brand. "Stangen" is
+# German for sticks, but "Stangen Sellerie" is celery, while "Sellerie" is mostly
+# celeriac.
 UNITS_THAT_START_NAMES = (
     *("back", "bag", "bottle", "box", "can", "carton", "cup", "jar", "loaf"),
     *("pack", "roll", "tin", "tube", "el", "stange", "stangen"),
 )
+
+UNITS_IN_ONE_LANGUAGE = {
+    "de": ("box", "el", "pack", "tube"),
+    "sv": ("back",),
+}
+"""
+Those of the above that need no "of" when Home Assistant is in this language, since
+they only start names in others: "1 Tube Senf" in German, but "1 tube socks".
+"""
 
 _NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?: 000)+|\d+(?:[.,]\d+)?)"
 _TIMES = "[x\N{MULTIPLICATION SIGN}]"
@@ -70,20 +81,37 @@ def _one_or_two(amount: str) -> str:
     return rf"{amount}(?: {amount})?"
 
 
-_UNIT = rf"(?:{'|'.join(UNITS)})\.?"
-_NAME_UNIT = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
-_UNIT_FIRST = rf"(?:{_UNIT}(?: of)?|{_NAME_UNIT} of)"
-_UNIT_LAST = rf"(?:{_UNIT}|{_NAME_UNIT})"
+class _Patterns(NamedTuple):
+    """Where an amount can be in an item."""
 
-_FIRST = _one_or_two(rf"(?:{_clear_amount(_UNIT_FIRST)}|{_NUMBER})")
-_LAST = _one_or_two(_clear_amount(_UNIT_LAST))
-_ONLY = _one_or_two(rf"(?:{_clear_amount(_UNIT_LAST)}|{_NUMBER})")
+    only: re.Pattern[str]
+    first: re.Pattern[str]
+    last: re.Pattern[str]
 
-ONLY_AMOUNT = re.compile(_ONLY)
-# In "3 % milk", the number is not an amount.
-AMOUNT_FIRST = re.compile(rf"(?P<amount>{_FIRST}) (?!%)(?P<product>.+)")
-# A number alone can be part of the name here, as in "omega 3".
-AMOUNT_LAST = re.compile(rf"(?P<product>.+?) (?P<amount>{_LAST})")
+
+def _patterns_with(units_in_language: tuple[str, ...]) -> _Patterns:
+    """Return the patterns with the units that only count in one language."""
+    unit = rf"(?:{'|'.join(UNITS + units_in_language)})\.?"
+    name_unit = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
+    unit_first = rf"(?:{unit}(?: of)?|{name_unit} of)"
+    unit_last = rf"(?:{unit}|{name_unit})"
+
+    first = _one_or_two(rf"(?:{_clear_amount(unit_first)}|{_NUMBER})")
+    last = _one_or_two(_clear_amount(unit_last))
+    only = _one_or_two(rf"(?:{_clear_amount(unit_last)}|{_NUMBER})")
+    return _Patterns(
+        only=re.compile(only),
+        # In "3 % milk", the number is not an amount.
+        first=re.compile(rf"(?P<amount>{first}) (?!%)(?P<product>.+)"),
+        # A number alone can be part of the name here, as in "omega 3".
+        last=re.compile(rf"(?P<product>.+?) (?P<amount>{last})"),
+    )
+
+
+_SHARED_PATTERNS = _patterns_with(())
+_PATTERNS = {
+    language: _patterns_with(units) for language, units in UNITS_IN_ONE_LANGUAGE.items()
+}
 
 _SEPARATOR = rf"[ {re.escape(HYPHENS)}]"
 SEPARATORS_IN_NUMBERS = re.compile(rf"(?<=\d){_SEPARATOR}+(?=\d)")
@@ -102,15 +130,16 @@ IGNORED_ACCENTS = re.compile(
 
 # Lists are read again at each change, mostly with the same items.
 @lru_cache(maxsize=4096)
-def product_key(item: str) -> str:
+def product_key(item: str, language: str) -> str:
     """
     Return a key that is the same for all forms of a product.
 
     It is only for comparing and sorting, and is never shown. Spellings that merely
-    look alike have different keys.
+    look alike have different keys. The language is that of Home Assistant, since
+    products are shared by all lists, stores and people.
     """
     text = _cleaned(item)
-    product, _ = _split(text)
+    product, _ = _split(text, language)
     # Between numbers something has to be left, since "1-2" is not "12".
     product = SEPARATORS_IN_NUMBERS.sub(" ", product)
     # An item with nothing but stray characters is left as it is.
@@ -118,13 +147,13 @@ def product_key(item: str) -> str:
 
 
 @lru_cache(maxsize=4096)
-def amount_key(item: str) -> tuple[str, ...]:
+def amount_key(item: str, language: str) -> tuple[str, ...]:
     """
     Return a key that is the same for all forms of an amount, empty if there is none.
 
     Units are compared as they are written, so "1 l" and "10 dl" are different.
     """
-    _, amounts = _split(_cleaned(item))
+    _, amounts = _split(_cleaned(item), language)
     key: list[str] = []
     for amount in amounts:
         parts = [
@@ -158,14 +187,15 @@ def without_ignored_accents(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
-def _split(text: str) -> tuple[str, list[str]]:
+def _split(text: str, language: str) -> tuple[str, list[str]]:
     """Return the product and the clear amounts, unless there is only an amount."""
     words = text.replace("?", " ").split()
     # A hyphen on its own is stray. Others matter for what is an amount: "3-grain".
     product = " ".join(word for word in words if word.strip(HYPHENS))
     amounts = []
-    for pattern in (AMOUNT_FIRST, AMOUNT_LAST):
-        if ONLY_AMOUNT.fullmatch(product):
+    patterns = _PATTERNS.get(language, _SHARED_PATTERNS)
+    for pattern in (patterns.first, patterns.last):
+        if patterns.only.fullmatch(product):
             break
         if match := pattern.fullmatch(product):
             product = match["product"]

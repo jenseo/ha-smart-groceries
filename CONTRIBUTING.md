@@ -42,6 +42,9 @@ Units, such as "bottles" and "burkar", are in `UNITS` in
 `custom_components/smart_groceries/products.py`, so that the amount in "3 burkar
 tomater" is recognised. They count in all languages at once. Put those that can also
 be the start of a product's name, as in "can opener", in `UNITS_THAT_START_NAMES`.
+If they only start names in other languages, as "tube" does in "tube socks" but not in
+German, also add them to `UNITS_IN_ONE_LANGUAGE`. They then count when Home Assistant
+is in your language.
 
 Add example items in your language to `tests/test_products.py`: some with an amount,
 such as "3 burkar tomater", and some that only look like it, such as "1 can opener".

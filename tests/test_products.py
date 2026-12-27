@@ -33,7 +33,7 @@ def test_form_does_not_matter(item: str, product: str) -> None:
     Acute, grave and circumflex accents are mostly in loan words, where people mix
     them up.
     """
-    assert product_key(item) == product_key(product)
+    assert product_key(item, "en") == product_key(product, "en")
 
 
 @pytest.mark.parametrize(
@@ -55,7 +55,7 @@ def test_form_does_not_matter(item: str, product: str) -> None:
 )
 def test_similar_spellings_are_different_products(item: str, other: str) -> None:
     """Looking alike is never enough, and letters of their own are not accents."""
-    assert product_key(item) != product_key(other)
+    assert product_key(item, "en") != product_key(other, "en")
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ def test_similar_spellings_are_different_products(item: str, other: str) -> None
 )
 def test_typical_items(item: str, product: str) -> None:
     """The difference between an amount and a number in a name."""
-    assert product_key(item) == product_key(product)
+    assert product_key(item, "en") == product_key(product, "en")
 
 
 @pytest.mark.parametrize(
@@ -170,7 +170,7 @@ def test_typical_items(item: str, product: str) -> None:
 )
 def test_clear_amounts_are_ignored(item: str, product: str) -> None:
     """A separate number is an amount first, and last if it has a unit or an "x"."""
-    assert product_key(item) == product_key(product)
+    assert product_key(item, "en") == product_key(product, "en")
 
 
 @pytest.mark.parametrize(
@@ -200,7 +200,7 @@ def test_clear_amounts_are_ignored(item: str, product: str) -> None:
 )
 def test_other_numbers_are_kept(item: str, other: str) -> None:
     """Numbers inside names, and items that are only an amount, are left alone."""
-    assert product_key(item) != product_key(other)
+    assert product_key(item, "en") != product_key(other, "en")
 
 
 @pytest.mark.parametrize(
@@ -228,7 +228,7 @@ def test_other_numbers_are_kept(item: str, other: str) -> None:
 )
 def test_form_of_an_amount_does_not_matter(item: str, other: str) -> None:
     """The same amount can be first or last, and written in different ways."""
-    assert amount_key(item) == amount_key(other)
+    assert amount_key(item, "en") == amount_key(other, "en")
 
 
 @pytest.mark.parametrize(
@@ -249,4 +249,37 @@ def test_form_of_an_amount_does_not_matter(item: str, other: str) -> None:
 )
 def test_different_amounts(item: str, other: str) -> None:
     """When in doubt amounts are different, so that nothing is left out."""
-    assert amount_key(item) != amount_key(other)
+    assert amount_key(item, "en") != amount_key(other, "en")
+
+
+@pytest.mark.parametrize(
+    ("language", "item", "product"),
+    [
+        ("de", "1 Tube Senf", "Senf"),
+        ("de", "1 Pack Butter", "Butter"),
+        ("de", "2 Box Erdbeeren", "Erdbeeren"),
+        ("de", "2 EL Zucker", "Zucker"),
+        ("de", "2 Dosen Tomaten", "Tomaten"),
+        ("de", "1 can opener", "can opener"),
+        ("sv", "1 back läsk", "läsk"),
+        ("sv", "1 can opener", "can opener"),
+        ("sv", "1 tube socks", "tube socks"),
+        ("en", "1 tube socks", "tube socks"),
+        ("en", "2 pack choi", "pack choi"),
+        ("en", "2 back bacon", "back bacon"),
+        # There is no translation, so only what all languages share counts.
+        ("cy", "1 tube socks", "tube socks"),
+        ("cy", "2 cans of tomatoes", "tomatoes"),
+    ],
+)
+def test_some_units_only_count_in_one_language(
+    language: str, item: str, product: str
+) -> None:
+    """In others they can be the start of a product's name."""
+    assert product_key(item, language) == product_key(product, language)
+
+
+def test_an_amount_with_a_unit_of_one_language() -> None:
+    """The amount is not lost, so that nothing with another amount is removed."""
+    assert amount_key("1 Tube Senf", "de") == amount_key("Senf 1 Tube", "de")
+    assert amount_key("1 Tube Senf", "de") != amount_key("Senf", "de")

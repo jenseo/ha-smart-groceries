@@ -49,8 +49,8 @@ from .lists import (
     kind_of,
     list_id,
     note_of,
+    spelling_of,
 )
-from .products import product_key
 from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
 from .storage import (
     DATA_KNOWLEDGE,
@@ -188,8 +188,8 @@ async def async_add_item(  # noqa: PLR0913
         checked_off = find_checked_off(hass, entity, text, uncheck)
         if checked_off and checked_off.uid == uncheck:
             note = note_of(checked_off)
-        kind = kind_of(text, note)
-        if any(kind_of(item.summary, note_of(item)) == kind for item in similar):
+        kind = kind_of(hass, text, note)
+        if any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar):
             # Such as a checked-off item of it that the user unchecked.
             await _async_use_for_shopping(hass, entity)
             return ALREADY_THERE, similar
@@ -292,7 +292,7 @@ async def _async_correct_section(call: ServiceCall) -> None:
                 "sections": ", ".join([*sections, other]),
             },
         )
-    product = product_key(call.data[ATTR_PRODUCT])
+    product = spelling_of(hass, call.data[ATTR_PRODUCT])
     await async_remember_correction(hass, store.subentry_id, product, section_id)
 
 
@@ -308,8 +308,8 @@ async def _async_unlink_spelling(call: ServiceCall) -> None:
 
 async def async_link(hass: HomeAssistant, spelling: str, product: str) -> None:
     """Remember that a spelling means a product, unless it leads back to it."""
-    spelling_key = product_key(spelling)
-    meant_key = product_key(product)
+    spelling_key = spelling_of(hass, spelling)
+    meant_key = spelling_of(hass, product)
     if is_circular(hass.data[DATA_KNOWLEDGE]["links"], spelling_key, meant_key):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -321,7 +321,7 @@ async def async_link(hass: HomeAssistant, spelling: str, product: str) -> None:
 
 async def async_unlink(hass: HomeAssistant, spelling: str) -> None:
     """Make a spelling a product of its own again, or explain that it already is."""
-    if not await async_forget_link(hass, product_key(spelling)):
+    if not await async_forget_link(hass, spelling_of(hass, spelling)):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="not_linked",
