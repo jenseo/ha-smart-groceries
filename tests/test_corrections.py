@@ -58,7 +58,13 @@ async def test_a_new_correction_replaces_the_earlier_one(hass: HomeAssistant) ->
 @pytest.mark.usefixtures("stores")
 @pytest.mark.parametrize(
     ("language", "other"),
-    [("en", "Other"), ("sv", "Övrigt"), ("en", "Övrigt"), ("sv", "Other")],
+    [
+        ("en", "Other"),
+        ("sv", "Övrigt"),
+        ("en", "Övrigt"),
+        ("sv", "Other"),
+        ("de", "Sonstiges"),
+    ],
 )
 async def test_other_can_be_chosen(
     hass: HomeAssistant, language: str, other: str

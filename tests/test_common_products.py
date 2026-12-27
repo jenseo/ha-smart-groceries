@@ -136,6 +136,7 @@ async def test_capitals_in_the_name_of_a_section_do_not_matter(
     ("language", "sections", "expected"),
     [
         ("sv", ("Mejeri", "Bröd"), ["mjölk", "rågbröd", "bread", "milk"]),
+        ("de", ("Brot und Backwaren", "Milchprodukte"), ["Roggenbrot", "Milch"]),
         # There is no translation, so the suggested sections are in English too.
         ("cy", ("Dairy", "Bread"), ["milk", "bread", "mjölk", "rågbröd"]),
     ],
@@ -145,7 +146,7 @@ async def test_common_products_are_in_the_language_of_the_store(
 ) -> None:
     """The same language as its suggested sections."""
     await set_up_store(hass, *sections, language=language)
-    await add(hass, "bread", "milk", "rågbröd", "mjölk")
+    await add(hass, *reversed(expected))
 
     await sort(hass, None)
 

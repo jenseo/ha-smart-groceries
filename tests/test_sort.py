@@ -123,6 +123,7 @@ async def test_capitals_do_not_affect_the_order(hass: HomeAssistant) -> None:
     [
         ("sv", ["crème fraiche", "curry", "zucchini", "Ål", "ägg", "öl"]),
         ("en", ["ägg", "Ål", "crème fraiche", "curry", "öl", "zucchini"]),
+        ("de", ["ägg", "Ål", "crème fraiche", "curry", "öl", "zucchini"]),
     ],
 )
 async def test_accented_letters_follow_the_language(
