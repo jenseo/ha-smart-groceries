@@ -19,7 +19,7 @@ async def test_a_linked_spelling_is_sorted_as_the_product_in_every_store(
     hass: HomeAssistant,
 ) -> None:
     """It does not matter how they are written, and the list keeps the user's text."""
-    await correct(hass, "tomato", "Fruit and vegetables", store="Corner Shop")
+    await correct(hass, "tomato", "Fruit and greens", store="Corner Shop")
     await correct(hass, "tomato", "Stalls", store="Market")
     await add(hass, "bread", "candles", "Tomatoes 2 kg", "tomato")
 
@@ -47,8 +47,8 @@ async def test_the_section_of_the_product_linked_to_counts(
     hass: HomeAssistant,
 ) -> None:
     """Also when the other spelling was given its section later."""
-    await correct(hass, "tomato", "Fruit and vegetables")
-    await correct(hass, "tomatoes", "Dairy")
+    await correct(hass, "tomato", "Fruit and greens")
+    await correct(hass, "tomatoes", "Dairy and eggs")
     await add(hass, "bread", "tomatoes", "tomato")
 
     await link(hass, "tomatoes", "tomato")
@@ -62,7 +62,7 @@ async def test_a_section_only_the_linked_spelling_had_is_used_for_both(
     hass: HomeAssistant,
 ) -> None:
     """What was learned is not lost by linking."""
-    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await correct(hass, "tomatoes", "Fruit and greens")
     await add(hass, "bread", "tomatoes", "tomato")
 
     await link(hass, "tomatoes", "tomato")
@@ -85,8 +85,8 @@ async def test_a_new_link_does_not_move_the_product_linked_to(
     hass: HomeAssistant, links: list[tuple[str, str]]
 ) -> None:
     """Also when the product only has a section through an earlier link."""
-    await correct(hass, "tomatos", "Fruit and vegetables")
-    await correct(hass, "love apple", "Dairy")
+    await correct(hass, "tomatos", "Fruit and greens")
+    await correct(hass, "love apple", "Dairy and eggs")
     await add(hass, "bread", "love apple", "tomatos", "tomato")
     for spelling, product in links:
         await link(hass, spelling, product)
@@ -103,12 +103,12 @@ async def test_a_correction_with_either_spelling_applies_to_both(
     hass: HomeAssistant, corrected: str
 ) -> None:
     """It replaces what either of them had before."""
-    await correct(hass, "tomatoes", "Dairy")
-    await correct(hass, "tomato", "Dairy")
+    await correct(hass, "tomatoes", "Dairy and eggs")
+    await correct(hass, "tomato", "Dairy and eggs")
     await link(hass, "tomatoes", "tomato")
     await add(hass, "bread", "tomatoes", "tomato")
 
-    await correct(hass, corrected, "Fruit and vegetables")
+    await correct(hass, corrected, "Fruit and greens")
     await sort(hass)
 
     assert await items(hass) == ["tomatoes", "tomato", "bread"]
@@ -126,8 +126,8 @@ async def test_a_spelling_can_be_linked_to_a_linked_spelling(
     hass: HomeAssistant, links: list[tuple[str, str]]
 ) -> None:
     """All of them are the same product, whichever link was made first."""
-    await correct(hass, "tomato", "Fruit and vegetables")
-    await correct(hass, "tomatoes", "Dairy")
+    await correct(hass, "tomato", "Fruit and greens")
+    await correct(hass, "tomatoes", "Dairy and eggs")
     await add(hass, "bread", "tomatos", "tomatoes", "tomato")
 
     for spelling, product in links:
@@ -166,7 +166,7 @@ async def test_links_cannot_go_in_a_circle(
     await link(hass, "tomatos", "tomatoes")
     await link(hass, "tomatoes", "tomato")
     await add(hass, "bread", "tomatos", "tomato")
-    await correct(hass, "tomato", "Fruit and vegetables")
+    await correct(hass, "tomato", "Fruit and greens")
 
     with pytest.raises(ServiceValidationError) as error:
         await link(hass, spelling, product)
@@ -179,8 +179,8 @@ async def test_links_cannot_go_in_a_circle(
 @pytest.mark.usefixtures("stores")
 async def test_undoing_a_link_makes_two_products_again(hass: HomeAssistant) -> None:
     """Each gets back the section it had, also if the link hid it."""
-    await correct(hass, "cream", "Dairy")
-    await correct(hass, "ice cream", "Fruit and vegetables")
+    await correct(hass, "cream", "Dairy and eggs")
+    await correct(hass, "ice cream", "Fruit and greens")
     await add(hass, "cream", "bread", "ice cream")
     await link(hass, "ice cream", "cream")
 
@@ -196,7 +196,7 @@ async def test_undoing_a_link_makes_two_products_again(hass: HomeAssistant) -> N
 @pytest.mark.usefixtures("stores")
 async def test_undoing_a_link_takes_back_a_shared_section(hass: HomeAssistant) -> None:
     """A product without a section of its own only had one through the link."""
-    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await correct(hass, "tomatoes", "Fruit and greens")
     await add(hass, "tomato", "bread", "tomatoes")
     await link(hass, "tomatoes", "tomato")
 
@@ -214,7 +214,7 @@ async def test_both_keep_a_correction_made_while_linked(
     """It applied to both when it was made."""
     await add(hass, "bread", "tomato", "tomatoes")
     await link(hass, "tomatoes", "tomato")
-    await correct(hass, corrected, "Fruit and vegetables")
+    await correct(hass, corrected, "Fruit and greens")
 
     await unlink(hass, "tomatoes")
     await sort(hass)
@@ -225,13 +225,13 @@ async def test_both_keep_a_correction_made_while_linked(
 @pytest.mark.usefixtures("stores")
 async def test_only_the_link_of_the_spelling_is_undone(hass: HomeAssistant) -> None:
     """Spellings linked to it stay with it."""
-    await correct(hass, "tomato", "Fruit and vegetables")
+    await correct(hass, "tomato", "Fruit and greens")
     await link(hass, "tomatos", "tomatoes")
     await link(hass, "tomatoes", "tomato")
     await add(hass, "tomatos", "tomatoes", "bread", "tomato")
 
     await unlink(hass, "tomatoes")
-    await correct(hass, "tomatoes", "Dairy")
+    await correct(hass, "tomatoes", "Dairy and eggs")
     await sort(hass)
 
     assert await items(hass) == ["tomato", "bread", "tomatos", "tomatoes"]
@@ -290,13 +290,15 @@ async def test_linked_products_in_a_removed_section_go_to_other(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:
     """A section that the link hid does not suddenly count."""
-    await correct(hass, "tomato", "Dairy")
-    await correct(hass, "tomatoes", "Fruit and vegetables")
+    await correct(hass, "tomato", "Dairy and eggs")
+    await correct(hass, "tomatoes", "Fruit and greens")
     await link(hass, "tomatoes", "tomato")
     await add(hass, "tomatoes", "tomato", "bread")
     store = stores.subentries["corner-shop"]
     remaining = [
-        section for section in store.data["sections"] if section["name"] != "Dairy"
+        section
+        for section in store.data["sections"]
+        if section["name"] != "Dairy and eggs"
     ]
 
     hass.config_entries.async_update_subentry(
@@ -337,7 +339,7 @@ async def test_links_between_spellings_that_are_now_the_same_are_dropped(
     await restart(hass, stores)
     await add(hass, "candles", "crème", "milk")
 
-    await correct(hass, "creme", "Dairy")
+    await correct(hass, "creme", "Dairy and eggs")
     await sort(hass)
 
     assert await items(hass) == ["crème", "milk", "candles"]

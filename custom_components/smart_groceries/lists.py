@@ -13,11 +13,12 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.components.todo.const import DATA_COMPONENT
-from homeassistant.const import CONF_ID
+from homeassistant.const import CONF_ID, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util.hass_dict import HassKey
 
 from .alphabet import alphabetical_key
+from .common_products import common_products
 from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import linked_product, section_of
 from .products import amount_key, product_key
@@ -131,21 +132,51 @@ def known_section(
     Return the section id known for a product in a store, which can be "Other".
 
     Corrections of any spelling count before those of the product the AI said it is a
-    spelling of, and those before what the AI suggested for any spelling.
+    spelling of, and those before what the AI suggested for any spelling. Common
+    products count last.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
-    store_knowledge = knowledge["stores"].get(store.subentry_id)
-    if store_knowledge is None:
-        return None
     links = knowledge["links"]
-    corrections = store_knowledge["corrections"]
-    return (
-        section_of(corrections, links, product)
-        or (
-            (same_as := knowledge["suggested_spellings"].get(product))
-            and section_of(corrections, links, linked_product(links, same_as))
+    if store_knowledge := knowledge["stores"].get(store.subentry_id):
+        corrections = store_knowledge["corrections"]
+        section_id = (
+            section_of(corrections, links, product)
+            or (
+                (same_as := knowledge["suggested_spellings"].get(product))
+                and section_of(corrections, links, linked_product(links, same_as))
+            )
+            or section_of(store_knowledge["suggestions"], links, product)
         )
-        or section_of(store_knowledge["suggestions"], links, product)
+        if section_id:
+            return section_id
+    return _section_of_common_product(hass, store, product)
+
+
+def _section_of_common_product(
+    hass: HomeAssistant, store: ConfigSubentry, product: str
+) -> str | None:
+    """
+    Return the id of the suggested section of a common product, if the store has it.
+
+    Only a section that still has the suggested name counts, since one that was
+    renamed can have become something else.
+    """
+    common = common_products(hass, language_of(hass, store))
+    knowledge = hass.data[DATA_KNOWLEDGE]
+    links = knowledge["links"]
+    name = section_of(common, links, product) or (
+        (same_as := knowledge["suggested_spellings"].get(product))
+        and section_of(common, links, linked_product(links, same_as))
+    )
+    if not name:
+        return None
+    return next(
+        (
+            section[CONF_ID]
+            for section in store.data[CONF_SECTIONS]
+            if section[CONF_NAME].casefold() == name
+        ),
+        None,
     )
 
 

@@ -6,7 +6,8 @@ Sort the to-do list you already have in the order you walk through a store.
 
 - **Works with existing lists.** We never create our own list or copy items. Removing the integration leaves the list intact.
 - **Only sorting and what supports it.** No prices, offers or store lookups.
-- **AI is optional** and goes through Home Assistant's AI Task, so any provider works. Without one, sections are learned from the user's corrections.
+- **AI is optional** and goes through Home Assistant's AI Task, so any provider works. Without one, sections are learned from the user's corrections, and common products are known from the start.
+- **Common products are known from the start,** from a word list for each language that is installed with the integration. Nothing is asked for over the network.
 - **The AI is only asked when the user asks for it,** with a button in the card or an action, so that nobody pays for calls they did not choose. The AI Task is chosen in Smart Groceries' options, and none is chosen at first.
 - **The AI only picks a section from the store's own list.** It never edits, adds or removes items. Anything unknown goes last, under "Other". If the AI fails, the list is left untouched.
 - **Corrections always beat the AI.** They are remembered per store and survive restarts and renamed sections. AI answers are remembered too, so each item is normally only asked about once per store.
@@ -27,7 +28,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - "Other" cannot be renamed, so the card shows it in the language of each person.
 - Two stores cannot have the same name.
 - Stores are set up in the setup screens, by administrators. Sections can also be [added and reordered from the card](adr/0002-sections-are-added-and-reordered-in-the-card.md), by anyone who may change the list shown, since that is where a missing or misplaced section is noticed. Their names follow the same rules as in the setup screens: not empty, not repeated, and not "Other" in any language. Removing and renaming sections stay in the setup screens. If both change a store at once, the last save wins.
-- Removing a section forgets its corrections, so its products go to "Other". Removing a store forgets all its corrections.
+- Removing a section forgets its corrections, so its products go to "Other", or to where the word list for common products places them. Removing a store forgets all its corrections.
 
 **Sorting**
 
@@ -44,9 +45,17 @@ Sort the to-do list you already have in the order you walk through a store.
 - After undoing a link, each spelling has the sections it had before, except where a section was chosen while they were linked. Both keep that one. Removing the section they share forgets the sections of both in that store.
 - A correction to "Other" is remembered like any other, so AI is not asked about it.
 
+**Common products**
+
+- The word list has a few hundred products in each language, each with its suggested section, and its singular, plural and other common spellings. Only exact matches after cleanup count, as everywhere. Each product has a fixed key in English, so that the files are easy to translate.
+- It only counts for sections that still have their suggested name, in the language of the store and regardless of capitals. A section that was renamed can have become something else, so it gets no help, even if it was only from "Dairy" to "Dairy and eggs". Products whose suggested section the store does not have are unknown.
+- Corrections count before it, and so does what the AI has already suggested in the store. The AI is not asked about products that the word list places.
+- It is looked up when needed and never saved with the store, so it also helps stores that are already set up, and additions to it help all of them.
+- It only says which section a product is in. It never says that two spellings are the same product, so it does not count for duplicates.
+
 **Suggestions**
 
-- The AI is asked about products left to buy that the store knows nothing about: no correction and no suggestion for any spelling. At most 50 at a time.
+- The AI is asked about products left to buy that the store knows nothing about: no correction, no suggestion and no common product for any spelling. At most 50 at a time.
 - It is told the store's name, its sections and "Other" in the store's language, and the text of the first item of each product. Notes are never sent, since they can be personal. It can only answer with one of those sections.
 - An answer of "Other" is remembered like any other, so the product is not asked about again in that store. Answers that are missing or not a section of the store count as "Other".
 - Corrections of any spelling count before suggestions of any spelling.
@@ -145,8 +154,9 @@ Everything up to step 6 works without AI.
 8. One product once: checked-off items as history, and duplicate cleanup (done)
 9. Checked-off items by section in the card (done)
 10. Link spellings in the card (done)
-11. Optional: choose the store from the zone you are in
+11. Know common products from the start (done)
+12. Optional: choose the store from the zone you are in
 
-Later ideas: frequently bought items, a built-in word list for common groceries, and sorting when items are added by voice.
+Later ideas: frequently bought items, and sorting when items are added by voice.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.

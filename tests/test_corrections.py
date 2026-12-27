@@ -23,7 +23,7 @@ async def test_a_product_is_sorted_into_the_chosen_section(
     """It does not matter how the product is written, here or on the list."""
     await add(hass, "candles", "Oatmilk 1 l", "oat milk", "bread")
 
-    await correct(hass, product, "Dairy")
+    await correct(hass, product, "Dairy and eggs")
     await sort(hass)
 
     assert await items(hass) == ["bread", "Oatmilk 1 l", "oat milk", "candles"]
@@ -33,7 +33,7 @@ async def test_a_product_is_sorted_into_the_chosen_section(
 async def test_a_correction_only_applies_to_its_store(hass: HomeAssistant) -> None:
     """Stores keep the same product in different places."""
     await add(hass, "apples", "candles", "oat milk")
-    await correct(hass, "oat milk", "Dairy", store="Corner Shop")
+    await correct(hass, "oat milk", "Dairy and eggs", store="Corner Shop")
 
     await correct(hass, "oat milk", "Stalls", store="Market")
 
@@ -47,9 +47,9 @@ async def test_a_correction_only_applies_to_its_store(hass: HomeAssistant) -> No
 async def test_a_new_correction_replaces_the_earlier_one(hass: HomeAssistant) -> None:
     """The user can change their mind, also by writing the product differently."""
     await add(hass, "apples", "bread", "oat milk")
-    await correct(hass, "oat milk", "Dairy")
+    await correct(hass, "oat milk", "Dairy and eggs")
 
-    await correct(hass, "Oat-milk 1 l", "Fruit and vegetables")
+    await correct(hass, "Oat-milk 1 l", "Fruit and greens")
     await sort(hass)
 
     assert await items(hass) == ["apples", "oat milk", "bread"]
@@ -66,7 +66,7 @@ async def test_other_can_be_chosen(
     """It is in no store's own sections, but every store ends with it."""
     hass.config.language = language
     await add(hass, "apples", "oat milk", "bread")
-    await correct(hass, "oat milk", "Fruit and vegetables")
+    await correct(hass, "oat milk", "Fruit and greens")
 
     await correct(hass, "oat milk", other)
     await sort(hass)
@@ -79,7 +79,7 @@ async def test_corrections_survive_a_restart(
 ) -> None:
     """They are saved right away."""
     await add(hass, "candles", "oat milk", "bread")
-    await correct(hass, "oat milk", "Dairy")
+    await correct(hass, "oat milk", "Dairy and eggs")
 
     await restart(hass, stores)
     await sort(hass)
@@ -103,14 +103,14 @@ async def test_a_correction_to_other_is_remembered(
 
     await correct(hass, "candles", "Other")
     await restart(hass, stores)
-    await correct(hass, "oat milk", "Dairy")
+    await correct(hass, "oat milk", "Dairy and eggs")
     assert saved_section() == "other"
 
     hass.config_entries.async_update_subentry(
         stores, stores.subentries["corner-shop"], title="Village Shop"
     )
     await hass.async_block_till_done()
-    await correct(hass, "soap", "Dairy", store="Village Shop")
+    await correct(hass, "soap", "Dairy and eggs", store="Village Shop")
     assert saved_section() == "other"
 
 
@@ -118,15 +118,20 @@ async def test_a_correction_to_other_is_remembered(
 @pytest.mark.parametrize(
     ("language", "section", "store", "expected"),
     [
-        ("en", "Dairy", "Corner Shpo", "There is no store named Corner Shpo."),
-        ("sv", "Dairy", "Corner Shpo", "Det finns ingen butik som heter Corner Shpo."),
+        ("en", "Dairy and eggs", "Corner Shpo", "There is no store named Corner Shpo."),
+        (
+            "sv",
+            "Dairy and eggs",
+            "Corner Shpo",
+            "Det finns ingen butik som heter Corner Shpo.",
+        ),
         (
             "en",
             "Diary",
             "Corner Shop",
             (
                 "Corner Shop has no section named Diary. "
-                "Choose one of these: Fruit and vegetables, Bakery, Dairy, Other."
+                "Choose one of these: Fruit and greens, Bakery, Dairy and eggs, Other."
             ),
         ),
         (
@@ -135,7 +140,7 @@ async def test_a_correction_to_other_is_remembered(
             "Corner Shop",
             (
                 "Corner Shop har ingen avdelning som heter Mejeri. "
-                "Välj någon av dessa: Fruit and vegetables, Bakery, Dairy, Övrigt."
+                "Välj någon av dessa: Fruit and greens, Bakery, Dairy and eggs, Övrigt."
             ),
         ),
     ],
@@ -156,7 +161,7 @@ async def test_unknown_store_or_section_is_explained(
 async def test_a_product_is_needed(hass: HomeAssistant) -> None:
     """A template can turn out empty, and then there is nothing to remember."""
     with pytest.raises(probatio.Invalid):
-        await correct(hass, " ", "Dairy")
+        await correct(hass, " ", "Dairy and eggs")
 
 
 async def test_corrections_saved_with_accents_are_still_found(

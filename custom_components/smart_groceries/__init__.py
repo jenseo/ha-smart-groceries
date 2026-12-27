@@ -6,6 +6,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .card_connection import async_setup_card_connection
 from .card_files import async_setup_card_files
+from .common_products import async_load_common_products
 from .const import DOMAIN
 from .duplicates import async_follow_shopping_lists
 from .services import async_setup_services
@@ -28,6 +29,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     """Set up what all lists share."""
     hass.data[DATA_KNOWLEDGE] = await async_load_knowledge(hass)
+    await async_load_common_products(hass)
     async_setup_services(hass)
     async_setup_card_connection(hass)
     await async_setup_card_files(hass)

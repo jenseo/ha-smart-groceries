@@ -118,7 +118,7 @@ async def test_a_new_store_can_be_used_right_away(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert saved_stores(entry) == {"Corner Shop": ["Dairy", "Bakery", "Frozen"]}
     await sort(hass, store="Corner Shop")
-    assert await items(hass) == ["apples", "milk"]
+    assert await items(hass) == ["milk", "apples"]
 
 
 @pytest.mark.parametrize(
@@ -266,7 +266,7 @@ async def test_renaming_keeps_what_is_known(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     assert saved_stores(stores) == {
-        "Village Shop": ["Fruit and vegetables", "Bread", "Milk and cheese"],
+        "Village Shop": ["Fruit and greens", "Bread", "Milk and cheese"],
         "Market": ["Stalls"],
     }
     await sort(hass, store="Village Shop")
@@ -310,9 +310,9 @@ async def test_a_removed_section_is_forgotten(
     await save(hass, screen, "Corner Shop", [{"name": produce["name"]}, bakery, dairy])
 
     assert saved_stores(stores)["Corner Shop"] == [
-        "Fruit and vegetables",
+        "Fruit and greens",
         "Bakery",
-        "Dairy",
+        "Dairy and eggs",
     ]
     await sort(hass)
     assert await items(hass) == ["bread", "milk", "apples"]
@@ -346,7 +346,7 @@ async def test_a_removed_store_is_forgotten(
 
     assert hass_storage[DOMAIN]["data"]["stores"] == {}
     await submit(
-        hass, await open_add_store(hass, stores), "Corner Shop", "Dairy", "Bakery"
+        hass, await open_add_store(hass, stores), "Corner Shop", "Fridge", "Bakery"
     )
     await sort(hass)
     assert await items(hass) == ["apples", "bread", "milk"]
@@ -382,7 +382,7 @@ async def test_removing_smart_groceries_forgets_all_stores(
         (" ", "Produce", {"name": "store_name_empty"}),
         ("market", "Produce", {"name": "store_name_in_use"}),
         ("Corner Shop", " ", {"sections": "section_name_empty"}),
-        ("Corner Shop", "dairy", {"sections": "section_name_repeated"}),
+        ("Corner Shop", "dairy and eggs", {"sections": "section_name_repeated"}),
         ("Corner Shop", "Other", {"sections": "section_name_other"}),
     ],
 )
@@ -542,16 +542,23 @@ async def test_a_new_store_can_start_from_the_sections_of_another(
 
     assert screen["step_id"] == "user"
     rows = filled_in(screen)["sections"]
-    assert [row["name"] for row in rows] == ["Fruit and vegetables", "Bakery", "Dairy"]
+    assert [row["name"] for row in rows] == [
+        "Fruit and greens",
+        "Bakery",
+        "Dairy and eggs",
+    ]
 
     result = await save(hass, screen, "Village Shop", [rows[2], rows[0]])
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert saved_stores(stores)["Village Shop"] == ["Dairy", "Fruit and vegetables"]
+    assert saved_stores(stores)["Village Shop"] == [
+        "Dairy and eggs",
+        "Fruit and greens",
+    ]
     assert saved_stores(stores)["Corner Shop"] == [
-        "Fruit and vegetables",
+        "Fruit and greens",
         "Bakery",
-        "Dairy",
+        "Dairy and eggs",
     ]
 
 
@@ -610,7 +617,7 @@ async def test_a_new_store_knows_what_the_ai_suggested_for_the_other(
 ) -> None:
     """So that the AI is not asked about the same products again."""
     ai = await choose_ai(hass, stores)
-    ai.sections = {"cheese": "Dairy", "candles": "Other"}
+    ai.sections = {"cheese": "Dairy and eggs", "candles": "Other"}
     await add(hass, "cheese", "candles", "apples")
     await suggest(hass)
     screen = await start_from(hass, stores, "corner-shop")
