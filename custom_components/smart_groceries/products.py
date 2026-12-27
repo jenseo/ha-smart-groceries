@@ -9,7 +9,7 @@ HYPHENS = "-\N{HYPHEN}\N{NON-BREAKING HYPHEN}\N{EN DASH}"
 FRACTIONS = {"¼": "1/4", "½": "1/2", "¾": "3/4"}
 
 UNITS = (
-    # Used in both languages
+    # Used in more than one language
     *("mg", "g", "gr", "gram", "hg", "kg", "kilo"),
     *("ml", "cl", "dl", "l", "ltr", "liter"),
     # English
@@ -29,13 +29,26 @@ UNITS = (
     *("burk", "burkar", "kartong", "kartonger", "tub", "tuber", "nät"),
     *("bunt", "buntar", "knippe", "knippen", "rulle", "rullar"),
     *("backar", "säck", "säckar", "klyfta", "klyftor"),
+    # German. Names are written as one word, as in "Dosenöffner", so few units can
+    # start one.
+    *("gramm", "kilogramm", "pfund", "deziliter", "tl", "teelöffel", "esslöffel"),
+    *("stk", "stück", "stücke", "scheibe", "scheiben", "dutzend", "prise", "prisen"),
+    *("packung", "packungen", "päckchen", "pakete", "pck", "pckg"),
+    *("beutel", "tüte", "tüten", "schachtel", "schachteln", "karton", "kartons"),
+    *("dose", "dosen", "glas", "gläser", "flasche", "flaschen", "becher", "tuben"),
+    *("kiste", "kisten", "kasten", "kästen", "sack", "säcke", "netz", "netze"),
+    *("schale", "schalen", "bund", "bünde", "kopf", "köpfe", "knolle", "knollen"),
+    *("zehe", "zehen", "laib", "laibe", "rolle", "rollen", "tafel", "tafeln"),
+    *("würfel",),
 )
 
 # Before a product these need an "of", since they can also be the start of its name:
-# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate.
+# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate. "EL" is German
+# for tablespoon, but "El Paso" is a brand. "Stangen" is German for sticks, but
+# "Stangen Sellerie" is celery, while "Sellerie" is mostly celeriac.
 UNITS_THAT_START_NAMES = (
     *("back", "bag", "bottle", "box", "can", "carton", "cup", "jar", "loaf"),
-    *("pack", "roll", "tin", "tube"),
+    *("pack", "roll", "tin", "tube", "el", "stange", "stangen"),
 )
 
 _NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?: 000)+|\d+(?:[.,]\d+)?)"
