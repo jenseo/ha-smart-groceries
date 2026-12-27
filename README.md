@@ -29,7 +29,7 @@ list is also quicker to scan.
   each, to uncheck when you plan.
 - **Understands spellings.** "Tomato" and "tomatoes" can count as the same item.
 - **A card made for the store.** Items by section, check off with one hand,
-  switch store, add, rename and delete. Collapse the sections you are done
+  switch store, add, rename, delete and write notes. Collapse the sections you are done
   with or saving for later. While you type, it offers what you checked off
   before, so common items take a tap.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
@@ -148,7 +148,7 @@ While you type, items you checked off before are offered under the field, as
 you wrote them. Tap one to put it back on the list.
 
 The same item is not added twice. With another amount, or if the one on the list
-has a note (its description in Home Assistant), the card asks whether to replace
+has a [note](#notes), the card asks whether to replace
 it or add the new one too. **Replace** also clears the note. An item you checked
 off before gets its note back if you tap it, but not if you type it again.
 
@@ -160,6 +160,17 @@ amount and note twice, extra checked-off copies of a product (the last one
 checked off stays), and a checked-off item of a product that is already on the
 list. Two items with different amounts or notes are kept, since that is what
 **Add too** makes.
+
+### Notes
+
+An item's note, its description in Home Assistant, is shown under its name, with
+at most two lines. Choose **Add note** or **Edit note** in the item's menu, if
+your to-do list supports descriptions. Save it empty to remove it. Links in the
+note can be opened from **Edit note**.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/notes.gif" alt="Choosing Add note in the menu for bananas and writing ripe, for baking, which is then shown under the item" width="280">
+
+Notes are never sent to an AI.
 
 ## Which to-do lists work
 
