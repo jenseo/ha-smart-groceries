@@ -38,8 +38,8 @@ list is also quicker to scan.
   integration, your list is still there.
 - **Runs in your Home Assistant.** No account, no subscription and no cloud
   service of its own. It sends nothing out of your home unless you turn on AI.
-- **English, German and Swedish.** It follows the language of each person. Would you
-  like it in your language? Help with translating is welcome, see
+- **English, German and Swedish.** It follows the language of each person.
+  Would you like it in your language? Help with translating is welcome, see
   [Contributing](CONTRIBUTING.md#translations).
 
 During the week, say "add milk to the shopping list" to Assist. In the store,
@@ -228,8 +228,8 @@ They are described under **Actions** in the developer tools.
 AI is optional and only saves you some work in the beginning.
 
 Common groceries, such as milk and tomatoes, are known from the start in English,
-German and Swedish. This works in sections that still have the name they were suggested
-with, such as "Dairy".
+German and Swedish. This works in sections that still have the name they were
+suggested with, such as "Dairy".
 
 Without AI, other new items start under "Other". Move an item to the right section
 once, and it is sorted automatically in that store from then on.

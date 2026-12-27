@@ -31,7 +31,8 @@ UNITS = (
     *("backar", "säck", "säckar", "klyfta", "klyftor"),
     # German. Names are written as one word, as in "Dosenöffner", so few units can
     # start one.
-    *("gramm", "kilogramm", "pfund", "deziliter", "tl", "teelöffel", "esslöffel"),
+    *("gramm", "kilogramm", "pfund", "deziliter", "zentiliter"),
+    *("tl", "teelöffel", "esslöffel", "würfel"),
     *("stk", "stück", "stücke", "scheibe", "scheiben", "dutzend", "prise", "prisen"),
     *("packung", "packungen", "päckchen", "pakete", "pck", "pckg"),
     *("beutel", "tüte", "tüten", "schachtel", "schachteln", "karton", "kartons"),
@@ -39,7 +40,6 @@ UNITS = (
     *("kiste", "kisten", "kasten", "kästen", "sack", "säcke", "netz", "netze"),
     *("schale", "schalen", "bund", "bünde", "kopf", "köpfe", "knolle", "knollen"),
     *("zehe", "zehen", "laib", "laibe", "rolle", "rollen", "tafel", "tafeln"),
-    *("würfel",),
 )
 
 # Before a product these need an "of", since they can also be the start of its name:

@@ -19,9 +19,10 @@ comes from.
 
 ## Translations
 
-Smart Groceries is in English, German and Swedish. If a text is wrong or sounds odd in
-your language, open an issue or a pull request. Another language is welcome in the
-same way, also as an issue with the texts if you would rather not touch the code.
+Smart Groceries is in English, German and Swedish. If a text is wrong or sounds
+odd in your language, open an issue or a pull request. Another language is welcome
+in the same way, also as an issue with the texts if you would rather not touch the
+code.
 
 The texts are in JSON files, one for each language and named by its code, such as
 `sv.json`. For a new language, copy `en.json` in each of these folders. Only change

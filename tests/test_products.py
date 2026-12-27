@@ -157,6 +157,8 @@ def test_typical_items(item: str, product: str) -> None:
         ("2 TL Zimt", "Zimt"),
         ("Zucker 2 EL", "Zucker"),
         ("Senf 1 Tube", "Senf"),
+        ("2 Tuben Senf", "Senf"),
+        ("4 Zentiliter Rum", "Rum"),
         ("Lauch 2 Stangen", "Lauch"),
         # Words that only look like German units
         ("1 Dosenöffner", "Dosenöffner"),

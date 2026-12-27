@@ -34,7 +34,7 @@
       "step": {
         "start_from": {
           "title": "Geschäft hinzufügen",
-          "description": "Beginne mit üblichen Abteilungen oder mit einem Geschäft, das du schon hast. Von einem Geschäft werden die Abteilungen übernommen und wo es Produkte einordnet. Danach werden die beiden Geschäfte getrennt geändert.",
+          "description": "Beginne mit üblichen Abteilungen oder mit einem Geschäft, das du schon hast. Von einem Geschäft werden die Abteilungen und die Zuordnung der Produkte übernommen. Danach lassen sich beide Geschäfte unabhängig voneinander ändern.",
           "data": {
             "start_from": "Beginnen mit"
           }
@@ -135,7 +135,7 @@
   "services": {
     "add_item": {
       "name": "Artikel hinzufügen",
-      "description": "Fügt einen Artikel zu einer To-do-Liste hinzu, außer wenn dasselbe Produkt mit derselben Menge und ohne Notiz schon zu kaufen ist. Wird er hinzugefügt, wird die Liste für das Geschäft sortiert, für das sie zuletzt sortiert wurde, oder für das einzige, das es gibt. Die Antwort sagt, ob der Artikel hinzugefügt wurde und welche Artikel desselben Produkts schon da waren.",
+      "description": "Fügt einen Artikel zu einer To-do-Liste hinzu, außer wenn dasselbe Produkt mit derselben Menge und ohne Notiz schon offen auf der Liste steht. Wird er hinzugefügt, wird die Liste für das Geschäft sortiert, für das sie zuletzt sortiert wurde, oder für das einzige, das es gibt. Die Antwort sagt, ob der Artikel hinzugefügt wurde und welche Artikel desselben Produkts schon da waren.",
       "fields": {
         "entity_id": {
           "name": "Liste",
@@ -209,7 +209,7 @@
     },
     "unlink_spelling": {
       "name": "Verknüpfung aufheben",
-      "description": "Macht eine verknüpfte Schreibweise in allen Geschäften wieder zu einem eigenen Produkt. Abteilungen, die während der Verknüpfung gewählt wurden, bleiben für beide erhalten. Hebt auch eine Schreibweise auf, die die KI vorgeschlagen hat.",
+      "description": "Macht eine verknüpfte Schreibweise in allen Geschäften wieder zu einem eigenen Produkt. Abteilungen, die während der Verknüpfung gewählt wurden, bleiben für beide erhalten. Hebt auch eine Verknüpfung auf, die die KI vorgeschlagen hat.",
       "fields": {
         "spelling": {
           "name": "Schreibweise",
