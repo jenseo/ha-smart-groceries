@@ -79,8 +79,9 @@ update, otherwise the old version keeps running. A repair under
 2. If you already have a store, choose whether to start from common sections
    or from that store.
 3. Name the store, and put the sections in the order you walk through it.
-   Rename, reorder and remove as you like. Items whose section is not known go
-   last, under "Other".
+   Rename, reorder and remove as you like. Common groceries are placed in the
+   suggested sections, as long as you keep their names. Items whose section is
+   not known go last, under "Other".
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
@@ -226,13 +227,18 @@ They are described under **Actions** in the developer tools.
 
 AI is optional and only saves you some work in the beginning.
 
-Without AI, new items start under "Other". Move an item to the right section
+Common groceries, such as milk and tomatoes, are known from the start in English
+and Swedish. This works in sections that still have the name they were suggested
+with, such as "Dairy".
+
+Without AI, other new items start under "Other". Move an item to the right section
 once, and it is sorted automatically in that store from then on.
 
 | | Without AI | With AI |
 | ------------------------------ | --- | --- |
 | Items you have placed before | Sorted automatically | Sorted automatically |
-| New items | You place them once | AI suggests a section |
+| Common groceries | Sorted automatically | Sorted automatically |
+| Other new items | You place them once | AI suggests a section |
 | Capitals, spaces, hyphens and amounts | Handled | Handled |
 | Different spellings, such as tomato and tomatoes | You link them once | AI recognises those that look alike, for sorting |
 

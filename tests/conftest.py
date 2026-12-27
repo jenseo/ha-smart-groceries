@@ -60,9 +60,9 @@ async def stores(
                 "unique_id": None,
                 "data": {
                     "sections": [
-                        {"id": "produce", "name": "Fruit and vegetables"},
+                        {"id": "produce", "name": "Fruit and greens"},
                         {"id": "bakery", "name": "Bakery"},
-                        {"id": "dairy", "name": "Dairy"},
+                        {"id": "dairy", "name": "Dairy and eggs"},
                     ]
                 },
             },
@@ -80,10 +80,10 @@ async def stores(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     for product, section in (
-        ("apples", "Fruit and vegetables"),
-        ("bananas", "Fruit and vegetables"),
+        ("apples", "Fruit and greens"),
+        ("bananas", "Fruit and greens"),
         ("bread", "Bakery"),
-        ("milk", "Dairy"),
+        ("milk", "Dairy and eggs"),
     ):
         await correct(hass, product, section)
     return entry

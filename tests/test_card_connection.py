@@ -253,9 +253,9 @@ async def test_items_are_shown_by_section_whatever_order_the_list_is_in(
 
     sections = await card.sections()
     assert list(sections.items()) == [
-        ("Fruit and vegetables", ["Apples", "bananas"]),
+        ("Fruit and greens", ["Apples", "bananas"]),
         ("Bakery", ["bread"]),
-        ("Dairy", ["milk 2 l"]),
+        ("Dairy and eggs", ["milk 2 l"]),
         ("Other", ["candles", "soap"]),
     ]
 
@@ -270,13 +270,13 @@ async def test_the_card_follows_the_list(
     await add(hass, "milk", "apples")
 
     assert await card.sections() == {
-        "Fruit and vegetables": ["apples"],
-        "Dairy": ["milk"],
+        "Fruit and greens": ["apples"],
+        "Dairy and eggs": ["milk"],
     }
 
     await check_off(hass, "milk")
 
-    assert await card.sections() == {"Fruit and vegetables": ["apples"]}
+    assert await card.sections() == {"Fruit and greens": ["apples"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -348,7 +348,7 @@ async def test_the_card_follows_what_is_learned(
     assert await card.sections() == {"Other": ["yoghurt"]}
 
     await link(hass, "yoghurt", "milk")
-    assert await card.sections() == {"Dairy": ["yoghurt"]}
+    assert await card.sections() == {"Dairy and eggs": ["yoghurt"]}
 
     await unlink(hass, "yoghurt")
     assert await card.sections() == {"Other": ["yoghurt"]}
@@ -407,7 +407,7 @@ async def test_the_card_follows_a_list_that_is_reloaded(
     await hass.async_block_till_done()
     await add(hass, "bread")
 
-    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy and eggs": ["milk"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -477,7 +477,7 @@ async def test_a_list_that_does_not_exist_yet_is_shown_when_it_does(
     await set_up_list(hass, "Summer house", "summer_house")
     await add(hass, "milk", entity_id=OTHER_LIST)
 
-    assert await card.sections() == {"Dairy": ["milk"]}
+    assert await card.sections() == {"Dairy and eggs": ["milk"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -516,7 +516,7 @@ async def test_a_list_that_cannot_be_reordered_never_needs_sorting(
     card = await show(hass, hass_ws_client)
 
     assert (await card.view())["needs_sorting"] is False
-    assert list(await card.sections()) == ["Fruit and vegetables", "Dairy"]
+    assert list(await card.sections()) == ["Fruit and greens", "Dairy and eggs"]
 
 
 @pytest.mark.usefixtures("stores")
@@ -656,7 +656,7 @@ async def test_undoing_a_move_forgets_what_was_not_known(
     assert await card.sections() == {"Other": ["yoghurt"]}
 
     await link(hass, "milk", "yoghurt")
-    assert await card.sections() == {"Dairy": ["yoghurt"]}
+    assert await card.sections() == {"Dairy and eggs": ["yoghurt"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -673,12 +673,15 @@ async def test_undoing_a_move_restores_each_linked_spelling(
     card = await show(hass, hass_ws_client)
 
     moved = await card.move("bread", "produce")
-    assert await card.sections() == {"Fruit and vegetables": ["bread", "milk 1 l"]}
+    assert await card.sections() == {"Fruit and greens": ["bread", "milk 1 l"]}
     await card.undo_move(moved)
-    assert await card.sections() == {"Dairy": ["bread", "milk 1 l"]}
+    assert await card.sections() == {"Dairy and eggs": ["bread", "milk 1 l"]}
 
     await unlink(hass, "bread")
-    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk 1 l"]}
+    assert await card.sections() == {
+        "Bakery": ["bread"],
+        "Dairy and eggs": ["milk 1 l"],
+    }
 
 
 async def test_a_section_that_is_removed_before_undo_stays_forgotten(
@@ -711,7 +714,7 @@ async def test_moving_to_a_section_that_was_just_removed_is_explained(
     answer = await card.move("milk", "gone")
 
     assert answer["error"]["message"] == "That section no longer exists"
-    assert await card.sections() == {"Dairy": ["milk"]}
+    assert await card.sections() == {"Dairy and eggs": ["milk"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -764,7 +767,7 @@ async def test_items_can_be_moved_in_a_list_that_cannot_be_reordered(
     assert (await card.sections())["Bakery"] == ["milk"]
     assert await items(hass) == ["milk", "apples"]
     assert (await card.undo_move(moved))["success"]
-    assert (await card.sections())["Dairy"] == ["milk"]
+    assert (await card.sections())["Dairy and eggs"] == ["milk"]
 
 
 @pytest.mark.usefixtures("stores")
@@ -787,7 +790,7 @@ async def test_a_move_can_be_undone_also_if_the_list_could_not_be_sorted(
 
     assert (await card.view())["needs_sorting"] is True
     await card.undo_move(moved)
-    assert await card.sections() == {"Bakery": ["bread"], "Dairy": ["milk"]}
+    assert await card.sections() == {"Bakery": ["bread"], "Dairy and eggs": ["milk"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -822,9 +825,9 @@ async def test_a_new_section_is_added_last_and_gets_the_item(
     assert (await card.add_section("soap", " Household "))["success"]
 
     assert await card.section_names() == [
-        "Fruit and vegetables",
+        "Fruit and greens",
         "Bakery",
-        "Dairy",
+        "Dairy and eggs",
         "Household",
         None,
     ]
@@ -852,7 +855,7 @@ async def test_undoing_a_new_section_moves_the_item_back_and_removes_it(
     [
         (" ", "Every section needs a name. Name or remove the empty ones"),
         (
-            "dairy",
+            "dairy and eggs",
             "Two sections have the same name. Rename or remove one of them",
         ),
         (
@@ -873,12 +876,12 @@ async def test_a_new_section_follows_the_rules_of_the_setup_screens(
 
     assert answer["error"]["message"] == message
     assert await card.section_names() == [
-        "Fruit and vegetables",
+        "Fruit and greens",
         "Bakery",
-        "Dairy",
+        "Dairy and eggs",
         None,
     ]
-    assert await card.sections() == {"Dairy": ["milk"]}
+    assert await card.sections() == {"Dairy and eggs": ["milk"]}
 
 
 @pytest.mark.usefixtures("stores")
@@ -916,7 +919,7 @@ async def test_a_section_can_be_added_without_an_item(
 
     assert added["success"]
     assert (await card.section_names())[-2:] == ["Fridge", None]
-    assert await card.sections() == {"Dairy": ["milk"]}
+    assert await card.sections() == {"Dairy and eggs": ["milk"]}
     assert (await card.undo_add_section(added))["success"]
     assert "Fridge" not in await card.section_names()
 
@@ -931,8 +934,8 @@ async def test_moving_a_section_changes_the_order_and_sorts_the_list(
 
     assert (await card.move_section("dairy", "produce"))["success"]
     assert await card.section_names() == [
-        "Dairy",
-        "Fruit and vegetables",
+        "Dairy and eggs",
+        "Fruit and greens",
         "Bakery",
         None,
     ]
@@ -940,9 +943,9 @@ async def test_moving_a_section_changes_the_order_and_sorts_the_list(
 
     assert (await card.move_section("dairy", "other"))["success"]
     assert await card.section_names() == [
-        "Fruit and vegetables",
+        "Fruit and greens",
         "Bakery",
-        "Dairy",
+        "Dairy and eggs",
         None,
     ]
     assert await items(hass) == ["apples", "bread", "milk"]
@@ -984,7 +987,7 @@ async def test_only_those_who_may_change_the_list_can_move_sections(
     hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
     answer = await card.move_section("dairy", "other")
     assert answer["error"]["code"] == "unauthorized"
-    assert (await card.section_names())[0] == "Dairy"
+    assert (await card.section_names())[0] == "Dairy and eggs"
 
 
 @pytest.mark.usefixtures("stores")
@@ -994,7 +997,7 @@ async def test_correcting_a_section_with_the_action_does_not_sort(
     """It can be used for many products at once, without the list in mind."""
     await add(hass, "apples", "bread", "milk")
 
-    await correct(hass, "milk", "Fruit and vegetables")
+    await correct(hass, "milk", "Fruit and greens")
 
     assert await items(hass) == ["apples", "bread", "milk"]
 
@@ -1335,10 +1338,10 @@ async def test_the_card_knows_when_there_is_something_to_ask_the_ai_about(
     ai = await choose_ai(hass, stores)
     assert (await card.view())["can_suggest"] is True
 
-    ai.sections = {"cheese": "Dairy"}
+    ai.sections = {"cheese": "Dairy and eggs"}
     assert (await card.suggest())["success"]
     assert (await card.view())["can_suggest"] is False
-    assert await card.sections() == {"Dairy": ["cheese", "milk"]}
+    assert await card.sections() == {"Dairy and eggs": ["cheese", "milk"]}
 
 
 @pytest.mark.usefixtures("fixed_order")
@@ -1347,15 +1350,15 @@ async def test_the_ai_can_be_asked_for_a_list_that_cannot_be_reordered(
 ) -> None:
     """The card still shows it by section."""
     ai = await choose_ai(hass, stores)
-    ai.sections = {"cheese": "Dairy"}
+    ai.sections = {"cheese": "Dairy and eggs"}
     await add(hass, "cheese", "apples")
     card = await show(hass, hass_ws_client)
 
     assert (await card.suggest())["success"]
 
     assert await card.sections() == {
-        "Fruit and vegetables": ["apples"],
-        "Dairy": ["cheese"],
+        "Fruit and greens": ["apples"],
+        "Dairy and eggs": ["cheese"],
     }
 
 
@@ -1403,7 +1406,7 @@ async def test_an_item_can_be_linked_to_another_and_sorts_the_list(
 
     assert await items(hass) == ["apples", "äpplen x3", "bread"]
     assert await card.sections() == {
-        "Fruit and vegetables": ["apples", "äpplen x3"],
+        "Fruit and greens": ["apples", "äpplen x3"],
         "Bakery": ["bread"],
     }
 

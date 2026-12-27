@@ -56,6 +56,10 @@ _Avoid_: Override, rule
 A section the AI chose for a product in a store, when the user asked it to. "Other" can be suggested too. Corrections always count before it.
 _Avoid_: Guess, prediction
 
+**Common product**:
+A product in the word list that is installed with Smart Groceries, such as milk, with the suggested section it belongs in. It counts after corrections and suggestions, and only in sections that still have their suggested name.
+_Avoid_: Built-in product, default product, dictionary
+
 **Suggested spelling**:
 The AI's answer that a spelling is a product the user has corrected in some store, or one on the list. It only counts for sorting, never for duplicates, until the user says it is the same, which links them. It can be undone like a link.
 _Avoid_: Guessed alias, AI link

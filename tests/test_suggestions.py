@@ -38,7 +38,7 @@ async def test_unknown_products_are_sorted_into_the_suggested_section(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """The list is sorted when the answers come."""
-    ai.sections = {"cheese 500 g": "Dairy", "rolls": "Bakery"}
+    ai.sections = {"cheese 500 g": "Dairy and eggs", "rolls": "Bakery"}
     await add(hass, "cheese 500 g", "apples", "rolls")
 
     await suggest(hass)
@@ -60,7 +60,7 @@ async def test_each_product_is_only_asked_about_once_per_store(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """Also when the AI said "Other", and when the product is written differently."""
-    ai.sections = {"cheese": "Dairy", "candles": "Other"}
+    ai.sections = {"cheese": "Dairy and eggs", "candles": "Other"}
     await add(hass, "cheese", "candles", "cheese")
     await suggest(hass)
 
@@ -106,7 +106,7 @@ async def test_corrections_beat_suggestions(hass: HomeAssistant, ai: FakeAI) -> 
     await add(hass, "cheese", "apples")
     await suggest(hass)
 
-    await correct(hass, "cheese", "Dairy")
+    await correct(hass, "cheese", "Dairy and eggs")
     await add(hass, "bread")
     await sort(hass)
 
@@ -117,7 +117,7 @@ async def test_suggestions_only_apply_to_their_store(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """The AI chooses among the sections of each store."""
-    ai.sections = {"cheese": "Dairy"}
+    ai.sections = {"cheese": "Dairy and eggs"}
     await add(hass, "cheese", "apples")
     await suggest(hass)
 
@@ -139,7 +139,7 @@ async def test_the_ai_only_chooses_among_the_sections_of_the_store(
     (request,) = ai.requests
     assert request["entity_id"] == "ai_task.fake"
     assert request["structure"]["item_1"]["selector"] == {
-        "select": {"options": ["Fruit and vegetables", "Bakery", "Dairy", "Other"]}
+        "select": {"options": ["Fruit and greens", "Bakery", "Dairy and eggs", "Other"]}
     }
 
 
@@ -160,7 +160,7 @@ async def test_an_answer_without_sections_is_a_failure(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """Nothing is remembered, and the user is told."""
-    ai.response = {"conversation_id": "fake", "data": "Dairy"}
+    ai.response = {"conversation_id": "fake", "data": "Dairy and eggs"}
     await add(hass, "cheese")
 
     with pytest.raises(HomeAssistantError) as error:
@@ -176,7 +176,7 @@ async def test_if_the_ai_fails_the_list_is_left_as_it_is(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """Nothing is remembered, so it can be tried again."""
-    ai.sections = {"cheese": "Dairy"}
+    ai.sections = {"cheese": "Dairy and eggs"}
     ai.failure = HomeAssistantError("Out of credits")
     await add(hass, "cheese", "apples")
 
@@ -209,7 +209,7 @@ async def test_suggestions_are_remembered_after_a_restart(
     hass: HomeAssistant, stores: ConfigEntry, ai: FakeAI
 ) -> None:
     """So the AI is not asked again."""
-    ai.sections = {"cheese": "Dairy"}
+    ai.sections = {"cheese": "Dairy and eggs"}
     await add(hass, "cheese", "apples")
     await suggest(hass)
 
@@ -253,7 +253,7 @@ async def test_a_spelling_of_a_corrected_product_gets_its_section(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """The user's correction counts before the section the AI suggested."""
-    ai.sections = {"apple": "Dairy"}
+    ai.sections = {"apple": "Dairy and eggs"}
     ai.spellings = {"apple": "apples"}
     await add(hass, "milk", "bread", "apple")
 
@@ -286,7 +286,7 @@ async def test_a_spelling_the_ai_suggested_can_be_undone(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """The product then has the section the AI suggested for it."""
-    ai.sections = {"apple": "Dairy"}
+    ai.sections = {"apple": "Dairy and eggs"}
     ai.spellings = {"apple": "apples"}
     await add(hass, "milk", "bread", "apple")
     await suggest(hass)
@@ -306,7 +306,7 @@ async def test_a_link_counts_before_a_spelling_the_ai_suggested(
     await suggest(hass)
 
     await link(hass, "apple", "cheese")
-    await correct(hass, "cheese", "Dairy")
+    await correct(hass, "cheese", "Dairy and eggs")
     await sort(hass)
 
     assert await items(hass) == ["bread", "apple", "milk"]
@@ -342,7 +342,7 @@ async def test_only_products_that_were_offered_count_as_spellings(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """Anything else the AI answers is ignored."""
-    ai.sections = {"apple": "Dairy"}
+    ai.sections = {"apple": "Dairy and eggs"}
     ai.spellings = {"apple": "bread"}
     await add(hass, "milk", "bread", "apple")
 
@@ -355,7 +355,7 @@ async def test_undoing_a_link_does_not_bring_back_a_suggested_spelling(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
     """Both are undone, so the product has the section the AI suggested for it."""
-    ai.sections = {"apple": "Dairy"}
+    ai.sections = {"apple": "Dairy and eggs"}
     ai.spellings = {"apple": "apples"}
     await add(hass, "milk", "bread", "apple")
     await suggest(hass)
