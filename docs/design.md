@@ -16,7 +16,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Sorting may use AI guesses about names. Duplicate handling may not:** only exact matches after cleanup, or pairs the user approved.
 - **The user's text is never rewritten.** "grädde 2 x 5 dl" keeps its amount but is recognised as "grädde".
 - **A product is on a list at most once,** unless the user added it again on purpose with a different amount or note. Checked-off items are the list's only history, with one per product, to uncheck when planning. Duplicates are only removed automatically when nothing is lost.
-- **Code, comments and docs are in English.** English and Swedish translations ship from the start.
+- **Code, comments and docs are in English.** Smart Groceries is also in German and Swedish.
 
 ## How it behaves
 
