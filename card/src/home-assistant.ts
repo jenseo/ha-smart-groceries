@@ -35,6 +35,7 @@ export interface HomeAssistant {
 export const CAN_CREATE_ITEMS = 1;
 export const CAN_DELETE_ITEMS = 2;
 export const CAN_UPDATE_ITEMS = 4;
+export const CAN_SET_NOTES = 64;
 
 /** What callWS throws. Without a message if the connection was lost. */
 export interface HomeAssistantError {
@@ -73,6 +74,9 @@ interface CardHelpers {
       title: string;
       inputLabel: string;
       defaultValue?: string;
+      /** A field for several lines, which grows with what is typed. */
+      multiline?: boolean;
+      textBelowInput?: HTMLElement;
       confirmText: string;
       dismissText: string;
     },

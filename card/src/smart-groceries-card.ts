@@ -21,6 +21,7 @@ import { Dragging } from "./dragging";
 import {
   CAN_CREATE_ITEMS,
   CAN_DELETE_ITEMS,
+  CAN_SET_NOTES,
   CAN_UPDATE_ITEMS,
   type HomeAssistant,
   type HomeAssistantError,
@@ -41,6 +42,7 @@ import {
   type Store,
 } from "./list-view";
 import { textsIn } from "./texts";
+import { webAddressesToFollow } from "./web-addresses";
 
 interface CardConfig {
   type: string;
@@ -565,7 +567,7 @@ export class SmartGroceriesCard extends LitElement {
     </div>`;
   }
 
-  /** So that items with the same text can be told apart when one has to be chosen. */
+  /** As plain text, so that it costs little in long lists. */
   private _renderNote({ note }: ItemRef) {
     return note ? html`<small class="note">${note}</small>` : nothing;
   }
@@ -873,11 +875,11 @@ export class SmartGroceriesCard extends LitElement {
               <ha-checkbox
                 .checked=${live(item.completed !== this._toggling.has(item.uid))}
                 .disabled=${disabled}
-                .accessibleLabel=${item.summary}
+                .accessibleLabel=${withNote(item.summary, item.note)}
                 @change=${() => this._toggle(item)}
               ></ha-checkbox>
             </div>
-            <span>${item.summary}</span>
+            ${this._renderText(item)}
             ${
               store && this._dragging.dragged?.uid === item.uid && !this._dragging.over
                 ? this._renderStaysIn(item, store)
@@ -899,6 +901,12 @@ export class SmartGroceriesCard extends LitElement {
     </ul>`;
   }
 
+  /** An item's name, with its note under it. Most have none, and get no more elements. */
+  private _renderText(item: Item) {
+    const name = html`<span>${item.summary}</span>`;
+    return item.note ? html`<div class="text">${name}${this._renderNote(item)}</div>` : name;
+  }
+
   /** Above the item that is dragged, when letting go would leave it where it is. */
   private _renderStaysIn(item: Item, store: Store) {
     const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
@@ -906,9 +914,9 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * Only with what the list supports. Same as, Rename and Delete are only built when the
-   * menu opens, since every row has a menu. Same as gets its arrow all the same, since
-   * it comes with its submenu.
+   * Only with what the list supports. All but Move to is only built when the menu opens,
+   * since every row has a menu. Same as gets its arrow all the same, since it comes with
+   * its submenu.
    */
   private _renderMenu(item: Item, store?: Store) {
     const canRename = this._supports(CAN_UPDATE_ITEMS);
@@ -925,7 +933,7 @@ export class SmartGroceriesCard extends LitElement {
     >
       <ha-icon-button
         slot="trigger"
-        .label=${this._texts.menu_for(item.summary)}
+        .label=${this._texts.menu_for(withNote(item.summary, item.note))}
         .path=${mdiDotsVertical}
       ></ha-icon-button>
       ${
@@ -963,6 +971,13 @@ export class SmartGroceriesCard extends LitElement {
         open && canRename
           ? html`<ha-dropdown-item data-action="rename">
               ${this._texts.rename}
+            </ha-dropdown-item>`
+          : nothing
+      }
+      ${
+        open && canRename && this._supports(CAN_SET_NOTES)
+          ? html`<ha-dropdown-item data-action="edit-note">
+              ${item.note ? this._texts.edit_note : this._texts.add_note}
             </ha-dropdown-item>`
           : nothing
       }
@@ -1111,6 +1126,7 @@ export class SmartGroceriesCard extends LitElement {
   ): Promise<void> {
     const action = chosen.dataset.action;
     if (action === "rename") await this._rename(item);
+    else if (action === "edit-note") await this._editNote(item);
     else if (action === "link") {
       await this._keepFocus(item, this._link(item.summary, chosen.value, store, item));
     } else if (action === "unlink") {
@@ -1258,6 +1274,25 @@ export class SmartGroceriesCard extends LitElement {
     const text = name?.trim();
     if (text && text !== item.summary) {
       await this._callTodo("update_item", { item: item.uid, rename: text });
+    }
+  }
+
+  /** Change, add or remove an item's note. Its web addresses can be followed from here. */
+  private async _editNote(item: Item): Promise<void> {
+    const before = item.note ?? "";
+    const helpers = await window.loadCardHelpers();
+    const typed = await helpers.showPromptDialog(this, {
+      title: before ? this._texts.edit_note : this._texts.add_note,
+      inputLabel: this._texts.note_label,
+      defaultValue: before,
+      multiline: true,
+      textBelowInput: webAddressesToFollow(before),
+      confirmText: this._texts.save,
+      dismissText: this._texts.cancel,
+    });
+    const note = typed?.trim();
+    if (note !== undefined && note !== before) {
+      await this._callTodo("update_item", { item: item.uid, description: note || null });
     }
   }
 
@@ -1889,6 +1924,28 @@ export class SmartGroceriesCard extends LitElement {
       flex: 1;
       overflow-wrap: anywhere;
       padding-block: var(--ha-space-2, 8px);
+    }
+
+    .text {
+      flex: 1;
+      min-width: 0;
+      padding-block: var(--ha-space-2, 8px);
+    }
+
+    .text span {
+      display: block;
+      padding-block: 0;
+    }
+
+    /* At most two lines, so that a long note does not push the list away. */
+    .text .note {
+      -webkit-box-orient: vertical;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      white-space: pre-line;
     }
 
     .menu {
