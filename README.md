@@ -128,7 +128,7 @@ screen, press and hold the item first. While you drag, the list folds to its
 headings, and the section the item would land in is outlined, with its name
 above the item. It is remembered for that store, and **Undo** puts it back.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging avocados from Other to Fruit and vegetables, which is remembered for the store" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/teach.gif" alt="Dragging dragon fruit from Other to Fruit and vegetables, which is remembered for the store" width="280">
 
 If the store is missing a section, choose **New section…** last in **Move to**.
 It is added last in the store, before "Other", and the item goes there.
@@ -255,7 +255,7 @@ this while the list has products that the store does not know and that the AI
 has not been asked about. Otherwise it sorts without AI. The answers are remembered, so each product is normally only
 asked about once per store.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Every item starts under Other. After pressing Sort with AI, they move to their sections" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Bananas and milk are in their sections from the start, and four items are under Other. After pressing Sort with AI, those move to their sections too" width="280">
 
 The provider is sent the store's name, its sections, and the text of the items
 with those products. The AI only chooses among the store's sections. It never
