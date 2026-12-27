@@ -43,8 +43,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def duplicates(
+    hass: HomeAssistant,
     items: list[TodoItem],
-    product_of: Callable[[str], str],
     known: dict[str, TodoItemStatus] | None,
 ) -> list[TodoItem]:
     """
@@ -77,7 +77,7 @@ def duplicates(
         )
 
     removed: list[TodoItem] = []
-    for same_product in _grouped(items, lambda item: product_of(item.summary or "")):
+    for same_product in _grouped(items, lambda item: product_of(hass, item.summary)):
         left_to_buy = [item for item in same_product if is_left_to_buy(item)]
         if not left_to_buy:
             kept = max(same_product, key=checked_off_last)
@@ -85,7 +85,7 @@ def duplicates(
             continue
         removed += (item for item in same_product if not is_left_to_buy(item))
         for same_kind in _grouped(
-            left_to_buy, lambda item: kind_of(item.summary, note_of(item))
+            left_to_buy, lambda item: kind_of(hass, item.summary, note_of(item))
         ):
             kept = min(same_kind, key=was_there_first)
             removed += (item for item in same_kind if item is not kept)
@@ -210,9 +210,7 @@ class _FollowedList:
             return
         items = list(entity.todo_items)
         removed = (
-            duplicates(items, lambda text: product_of(self._hass, text), self._known)
-            if can_delete(entity)
-            else []
+            duplicates(self._hass, items, self._known) if can_delete(entity) else []
         )
         removed_uids = [item.uid for item in removed if item.uid]
         self._known = {

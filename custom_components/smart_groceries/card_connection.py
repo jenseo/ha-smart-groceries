@@ -36,8 +36,8 @@ from .lists import (
     list_id,
     product_of,
     section_of_item,
+    spelling_of,
 )
-from .products import product_key
 from .sections import SECTION_OTHER, async_names_of_other, mistake_in_section_names
 from .services import (
     NOT_EMPTY,
@@ -182,7 +182,7 @@ async def _async_move_item(
             translation_domain=DOMAIN, translation_key="section_removed"
         )
     before = await async_remember_correction(
-        hass, store.subentry_id, product_key(msg[ATTR_ITEM]), msg[ATTR_SECTION]
+        hass, store.subentry_id, spelling_of(hass, msg[ATTR_ITEM]), msg[ATTR_SECTION]
     )
     await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(msg[CONF_ID], {ATTR_BEFORE: before})
@@ -245,7 +245,7 @@ async def _async_add_section(
     if ATTR_ITEM in msg:
         entity = find_list(hass, msg[CONF_ENTITY_ID])
         before = await async_remember_correction(
-            hass, store.subentry_id, product_key(msg[ATTR_ITEM]), section_id
+            hass, store.subentry_id, spelling_of(hass, msg[ATTR_ITEM]), section_id
         )
         await _async_sort_for_current_or_shown(hass, entity, store)
     connection.send_result(
@@ -665,11 +665,11 @@ def _same_as(
         return lambda _: None
     written = {}
     for item in items:
-        written.setdefault(product_key(item.summary or ""), item.summary)
+        written.setdefault(spelling_of(hass, item.summary), item.summary)
 
     def same_as(item: TodoItem) -> str | None:
         """Return what one item is the same as, if its spelling is linked."""
-        spelling = product_key(item.summary or "")
+        spelling = spelling_of(hass, item.summary)
         meant = links.get(spelling) or suggested.get(spelling)
         return meant and written.get(meant, meant)
 
@@ -692,7 +692,7 @@ def _questions(
         return []
     questions: dict[str, dict[str, str | None]] = {}
     for item in filter(is_left_to_buy, items):
-        spelling = product_key(item.summary or "")
+        spelling = spelling_of(hass, item.summary)
         if spelling in suggested and spelling not in links:
             questions.setdefault(
                 spelling, {"item": item.summary, "same_as": same_as(item)}

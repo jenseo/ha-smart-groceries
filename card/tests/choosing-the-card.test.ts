@@ -87,6 +87,19 @@ test("the card is in Swedish for those who use Swedish", async ({ dashboard, pag
   await expect(page.getByRole("button", { name: "Sortera" })).toBeVisible();
 });
 
+test("the card is in German for those who use German", async ({ dashboard, page }) => {
+  await dashboard.show(
+    view([{ summary: "Milch", section: "dairy", completed: true }], {
+      needs_sorting: true,
+    }),
+    { language: "de" },
+  );
+
+  await expect(page.getByText("Alles eingekauft.")).toBeVisible();
+  await expect(page.getByText("Abgehakt (1)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sortieren" })).toBeVisible();
+});
+
 test("only Other is translated, since the user named the sections", async ({
   dashboard,
 }) => {

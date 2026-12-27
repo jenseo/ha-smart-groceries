@@ -19,12 +19,13 @@ comes from.
 
 ## Translations
 
-Smart Groceries is in English and Swedish. If a text is wrong or sounds odd in
-your language, open an issue or a pull request. Another language is welcome in the
-same way, also as an issue with the texts if you would rather not touch the code.
+Smart Groceries is in English, German and Swedish. If a text is wrong or sounds
+odd in your language, open an issue or a pull request. Another language is welcome
+in the same way, also as an issue with the texts if you would rather not touch the
+code.
 
 The texts are in JSON files, one for each language and named by its code, such as
-`de.json`. For a new language, copy `en.json` in each of these folders. Only change
+`sv.json`. For a new language, copy `en.json` in each of these folders. Only change
 what is after the colons, and keep names in braces, such as `{item}`, as they are.
 
 - `custom_components/smart_groceries/translations` has the setup screens, messages
@@ -41,6 +42,15 @@ Units, such as "bottles" and "burkar", are in `UNITS` in
 `custom_components/smart_groceries/products.py`, so that the amount in "3 burkar
 tomater" is recognised. They count in all languages at once. Put those that can also
 be the start of a product's name, as in "can opener", in `UNITS_THAT_START_NAMES`.
+If they only start names in other languages, as "tube" does in "tube socks" but not in
+German, also add them to `UNITS_IN_ONE_LANGUAGE`. They then count when Home Assistant
+is in your language.
+
+Add example items in your language to `tests/test_products.py`: some with an amount,
+such as "3 burkar tomater", and some that only look like it, such as "1 can opener".
+When in doubt, leave a unit out. A missed amount only means that a product may have
+to be placed once more or that a duplicate stays, but a wrong one can make two
+different products count as the same.
 
 If the alphabet has letters of its own after Z, as Swedish has å, ä and ö, add
 them to `LETTERS_AFTER_Z` in `custom_components/smart_groceries/alphabet.py`, so

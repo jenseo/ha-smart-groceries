@@ -58,7 +58,7 @@ def _read_products() -> dict[str, dict[str, str]]:
     for language in LANGUAGES:
         names = _read(language)
         products[language] = {
-            product_key(name): section
+            product_key(name, language): section
             for section, keys in sections.items()
             for key in keys
             for name in names[key]

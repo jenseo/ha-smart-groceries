@@ -16,7 +16,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - **Sorting may use AI guesses about names. Duplicate handling may not:** only exact matches after cleanup, or pairs the user approved.
 - **The user's text is never rewritten.** "grädde 2 x 5 dl" keeps its amount but is recognised as "grädde".
 - **A product is on a list at most once,** unless the user added it again on purpose with a different amount or note. Checked-off items are the list's only history, with one per product, to uncheck when planning. Duplicates are only removed automatically when nothing is lost.
-- **Code, comments and docs are in English.** English and Swedish translations ship from the start.
+- **Code, comments and docs are in English.** Smart Groceries is also in German and Swedish.
 
 ## How it behaves
 
@@ -40,6 +40,7 @@ Sort the to-do list you already have in the order you walk through a store.
 **Names and corrections**
 
 - Clear amounts are ignored: a separate number first, or last with a unit or an "x". "milk 2 l", "milk x2", "2 milk" and "cream 2 x 5 dl" have one. "7up", "3-grain bread" and "omega 3" do not. A last number alone is kept, so that "omega 3" and "omega 6" are different products. The price is that "milk 2" is not recognised as milk.
+- Units of all languages count at once, since lists can mix languages. Those that start names in another language, such as "Tube" in "1 Tube Senf" but "1 tube socks", only count first when Home Assistant is in their language. That is not the language of the store or the person, since products are shared by all of them.
 - Cleanup ignores acute, grave and circumflex accents on vowels (é è ê, á à â, and so on), since in groceries they are mostly in loan words that people write in different ways: "crème", "créme" and "creme" are one product. Marks that make letters of their own are kept, so that "mal" and "mål", or "far" and "får", stay different. Like the rest of cleanup, this counts for both sorting and duplicates. What was saved under an accented spelling is found under the new one, and a link between two spellings that cleanup now makes the same is dropped.
 - Links between spellings apply in all stores and can be undone. The product linked to keeps its sections. In stores where it has none, the linked spelling's section is used for both. A new link never moves a product that already has a section, also if it got it through an earlier link.
 - After undoing a link, each spelling has the sections it had before, except where a section was chosen while they were linked. Both keep that one. Removing the section they share forgets the sections of both in that store.

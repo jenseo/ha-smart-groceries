@@ -136,6 +136,7 @@ async def test_capitals_in_the_name_of_a_section_do_not_matter(
     ("language", "sections", "expected"),
     [
         ("sv", ("Mejeri", "Bröd"), ["mjölk", "rågbröd", "bread", "milk"]),
+        ("de", ("Brot und Backwaren", "Milchprodukte"), ["Roggenbrot", "Milch"]),
         # There is no translation, so the suggested sections are in English too.
         ("cy", ("Dairy", "Bread"), ["milk", "bread", "mjölk", "rågbröd"]),
     ],
@@ -145,7 +146,24 @@ async def test_common_products_are_in_the_language_of_the_store(
 ) -> None:
     """The same language as its suggested sections."""
     await set_up_store(hass, *sections, language=language)
-    await add(hass, "bread", "milk", "rågbröd", "mjölk")
+    await add(hass, *reversed(expected))
+
+    await sort(hass, None)
+
+    assert await items(hass) == expected
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [("de", ["1 Tube Senf", "Brot"]), ("en", ["Brot", "1 Tube Senf"])],
+)
+async def test_units_follow_the_language_of_home_assistant(
+    hass: HomeAssistant, language: str, expected: list[str]
+) -> None:
+    """Not that of the store, since products are shared by all stores."""
+    hass.config.language = language
+    await set_up_store(hass, "Vorräte", "Brot und Backwaren", language="de")
+    await add(hass, "Brot", "1 Tube Senf")
 
     await sort(hass, None)
 
@@ -222,6 +240,6 @@ def test_each_name_is_only_given_once(language: str) -> None:
     names = defaultdict(list)
     for product_names in names_in(language).values():
         for name in product_names:
-            names[product_key(name)].append(name)
+            names[product_key(name, language)].append(name)
 
     assert [same for same in names.values() if len(same) > 1] == []

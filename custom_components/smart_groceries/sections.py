@@ -9,7 +9,7 @@ from .const import DOMAIN
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-LANGUAGES = ("en", "sv")
+LANGUAGES = ("en", "de", "sv")
 """Those we have translations for."""
 
 SUGGESTED_SECTIONS = (

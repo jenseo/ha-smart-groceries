@@ -177,7 +177,12 @@ def _section_of_common_product(
 
 def product_of(hass: HomeAssistant, text: str | None) -> str:
     """Return the product key of an item, which is the same for linked spellings."""
-    return linked_product(hass.data[DATA_KNOWLEDGE]["links"], product_key(text or ""))
+    return linked_product(hass.data[DATA_KNOWLEDGE]["links"], spelling_of(hass, text))
+
+
+def spelling_of(hass: HomeAssistant, text: str | None) -> str:
+    """Return the product key of an item as it is written, whatever it is linked to."""
+    return product_key(text or "", hass.config.language)
 
 
 def find_similar(
@@ -216,7 +221,7 @@ def find_checked_off_matching(
     Then alphabetically. Amounts and cleanup are ignored, as everywhere, but not links,
     since the text is matched with what is written.
     """
-    typed = product_key(text)
+    typed = spelling_of(hass, text)
     if not typed:
         return []
     store = get_current_store(hass, entity) or next(iter(get_stores(hass)), None)
@@ -225,7 +230,7 @@ def find_checked_off_matching(
     for item in entity.todo_items or ():
         if is_left_to_buy(item):
             continue
-        product = product_key(item.summary or "")
+        product = spelling_of(hass, item.summary)
         if typed in product:
             starts = product.startswith(typed)
             matching.append((not starts, alphabetical_key(product, language), item))
@@ -249,9 +254,11 @@ def note_of(item: TodoItem) -> str:
     return (item.description or "").strip()
 
 
-def kind_of(text: str | None, note: str) -> tuple[tuple[str, ...], str]:
+def kind_of(
+    hass: HomeAssistant, text: str | None, note: str
+) -> tuple[tuple[str, ...], str]:
     """Return what tells items of the same product apart: the amount and the note."""
-    return amount_key(text or ""), note
+    return amount_key(text or "", hass.config.language), note
 
 
 def get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:

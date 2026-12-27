@@ -84,6 +84,20 @@ async def test_different_amounts_left_to_buy_are_left_alone(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_amounts_follow_the_language_of_home_assistant(
+    hass: HomeAssistant,
+) -> None:
+    """An amount with a unit of only that language is not lost."""
+    hass.config.language = "de"
+    await sort(hass)
+
+    await add(hass, "Senf", "1 Tube Senf", "Senf 1 Tube")
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["Senf", "1 Tube Senf"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_different_notes_left_to_buy_are_left_alone(hass: HomeAssistant) -> None:
     """Both kinds should probably be bought. No note is also a difference."""
     await sort(hass)

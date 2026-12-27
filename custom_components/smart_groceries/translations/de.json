@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries sortiert die To-do-Listen, die du schon hast. Füge danach die Geschäfte hinzu, in denen du einkaufst, und dann die Karte Smart Groceries auf einem Dashboard."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "KI",
+        "description": "Wähle einen AI-Task, der Abteilungen für Produkte vorschlägt, die ein Geschäft noch nicht kennt. Er wird nur gefragt, wenn jemand in der Karte auf „Mit KI sortieren“ tippt, und nur einmal pro Produkt und Geschäft. Lass das Feld leer, um keine KI zu verwenden.",
+        "data": {
+          "ai_task_entity": "AI-Task"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Geschäft",
+      "error": {
+        "section_name_empty": "Jede Abteilung braucht einen Namen. Benenne oder entferne die leeren.",
+        "section_name_other": "„Sonstiges“ steht in jedem Geschäft immer am Ende. Entferne es oder wähle einen anderen Namen.",
+        "section_name_repeated": "Zwei Abteilungen haben denselben Namen. Benenne eine davon um oder entferne sie.",
+        "store_name_empty": "Das Geschäft braucht einen Namen.",
+        "store_name_in_use": "Es gibt schon ein Geschäft mit diesem Namen. Wähle einen anderen."
+      },
+      "initiate_flow": {
+        "user": "Geschäft hinzufügen",
+        "reconfigure": "Geschäft bearbeiten"
+      },
+      "step": {
+        "start_from": {
+          "title": "Geschäft hinzufügen",
+          "description": "Beginne mit üblichen Abteilungen oder mit einem Geschäft, das du schon hast. Von einem Geschäft werden die Abteilungen und die Zuordnung der Produkte übernommen. Danach lassen sich beide Geschäfte unabhängig voneinander ändern.",
+          "data": {
+            "start_from": "Beginnen mit"
+          }
+        },
+        "user": {
+          "title": "Geschäft hinzufügen",
+          "description": "Ordne die Abteilungen so, wie du durch das Geschäft gehst. Artikel ohne bekannte Abteilung stehen immer am Ende, unter „Sonstiges“.",
+          "data": {
+            "name": "Name",
+            "sections": "Abteilungen"
+          }
+        },
+        "reconfigure": {
+          "title": "Geschäft bearbeiten",
+          "description": "Ordne die Abteilungen so, wie du durch das Geschäft gehst. Wenn du eine Abteilung umbenennst oder verschiebst, bleibt das Gelernte erhalten. Wenn du eine Abteilung entfernst, kommen ihre Artikel unter „Sonstiges“.",
+          "data": {
+            "name": "Name",
+            "sections": "Abteilungen"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "Die KI konnte keine Abteilungen vorschlagen, daher bleibt die Liste, wie sie ist: {error}"
+    },
+    "already_same_product": {
+      "message": "„{spelling}“ und „{product}“ sind schon dasselbe Produkt."
+    },
+    "list_cannot_be_sorted": {
+      "message": "{list} unterstützt es nicht, die Reihenfolge der Artikel zu ändern, und kann daher nicht sortiert werden."
+    },
+    "list_not_available": {
+      "message": "{list} ist gerade nicht verfügbar."
+    },
+    "no_ai": {
+      "message": "Wähle zuerst einen AI-Task in den Optionen von Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Wähle, für welches Geschäft {list} sortiert werden soll: {stores}."
+    },
+    "no_stores": {
+      "message": "Es gibt kein Geschäft, für das sortiert werden kann. Füge zuerst ein Geschäft zu Smart Groceries hinzu."
+    },
+    "not_linked": {
+      "message": "„{spelling}“ ist mit keinem anderen Produkt verknüpft."
+    },
+    "section_name_empty": {
+      "message": "Jede Abteilung braucht einen Namen. Benenne oder entferne die leeren."
+    },
+    "section_name_other": {
+      "message": "„Sonstiges“ steht in jedem Geschäft immer am Ende. Entferne es oder wähle einen anderen Namen."
+    },
+    "section_name_repeated": {
+      "message": "Zwei Abteilungen haben denselben Namen. Benenne eine davon um oder entferne sie."
+    },
+    "section_not_found": {
+      "message": "{store} hat keine Abteilung namens „{section}“. Wähle eine von diesen: {sections}."
+    },
+    "section_removed": {
+      "message": "Diese Abteilung gibt es nicht mehr."
+    },
+    "store_not_found": {
+      "message": "Es gibt kein Geschäft namens „{store}“."
+    },
+    "store_removed": {
+      "message": "Dieses Geschäft gibt es nicht mehr."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Obst und Gemüse",
+        "bread": "Brot und Backwaren",
+        "meat_fish": "Fleisch und Fisch",
+        "dairy": "Milchprodukte",
+        "pantry": "Vorräte",
+        "frozen": "Tiefkühlkost",
+        "snacks_drinks": "Snacks und Getränke",
+        "household_hygiene": "Haushalt und Hygiene",
+        "other": "Sonstiges"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Übliche Abteilungen"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Artikel hinzufügen",
+      "description": "Fügt einen Artikel zu einer To-do-Liste hinzu, außer wenn dasselbe Produkt mit derselben Menge und ohne Notiz schon offen auf der Liste steht. Wird er hinzugefügt, wird die Liste für das Geschäft sortiert, für das sie zuletzt sortiert wurde, oder für das einzige, das es gibt. Die Antwort sagt, ob der Artikel hinzugefügt wurde und welche Artikel desselben Produkts schon da waren.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "Die To-do-Liste, zu der hinzugefügt werden soll."
+        },
+        "item": {
+          "name": "Artikel",
+          "description": "Was hinzugefügt werden soll, mit oder ohne Menge, zum Beispiel „Milch 2 l“."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Abteilung wählen",
+      "description": "Wählt, zu welcher Abteilung ein Produkt in einem Geschäft gehört. Das wird gespeichert und jedes Mal verwendet, wenn du für dieses Geschäft sortierst.",
+      "fields": {
+        "product": {
+          "name": "Produkt",
+          "description": "Das Produkt, für das eine Abteilung gewählt werden soll. Großschreibung, Bindestriche und Mengen spielen keine Rolle."
+        },
+        "section": {
+          "name": "Abteilung",
+          "description": "Der Name der Abteilung im Geschäft oder „Sonstiges“."
+        },
+        "store": {
+          "name": "Geschäft",
+          "description": "Der Name des Geschäfts. Andere Geschäfte sind nicht betroffen."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Schreibweise verknüpfen",
+      "description": "Lässt eine Schreibweise in allen Geschäften als ein Produkt gelten, zum Beispiel „Tomaten“ als „Tomate“. Der Text auf deinen Listen wird nicht geändert.",
+      "fields": {
+        "spelling": {
+          "name": "Schreibweise",
+          "description": "Die Schreibweise, die verknüpft werden soll. Großschreibung, Bindestriche und Mengen spielen keine Rolle."
+        },
+        "product": {
+          "name": "Produkt",
+          "description": "Das Produkt, das mit der Schreibweise gemeint ist. Wenn beide in einem Geschäft eine Abteilung haben, gilt die dieses Produkts."
+        }
+      }
+    },
+    "sort": {
+      "name": "Liste sortieren",
+      "description": "Sortiert eine To-do-Liste in der Reihenfolge, in der du durch ein Geschäft gehst. Artikel in derselben Abteilung stehen in alphabetischer Reihenfolge, und Artikel ohne bekannte Abteilung stehen am Ende.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "Die To-do-Liste, die sortiert werden soll."
+        },
+        "store": {
+          "name": "Geschäft",
+          "description": "Der Name des Geschäfts, für das sortiert werden soll. Lass das Feld leer, um das zu verwenden, für das die Liste zuletzt sortiert wurde."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Abteilungen vorschlagen",
+      "description": "Fragt den in den Optionen gewählten AI-Task, zu welcher Abteilung jedes Produkt auf einer Liste gehört, das das Geschäft noch nicht kennt, und ob ein Produkt eine andere Schreibweise von einem ist, das du eingeordnet hast. Die Antworten werden gespeichert, sodass nach jedem Produkt nur einmal pro Geschäft gefragt wird. Was du selbst gewählt hast, hat immer Vorrang. Danach wird die Liste sortiert, wenn das möglich ist.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "Die To-do-Liste mit den Produkten, nach denen gefragt werden soll."
+        },
+        "store": {
+          "name": "Geschäft",
+          "description": "Der Name des Geschäfts, für das gefragt werden soll. Lass das Feld leer, um das zu verwenden, für das die Liste zuletzt sortiert wurde."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Verknüpfung aufheben",
+      "description": "Macht eine verknüpfte Schreibweise in allen Geschäften wieder zu einem eigenen Produkt. Abteilungen, die während der Verknüpfung gewählt wurden, bleiben für beide erhalten. Hebt auch eine Verknüpfung auf, die die KI vorgeschlagen hat.",
+      "fields": {
+        "spelling": {
+          "name": "Schreibweise",
+          "description": "Die Schreibweise, die verknüpft wurde, nicht das Produkt, mit dem sie verknüpft wurde."
+        }
+      }
+    }
+  }
+}
