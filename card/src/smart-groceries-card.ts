@@ -40,7 +40,7 @@ import {
   type SpellingQuestion,
   type Store,
 } from "./list-view";
-import { logo } from "./logo";
+import { logo, logoInColour } from "./logo";
 import { fill, textsIn } from "./texts";
 import { webAddressesToFollow } from "./web-addresses";
 
@@ -431,7 +431,9 @@ export class SmartGroceriesCard extends LitElement {
           variant="neutral"
           .disabled=${this._waiting}
         >
-          <ha-svg-icon slot="start" .path=${logo}></ha-svg-icon>
+          <svg slot="start" class="logo" viewBox="0 0 24 24" aria-hidden="true">
+            ${logoInColour}
+          </svg>
           ${store.name}
           <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
         </ha-button>
@@ -1622,6 +1624,14 @@ export class SmartGroceriesCard extends LitElement {
       color: var(--secondary-text-color);
       margin: 0;
       padding: var(--ha-space-4, 16px);
+    }
+
+    .logo {
+      display: block;
+      flex: none;
+      height: 24px;
+      margin-inline-end: 6px;
+      width: 24px;
     }
 
     .nothing-left {
