@@ -38,11 +38,12 @@ if TYPE_CHECKING:
 DATA_FOLLOWED: HassKey[dict[str, _FollowedList]] = HassKey(f"{DOMAIN}_followed")
 """The lists used for shopping that are followed, by list id."""
 
-SECONDS_BEFORE_MOVING = 2
+SECONDS_BEFORE_MOVING = 5
 """
 How long to wait for more changes before moving new items.
 
-Each move can be a call over the network, and several items are often added in a row.
+Several items are often added in a row, and the list should not change under someone who
+is still typing.
 """
 
 _LOGGER = logging.getLogger(__name__)
