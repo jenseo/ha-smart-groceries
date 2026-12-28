@@ -185,3 +185,19 @@ async def test_corrections_saved_with_accents_are_still_found(
     await sort(hass)
 
     assert await items(hass) == ["puree", "bread", "creme fraiche", "candles"]
+
+
+async def test_corrections_saved_with_curly_apostrophes_are_still_found(
+    hass: HomeAssistant, stores: ConfigEntry, hass_storage: dict[str, Any]
+) -> None:
+    """They were saved before the two kinds of apostrophes were the same."""
+    saved = hass_storage[DOMAIN]
+    saved["minor_version"] = 2
+    corner_shop = saved["data"]["stores"]["corner-shop"]
+    corner_shop["corrections"]["goat\N{RIGHT SINGLE QUOTATION MARK}scheese"] = "dairy"
+    await restart(hass, stores)
+    await add(hass, "candles", "goat's cheese", "bread")
+
+    await sort(hass)
+
+    assert await items(hass) == ["bread", "goat's cheese", "candles"]

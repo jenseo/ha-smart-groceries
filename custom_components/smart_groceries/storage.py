@@ -10,7 +10,7 @@ from homeassistant.util.signal_type import SignalType
 
 from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, is_circular, section_of
-from .products import without_ignored_accents
+from .products import with_usual_characters
 from .sections import SECTION_OTHER
 
 if TYPE_CHECKING:
@@ -18,9 +18,13 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 STORAGE_VERSION = 1
-STORAGE_MINOR_VERSION = 2
-MINOR_VERSION_IGNORING_ACCENTS = 2
-"""The first version whose product keys are without the accents people mix up."""
+STORAGE_MINOR_VERSION = 3
+MINOR_VERSION_WITH_USUAL_CHARACTERS = 3
+"""
+The first version whose product keys have straight apostrophes.
+
+Those since version 2 are already without the accents people mix up.
+"""
 
 
 class StoreKnowledge(TypedDict):
@@ -94,9 +98,9 @@ class _KnowledgeFile(Store[Knowledge]):
         """Return what an older version saved, as it is used now."""
         if (
             old_major_version == 1
-            and old_minor_version < MINOR_VERSION_IGNORING_ACCENTS
+            and old_minor_version < MINOR_VERSION_WITH_USUAL_CHARACTERS
         ):
-            old_data = _with_keys_ignoring_accents(old_data)
+            old_data = _with_usual_characters_in_keys(old_data)
         return cast("Knowledge", old_data)
 
 
@@ -108,15 +112,17 @@ def _storage(hass: HomeAssistant) -> Store[Knowledge]:
     )
 
 
-def _with_keys_ignoring_accents(saved: dict[str, Any]) -> dict[str, Any]:
+def _with_usual_characters_in_keys(saved: dict[str, Any]) -> dict[str, Any]:
     """
-    Return what was saved before some accents were ignored, with today's product keys.
+    Return what was saved before some accents and curly apostrophes were ignored.
+
+    It is returned with today's product keys.
 
     Saved keys are already cleaned up in every other way. Of products that now have
     the same key, the one later in the file is kept. Links that would lead back to
     their own spelling are dropped.
     """
-    key = without_ignored_accents
+    key = with_usual_characters
     stores = {
         store_id: {
             kind: {key(product): section_id for product, section_id in known.items()}

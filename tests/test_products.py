@@ -24,6 +24,7 @@ from custom_components.smart_groceries.products import amount_key, product_key
         ("purée", "puree"),
         ("ÀÁÂ ÈÉÊ ÌÍÎ ÒÓÔ ÙÚÛ", "aaa eee iii ooo uuu"),
         ("cre\N{COMBINING GRAVE ACCENT}me", "creme"),
+        ("goat\N{RIGHT SINGLE QUOTATION MARK}s cheese", "goat's cheese"),
     ],
 )
 def test_form_does_not_matter(item: str, product: str) -> None:
@@ -171,6 +172,7 @@ def test_typical_items(item: str, product: str) -> None:
         ("500 g di farina", "farina"),
         ("1 l d'eau", "eau"),
         ("1 l d' eau", "eau"),
+        ("1 l d\N{RIGHT SINGLE QUOTATION MARK}eau", "eau"),
         ("1 can de tomates", "tomates"),
         ("2 cans of 400 g de tomates", "tomates"),
         # The same words in names

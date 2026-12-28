@@ -188,11 +188,16 @@ def _cleaned_part(part: str) -> str:
 
 def _cleaned(item: str) -> str:
     """Return the text of an item, regardless of capitals, encoding and some accents."""
-    return without_ignored_accents(item).casefold()
+    return with_usual_characters(item).casefold()
 
 
-def without_ignored_accents(text: str) -> str:
-    """Return text without the accents that people mix up, in its usual encoding."""
+def with_usual_characters(text: str) -> str:
+    """
+    Return text without the accents that people mix up, in its usual encoding.
+
+    Apostrophes are straight, since phones often make them curly.
+    """
+    text = text.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
     text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
     return unicodedata.normalize("NFC", text)
 
