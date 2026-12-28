@@ -25,6 +25,7 @@ import {
   type HomeAssistantError,
   type Notification,
 } from "./home-assistant";
+import { mostAlike } from "./likeness";
 import {
   followList,
   collapsedSections,
@@ -128,6 +129,9 @@ function movedBefore(sections: Section[], moved: Section, before: string): Secti
 
 /** An item's text with its note, for names that cannot be styled. */
 const withNote = (text: string, note?: string) => (note ? `${text} (${note})` : text);
+
+/** Between groups in a submenu. */
+const divider = html`<div slot="submenu" role="separator" class="divider"></div>`;
 
 const isTodoList = (entity?: string) => !!entity?.startsWith("todo.");
 
@@ -980,15 +984,7 @@ export class SmartGroceriesCard extends LitElement {
         open && canLink
           ? html`<ha-dropdown-item>
               ${this._texts.same_as}
-              ${this._otherProducts(item).map(
-                (other) => html`<ha-dropdown-item
-                  slot="submenu"
-                  data-action="link"
-                  .value=${other.summary}
-                >
-                  ${other.summary}
-                </ha-dropdown-item>`,
-              )}
+              ${this._renderSameAs(item)}
             </ha-dropdown-item>`
           : nothing
       }
@@ -1031,7 +1027,6 @@ export class SmartGroceriesCard extends LitElement {
     const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
     const open = this._menuOpenFor === item.uid;
     const sections = open ? store.sections : [own];
-    const divider = html`<div slot="submenu" role="separator" class="divider"></div>`;
     return html`${sections.map(
       (section) => html`${
         open && section.id === SECTION_NOT_IN_STORE
@@ -1055,6 +1050,26 @@ export class SmartGroceriesCard extends LitElement {
           </ha-dropdown-item>`
         : nothing
     }`;
+  }
+
+  /**
+   * The other products, with those that look like the item's first. All are there, since
+   * the same product can have names that do not look alike.
+   */
+  private _renderSameAs(item: Item) {
+    const others = this._otherProducts(item);
+    const alike = mostAlike(item.product!, others, ({ product }) => product!);
+    const rest = others.filter((other) => !alike.includes(other));
+    const render = (other: Item) => html`<ha-dropdown-item
+      slot="submenu"
+      data-action="link"
+      .value=${other.summary}
+    >
+      ${other.summary}
+    </ha-dropdown-item>`;
+    return html`${alike.map(render)}${
+      alike.length && rest.length ? divider : nothing
+    }${rest.map(render)}`;
   }
 
   /**
@@ -1802,7 +1817,7 @@ export class SmartGroceriesCard extends LitElement {
       content-visibility: visible;
     }
 
-    /* In Move to, around what the store does not sell. */
+    /* Between groups in Move to and Same as. */
     .divider {
       border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
       margin-block: var(--ha-space-1, 4px);
