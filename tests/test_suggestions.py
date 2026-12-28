@@ -146,12 +146,16 @@ async def test_the_ai_only_chooses_among_the_sections_of_the_store(
 async def test_answers_that_are_not_a_section_count_as_other(
     hass: HomeAssistant, ai: FakeAI
 ) -> None:
-    """So the product is not asked about again. Missing answers count the same."""
-    ai.sections = {"cheese": "Cheese counter"}
-    await add(hass, "cheese", "candles", "apples")
+    """
+    So the product is not asked about again. Missing answers count the same.
+
+    The AI cannot know what a store does not sell, so that is no section to it.
+    """
+    ai.sections = {"cheese": "Cheese counter", "bulbs": "Not in this store"}
+    await add(hass, "cheese", "candles", "bulbs", "apples")
     await suggest(hass)
 
-    assert await items(hass) == ["apples", "candles", "cheese"]
+    assert await items(hass) == ["apples", "bulbs", "candles", "cheese"]
     await suggest(hass)
     assert len(ai.requests) == 1
 

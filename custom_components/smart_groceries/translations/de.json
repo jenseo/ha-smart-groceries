@@ -22,7 +22,7 @@
       "entry_type": "Geschäft",
       "error": {
         "section_name_empty": "Jede Abteilung braucht einen Namen. Benenne oder entferne die leeren.",
-        "section_name_other": "„Sonstiges“ steht in jedem Geschäft immer am Ende. Entferne es oder wähle einen anderen Namen.",
+        "section_name_built_in": "Jedes Geschäft hat bereits „Sonstiges“ und „Nicht in diesem Geschäft“. Entferne die Abteilung oder wähle einen anderen Namen.",
         "section_name_repeated": "Zwei Abteilungen haben denselben Namen. Benenne eine davon um oder entferne sie.",
         "store_name_empty": "Das Geschäft braucht einen Namen.",
         "store_name_in_use": "Es gibt schon ein Geschäft mit diesem Namen. Wähle einen anderen."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Jede Abteilung braucht einen Namen. Benenne oder entferne die leeren."
     },
-    "section_name_other": {
-      "message": "„Sonstiges“ steht in jedem Geschäft immer am Ende. Entferne es oder wähle einen anderen Namen."
+    "section_name_built_in": {
+      "message": "Jedes Geschäft hat bereits „Sonstiges“ und „Nicht in diesem Geschäft“. Entferne die Abteilung oder wähle einen anderen Namen."
     },
     "section_name_repeated": {
       "message": "Zwei Abteilungen haben denselben Namen. Benenne eine davon um oder entferne sie."
@@ -116,7 +116,8 @@
         "frozen": "Tiefkühlkost",
         "snacks_drinks": "Snacks und Getränke",
         "household_hygiene": "Haushalt und Hygiene",
-        "other": "Sonstiges"
+        "other": "Sonstiges",
+        "not_in_store": "Nicht in diesem Geschäft"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Abteilung",
-          "description": "Der Name der Abteilung im Geschäft oder „Sonstiges“."
+          "description": "Der Name der Abteilung im Geschäft, „Sonstiges“ oder „Nicht in diesem Geschäft“."
         },
         "store": {
           "name": "Geschäft",

@@ -22,7 +22,7 @@
       "entry_type": "Negozio",
       "error": {
         "section_name_empty": "Ogni reparto deve avere un nome. Dai un nome a quelli vuoti o rimuovili.",
-        "section_name_other": "“Altro” è sempre l’ultimo in ogni negozio. Rimuovilo o scegli un altro nome.",
+        "section_name_built_in": "Ogni negozio ha già “Altro” e “Non in questo negozio”. Rimuovi il reparto o scegli un altro nome.",
         "section_name_repeated": "Due reparti hanno lo stesso nome. Rinominane o rimuovine uno.",
         "store_name_empty": "Il negozio deve avere un nome.",
         "store_name_in_use": "Esiste già un negozio con questo nome. Scegline un altro."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Ogni reparto deve avere un nome. Dai un nome a quelli vuoti o rimuovili."
     },
-    "section_name_other": {
-      "message": "“Altro” è sempre l’ultimo in ogni negozio. Rimuovilo o scegli un altro nome."
+    "section_name_built_in": {
+      "message": "Ogni negozio ha già “Altro” e “Non in questo negozio”. Rimuovi il reparto o scegli un altro nome."
     },
     "section_name_repeated": {
       "message": "Due reparti hanno lo stesso nome. Rinominane o rimuovine uno."
@@ -116,7 +116,8 @@
         "frozen": "Surgelati",
         "snacks_drinks": "Snack e bevande",
         "household_hygiene": "Casa e igiene",
-        "other": "Altro"
+        "other": "Altro",
+        "not_in_store": "Non in questo negozio"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Reparto",
-          "description": "Il nome del reparto nel negozio, oppure “Altro”."
+          "description": "Il nome del reparto nel negozio, “Altro” oppure “Non in questo negozio”."
         },
         "store": {
           "name": "Negozio",

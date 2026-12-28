@@ -37,6 +37,10 @@ if TYPE_CHECKING:
     )
 
 
+BUILT_IN = {"other": "Other", "not_in_store": "Not in this store"}
+"""Sections without a name, since the card has it in the language of each person."""
+
+
 class Card:
     """A card that shows a list."""
 
@@ -205,19 +209,21 @@ class Card:
             }
         )
 
-    async def section_names(self, store_id: str = "corner-shop") -> list[str | None]:
-        """Return the names of a store's sections, with None for "Other"."""
+    async def section_names(self, store_id: str = "corner-shop") -> list[str]:
+        """Return the names of a store's sections."""
         view = await self.view()
         (store,) = (store for store in view["stores"] if store["id"] == store_id)
-        return [section.get("name") for section in store["sections"]]
+        return [
+            section.get("name") or BUILT_IN[section["id"]]
+            for section in store["sections"]
+        ]
 
     async def sections(self) -> dict[str, list[str]]:
         """Return the items under each section that has any."""
         view = await self.view()
         store = next(store for store in view["stores"] if store["id"] == view["store"])
         shown = {
-            # The card has its own name for "Other", in the language of each person.
-            section.get("name", "Other"): [
+            section.get("name") or BUILT_IN[section["id"]]: [
                 item["summary"]
                 for item in view["items"]
                 if item["section"] == section["id"] and not item["completed"]
@@ -712,6 +718,27 @@ async def test_an_item_can_be_moved_to_other(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_an_item_can_be_moved_to_not_in_this_store_and_back(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """It is the last section, after "Other", and the move is undone like any other."""
+    await add(hass, "milk", "soap")
+    card = await show(hass, hass_ws_client)
+
+    moved = await card.move("milk", "not_in_store")
+
+    assert moved["success"]
+    assert list((await card.sections()).items()) == [
+        ("Other", ["soap"]),
+        ("Not in this store", ["milk"]),
+    ]
+    assert await items(hass) == ["soap", "milk"]
+
+    await card.undo_move(moved)
+    assert await card.sections() == {"Dairy and eggs": ["milk"], "Other": ["soap"]}
+
+
+@pytest.mark.usefixtures("stores")
 async def test_moving_an_item_does_not_switch_back_to_another_store(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -810,7 +837,8 @@ async def test_a_new_section_is_added_last_and_gets_the_item(
         "Bakery",
         "Dairy and eggs",
         "Household",
-        None,
+        "Other",
+        "Not in this store",
     ]
     assert await items(hass) == ["apples", "milk", "soap"]
     assert (await card.sections())["Household"] == ["soap"]
@@ -841,7 +869,17 @@ async def test_undoing_a_new_section_moves_the_item_back_and_removes_it(
         ),
         (
             "Övrigt",
-            '"Other" is always last in every store. Remove it or choose another name',
+            (
+                'Every store already has "Other" and "Not in this store". '
+                "Remove the section or choose another name"
+            ),
+        ),
+        (
+            "finns inte i butiken",
+            (
+                'Every store already has "Other" and "Not in this store". '
+                "Remove the section or choose another name"
+            ),
         ),
     ],
 )
@@ -860,7 +898,8 @@ async def test_a_new_section_follows_the_rules_of_the_setup_screens(
         "Fruit and greens",
         "Bakery",
         "Dairy and eggs",
-        None,
+        "Other",
+        "Not in this store",
     ]
     assert await card.sections() == {"Dairy and eggs": ["milk"]}
 
@@ -899,7 +938,11 @@ async def test_a_section_can_be_added_without_an_item(
     added = await card.add_section(None, "Fridge")
 
     assert added["success"]
-    assert (await card.section_names())[-2:] == ["Fridge", None]
+    assert (await card.section_names())[-3:] == [
+        "Fridge",
+        "Other",
+        "Not in this store",
+    ]
     assert await card.sections() == {"Dairy and eggs": ["milk"]}
     assert (await card.undo_add_section(added))["success"]
     assert "Fridge" not in await card.section_names()
@@ -918,7 +961,8 @@ async def test_moving_a_section_changes_the_order_and_sorts_the_list(
         "Dairy and eggs",
         "Fruit and greens",
         "Bakery",
-        None,
+        "Other",
+        "Not in this store",
     ]
     assert await items(hass) == ["milk", "apples", "bread"]
 
@@ -927,7 +971,8 @@ async def test_moving_a_section_changes_the_order_and_sorts_the_list(
         "Fruit and greens",
         "Bakery",
         "Dairy and eggs",
-        None,
+        "Other",
+        "Not in this store",
     ]
     assert await items(hass) == ["apples", "bread", "milk"]
 

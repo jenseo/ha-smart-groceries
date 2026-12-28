@@ -22,7 +22,7 @@
       "entry_type": "Winkel",
       "error": {
         "section_name_empty": "Elke afdeling heeft een naam nodig. Geef de lege een naam of verwijder ze.",
-        "section_name_other": "‘Overig’ staat in elke winkel altijd onderaan. Verwijder deze of kies een andere naam.",
+        "section_name_built_in": "Elke winkel heeft al ‘Overig’ en ‘Niet in deze winkel’. Verwijder de afdeling of kies een andere naam.",
         "section_name_repeated": "Twee afdelingen hebben dezelfde naam. Hernoem of verwijder er een.",
         "store_name_empty": "De winkel heeft een naam nodig.",
         "store_name_in_use": "Er is al een winkel met die naam. Kies een andere."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Elke afdeling heeft een naam nodig. Geef de lege een naam of verwijder ze."
     },
-    "section_name_other": {
-      "message": "‘Overig’ staat in elke winkel altijd onderaan. Verwijder deze of kies een andere naam."
+    "section_name_built_in": {
+      "message": "Elke winkel heeft al ‘Overig’ en ‘Niet in deze winkel’. Verwijder de afdeling of kies een andere naam."
     },
     "section_name_repeated": {
       "message": "Twee afdelingen hebben dezelfde naam. Hernoem of verwijder er een."
@@ -116,7 +116,8 @@
         "frozen": "Diepvries",
         "snacks_drinks": "Snacks en dranken",
         "household_hygiene": "Huishouden en verzorging",
-        "other": "Overig"
+        "other": "Overig",
+        "not_in_store": "Niet in deze winkel"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Afdeling",
-          "description": "De naam van de afdeling in de winkel, of ‘Overig’."
+          "description": "De naam van de afdeling in de winkel, ‘Overig’ of ‘Niet in deze winkel’."
         },
         "store": {
           "name": "Winkel",

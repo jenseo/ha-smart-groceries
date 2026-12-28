@@ -22,7 +22,7 @@
       "entry_type": "Magasin",
       "error": {
         "section_name_empty": "Chaque rayon doit avoir un nom. Nommez ou supprimez ceux qui sont vides.",
-        "section_name_other": "« Autres » est toujours en dernier dans chaque magasin. Supprimez-le ou choisissez un autre nom.",
+        "section_name_built_in": "Chaque magasin a déjà « Autres » et « Pas dans ce magasin ». Supprimez le rayon ou choisissez un autre nom.",
         "section_name_repeated": "Deux rayons ont le même nom. Renommez ou supprimez l’un d’eux.",
         "store_name_empty": "Le magasin doit avoir un nom.",
         "store_name_in_use": "Il existe déjà un magasin avec ce nom. Choisissez-en un autre."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Chaque rayon doit avoir un nom. Nommez ou supprimez ceux qui sont vides."
     },
-    "section_name_other": {
-      "message": "« Autres » est toujours en dernier dans chaque magasin. Supprimez-le ou choisissez un autre nom."
+    "section_name_built_in": {
+      "message": "Chaque magasin a déjà « Autres » et « Pas dans ce magasin ». Supprimez le rayon ou choisissez un autre nom."
     },
     "section_name_repeated": {
       "message": "Deux rayons ont le même nom. Renommez ou supprimez l’un d’eux."
@@ -116,7 +116,8 @@
         "frozen": "Surgelés",
         "snacks_drinks": "Snacks et boissons",
         "household_hygiene": "Maison et hygiène",
-        "other": "Autres"
+        "other": "Autres",
+        "not_in_store": "Pas dans ce magasin"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Rayon",
-          "description": "Le nom du rayon dans le magasin, ou « Autres »."
+          "description": "Le nom du rayon dans le magasin, « Autres » ou « Pas dans ce magasin »."
         },
         "store": {
           "name": "Magasin",

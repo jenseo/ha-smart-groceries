@@ -11,7 +11,7 @@ from homeassistant.util.signal_type import SignalType
 from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, is_circular, section_of
 from .products import with_usual_characters
-from .sections import SECTION_OTHER
+from .sections import BUILT_IN_SECTIONS, SECTION_NOT_IN_STORE, async_built_in_ids
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -301,22 +301,63 @@ async def async_forget_link(hass: HomeAssistant, spelling: str) -> bool:
     return True
 
 
+async def async_use_built_in_sections(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """
+    Turn sections that people made into the built-in ones with the same names.
+
+    Older versions did not reserve all of those names, and a store with two sections of
+    the same name could not be saved. Corrections move along. Suggestions do not, since
+    only people choose what a store does not sell. Those are forgotten as when a section
+    is removed.
+    """
+    built_in_ids = {
+        name.casefold(): section_id
+        for name, section_id in (await async_built_in_ids(hass)).items()
+    }
+    for store in entry.get_subentries_of_type(SUBENTRY_STORE):
+        sections = store.data[CONF_SECTIONS]
+        new_ids = {
+            section["id"]: built_in_ids[name]
+            for section in sections
+            if (name := section["name"].strip().casefold()) in built_in_ids
+        }
+        if not new_ids:
+            continue
+        knowledge = _store_knowledge(hass.data[DATA_KNOWLEDGE], store.subentry_id)
+        knowledge["corrections"] = _with_new_ids(knowledge["corrections"], new_ids)
+        # Saved first, so that nothing is lost if Home Assistant stops in between.
+        await _async_save(hass)
+        remaining = [section for section in sections if section["id"] not in new_ids]
+        hass.config_entries.async_update_subentry(
+            entry, store, data={**store.data, CONF_SECTIONS: remaining}
+        )
+
+
 async def async_copy_to_new_stores(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     Copy what is known to stores that were started from another store, once.
 
     After that, the stores are changed separately. Products in sections that were not
-    kept are left for forgetting what was removed.
+    kept are left for forgetting what was removed. What a store does not sell is not
+    copied, since it says little about the next.
     """
     knowledge = hass.data[DATA_KNOWLEDGE]
+    links = knowledge["links"]
     for store in entry.get_subentries_of_type(SUBENTRY_STORE):
         if (copy_from := store.data.get(CONF_COPY_FROM)) is None:
             continue
         source = knowledge["stores"].get(copy_from["store"])
         if source is not None and store.subentry_id not in knowledge["stores"]:
             new_ids = copy_from["sections"]
+            corrections = {
+                product: section_id
+                for product, section_id in source["corrections"].items()
+                # Nor a section that a link to such a product hid.
+                if SECTION_NOT_IN_STORE
+                not in {section_id, section_of(source["corrections"], links, product)}
+            }
             knowledge["stores"][store.subentry_id] = StoreKnowledge(
-                corrections=_with_new_ids(source["corrections"], new_ids),
+                corrections=_with_new_ids(corrections, new_ids),
                 suggestions=_with_new_ids(source["suggestions"], new_ids),
             )
             await _async_save(hass)
@@ -343,7 +384,7 @@ async def async_forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     section_ids = {
         store.subentry_id: {
-            SECTION_OTHER,
+            *BUILT_IN_SECTIONS,
             *(section["id"] for section in store.data[CONF_SECTIONS]),
         }
         for store in entry.get_subentries_of_type(SUBENTRY_STORE)

@@ -38,13 +38,15 @@ from .const import (
 from .lists import async_sort_lists_with, get_store
 from .person import async_language_of_person
 from .sections import (
-    async_names_of_other,
+    async_built_in_ids,
     async_suggested_sections,
     mistake_in_section_names,
 )
 from .storage import async_forget_removed
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
     from homeassistant.core import HomeAssistant
 
@@ -207,7 +209,7 @@ class StoreFlow(ConfigSubentryFlow):
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
         if errors := _find_mistakes(
-            name, sections, self._stores(), await async_names_of_other(self.hass)
+            name, sections, self._stores(), await async_built_in_ids(self.hass)
         ):
             return self._show_store("user", user_input, errors)
         with_ids = _with_ids(sections, known=[])
@@ -234,7 +236,7 @@ class StoreFlow(ConfigSubentryFlow):
             if other_store.subentry_id != store.subentry_id
         ]
         if errors := _find_mistakes(
-            name, sections, other_stores, await async_names_of_other(self.hass)
+            name, sections, other_stores, await async_built_in_ids(self.hass)
         ):
             return self._show_store("reconfigure", user_input, errors)
         sections_before = store.data[CONF_SECTIONS]
@@ -288,7 +290,7 @@ def _find_mistakes(
     name: str,
     sections: list[dict[str, str]],
     other_stores: list[ConfigSubentry],
-    names_of_other: set[str],
+    built_in_names: Iterable[str],
 ) -> dict[str, str]:
     """Return what has to be corrected, by field."""
     errors = {}
@@ -297,7 +299,7 @@ def _find_mistakes(
     elif name.casefold() in (store.title.casefold() for store in other_stores):
         errors[CONF_NAME] = "store_name_in_use"
     if mistake := mistake_in_section_names(
-        [section[CONF_NAME] for section in sections], names_of_other
+        [section[CONF_NAME] for section in sections], built_in_names
     ):
         errors[CONF_SECTIONS] = mistake
     return errors

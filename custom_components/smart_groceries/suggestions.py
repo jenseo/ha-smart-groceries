@@ -15,7 +15,7 @@ from .lists import (
     language_of,
     product_of,
 )
-from .sections import SECTION_OTHER, async_name_of_other
+from .sections import SECTION_OTHER, async_built_in_names
 from .storage import (
     DATA_KNOWLEDGE,
     async_remember_spellings,
@@ -97,7 +97,7 @@ async def async_suggest_sections(
     if not unknown:
         return
     language = language_of(hass, store)
-    other = await async_name_of_other(hass, language)
+    other = (await async_built_in_names(hass, language))[SECTION_OTHER]
     # The setup screens make sure that no two have the same name.
     section_ids = {
         section[CONF_NAME]: section[CONF_ID] for section in store.data[CONF_SECTIONS]
