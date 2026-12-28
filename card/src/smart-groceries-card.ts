@@ -15,7 +15,6 @@ import {
   mdiPlus,
   mdiReorderHorizontal,
   mdiSort,
-  mdiStoreOutline,
 } from "@mdi/js";
 import { Dragging } from "./dragging";
 import {
@@ -41,6 +40,7 @@ import {
   type SpellingQuestion,
   type Store,
 } from "./list-view";
+import { logo } from "./logo";
 import { fill, textsIn } from "./texts";
 import { webAddressesToFollow } from "./web-addresses";
 
@@ -397,7 +397,7 @@ export class SmartGroceriesCard extends LitElement {
             : html`
               ${this._supports(CAN_CREATE_ITEMS) ? this._renderAdd() : nothing}
               ${this._renderSpellingQuestion(view, store)}
-              ${left.length ? nothing : html`<p>${this._texts.nothing_left}</p>`}
+              ${left.length ? nothing : this._renderNothingLeft()}
               ${store ? this._renderSections(view, store, left) : this._renderItems(left)}
               ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
             `
@@ -431,7 +431,7 @@ export class SmartGroceriesCard extends LitElement {
           variant="neutral"
           .disabled=${this._waiting}
         >
-          <ha-svg-icon slot="start" .path=${mdiStoreOutline}></ha-svg-icon>
+          <ha-svg-icon slot="start" .path=${logo}></ha-svg-icon>
           ${store.name}
           <ha-svg-icon slot="end" .path=${mdiChevronDown}></ha-svg-icon>
         </ha-button>
@@ -527,6 +527,15 @@ export class SmartGroceriesCard extends LitElement {
           </ha-button>
         </div>`
       : nothing;
+  }
+
+  /** The only place where the card says its name, since the list needs no room here. */
+  private _renderNothingLeft() {
+    return html`<div class="nothing-left">
+      <ha-svg-icon .path=${logo}></ha-svg-icon>
+      <p>${this._texts.nothing_left}</p>
+      <small>${this._texts.name}</small>
+    </div>`;
   }
 
   private _renderAdd() {
@@ -1613,6 +1622,29 @@ export class SmartGroceriesCard extends LitElement {
       color: var(--secondary-text-color);
       margin: 0;
       padding: var(--ha-space-4, 16px);
+    }
+
+    .nothing-left {
+      align-items: center;
+      color: var(--secondary-text-color);
+      display: flex;
+      flex-direction: column;
+      padding: var(--ha-space-6, 24px) var(--ha-space-4, 16px);
+      text-align: center;
+    }
+
+    .nothing-left ha-svg-icon {
+      --mdc-icon-size: 56px;
+      color: var(--primary-color);
+    }
+
+    .nothing-left p {
+      color: var(--primary-text-color);
+      padding: var(--ha-space-2, 8px) 0 var(--ha-space-1, 4px);
+    }
+
+    .nothing-left small {
+      font-size: var(--ha-font-size-s, 12px);
     }
 
     .how-to-teach {
