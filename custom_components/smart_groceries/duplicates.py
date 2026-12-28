@@ -22,18 +22,17 @@ if TYPE_CHECKING:
 def duplicates(
     hass: HomeAssistant,
     items: list[TodoItem],
-    known: dict[str, TodoItemStatus] | None,
+    known: dict[str, TodoItemStatus],
 ) -> list[TodoItem]:
     """
     Return the items to remove, since another item says the same.
 
-    Known is the status of each item after duplicates were last removed, or None if
-    they have not been since the list was loaded. Of
-    items left to buy with the same amount and note, the one that was there first stays.
-    Of checked-off items, the one checked off last stays. A checked-off item goes if its
-    product is left to buy. Items left to buy with different amounts or notes all stay.
+    Known is the status of each item when duplicates were last removed, or when the
+    list was loaded if they have not been since. Of items left to buy with the same
+    amount and note, the one that was there first stays. Of checked-off items, the one
+    checked off last stays. A checked-off item goes if its product is left to buy.
+    Items left to buy with different amounts or notes all stay.
     """
-    known = known or {}
     position = {item.uid: index for index, item in enumerate(items)}
 
     def was_there_first(item: TodoItem) -> tuple[bool, int]:
@@ -48,7 +47,7 @@ def duplicates(
         gives, or else by the place in the list.
         """
         return (
-            bool(known) and known.get(item.uid) != TodoItemStatus.COMPLETED,
+            known.get(item.uid) != TodoItemStatus.COMPLETED,
             item.completed.timestamp() if item.completed else 0,
             position[item.uid],
         )

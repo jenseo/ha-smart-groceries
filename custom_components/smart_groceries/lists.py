@@ -16,7 +16,9 @@ from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ID, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.signal_type import SignalType
 
 from .alphabet import alphabetical_key
 from .common_products import common_products
@@ -46,8 +48,13 @@ DATA_CHANGE_LOCKS: HassKey[defaultdict[str, asyncio.Lock]] = HassKey(
 )
 """
 By list, so that an item is not added twice at once, and duplicates are not removed
-while an item is added.
+or new items moved while an item is added.
 """
+
+SIGNAL_LIST_SORTED: SignalType[str, set[str | None]] = SignalType(
+    f"{DOMAIN}_list_sorted"
+)
+"""With the entity id, and the uids of the items that are now in order."""
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +71,12 @@ async def async_sort_after_change(
         try:
             await async_sort_for(hass, entity, store)
         except HomeAssistantError as error:
-            _LOGGER.warning("%s could not be sorted: %s", entity.entity_id, error)
+            _log_not_sorted(entity, error)
+
+
+def _log_not_sorted(entity: TodoListEntity, error: HomeAssistantError) -> None:
+    """Log that a list is left as it is, when nobody is told otherwise."""
+    _LOGGER.warning("%s could not be sorted: %s", entity.entity_id, error)
 
 
 async def async_sort_lists_with(hass: HomeAssistant, store_id: str) -> None:
@@ -75,39 +87,56 @@ async def async_sort_lists_with(hass: HomeAssistant, store_id: str) -> None:
     """
     for shopping_list in list(hass.data[DATA_KNOWLEDGE]["shopping_lists"]):
         entity = get_list(hass, entity_id_of(hass, shopping_list))
-        store = entity and get_current_store(hass, entity)
-        if store and store.subentry_id == store_id:
-            await async_sort_after_change(hass, entity, store)
+        if entity is None or not can_be_sorted(entity):
+            continue
+        async with _sort_lock(hass, entity):
+            # Read while nothing else sorts the list, which can be for another store.
+            store = get_current_store(hass, entity)
+            if store and store.subentry_id == store_id:
+                try:
+                    await _async_sort(hass, entity, store)
+                except HomeAssistantError as error:
+                    _log_not_sorted(entity, error)
 
 
 async def async_sort_for(
     hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry
 ) -> None:
     """Sort a list for a store, which becomes its current store."""
-    locks = hass.data.setdefault(DATA_SORT_LOCKS, defaultdict(asyncio.Lock))
-    async with locks[list_id(entity)]:
-        current = list(entity.todo_items)
-        next_to_buy = iter(in_store_order(hass, store, filter(is_left_to_buy, current)))
-        wanted = [
-            next(next_to_buy) if is_left_to_buy(item) else item for item in current
-        ]
-        checked_off = {item.uid for item in current if not is_left_to_buy(item)}
-        await _async_reorder(entity, current, wanted, checked_off)
-        await async_remember_current_store(hass, list_id(entity), store.subentry_id)
-        await async_remember_shopping_list(hass, list_id(entity))
+    async with _sort_lock(hass, entity):
+        await _async_sort(hass, entity, store)
+
+
+async def _async_sort(
+    hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry
+) -> None:
+    """Sort a list as a whole, only while holding its sort lock."""
+    current = list(entity.todo_items)
+    next_to_buy = iter(in_store_order(hass, store, filter(is_left_to_buy, current)))
+    wanted = [next(next_to_buy) if is_left_to_buy(item) else item for item in current]
+    checked_off = {item.uid for item in current if not is_left_to_buy(item)}
+    await _async_reorder(entity, current, wanted, checked_off)
+    async_dispatcher_send(
+        hass, SIGNAL_LIST_SORTED, entity.entity_id, {item.uid for item in current}
+    )
+    await async_remember_current_store(hass, list_id(entity), store.subentry_id)
+    await async_remember_shopping_list(hass, list_id(entity))
 
 
 async def async_move_to_place(
-    hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry, new: set[str]
+    hass: HomeAssistant, entity: TodoListEntity, new: set[str]
 ) -> None:
     """
     Move only the new items, by uid, each to right after the one before it in the store.
 
-    A sorted list stays sorted, and an order made by hand is kept. Checked-off items
-    between two items do not matter, since moving past them would change nothing.
+    That is the current store. Without one, or if the list cannot be reordered, nothing
+    is moved. A sorted list stays sorted, and an order made by hand is kept. Checked-off
+    items between two items do not matter, since moving past them would change nothing.
     """
-    locks = hass.data.setdefault(DATA_SORT_LOCKS, defaultdict(asyncio.Lock))
-    async with locks[list_id(entity)]:
+    async with _sort_lock(hass, entity):
+        store = get_current_store(hass, entity)
+        if store is None or not can_be_sorted(entity):
+            return
         current = list(filter(is_left_to_buy, entity.todo_items or ()))
         others = [item for item in current if item.uid not in new]
         # The new items that come right after each of the others, or first in the list.
@@ -272,6 +301,12 @@ def find_checked_off_matching(
     return [item for *_, item in matching[:limit]]
 
 
+def _sort_lock(hass: HomeAssistant, entity: TodoListEntity) -> asyncio.Lock:
+    """Return the lock that is held while the order of a list is changed."""
+    locks = hass.data.setdefault(DATA_SORT_LOCKS, defaultdict(asyncio.Lock))
+    return locks[list_id(entity)]
+
+
 def change_lock(hass: HomeAssistant, entity: TodoListEntity) -> asyncio.Lock:
     """Return the lock that is held while Smart Groceries changes the items."""
     locks = hass.data.setdefault(DATA_CHANGE_LOCKS, defaultdict(asyncio.Lock))
@@ -309,10 +344,10 @@ def list_id(entity: TodoListEntity) -> str:
     return entity.registry_entry.id if entity.registry_entry else entity.entity_id
 
 
-def entity_id_of(hass: HomeAssistant, list_id: str) -> str:
-    """Return the entity id that a list has now."""
-    entry = er.async_get(hass).entities.get_entry(list_id)
-    return entry.entity_id if entry else list_id
+def entity_id_of(hass: HomeAssistant, shopping_list: str) -> str:
+    """Return the entity id that a list has now, by its list id."""
+    entry = er.async_get(hass).entities.get_entry(shopping_list)
+    return entry.entity_id if entry else shopping_list
 
 
 def get_current_store(
@@ -410,7 +445,13 @@ async def _async_reorder(
     previous = None
     for item in wanted:
         if item.uid not in staying:
-            await entity.async_move_todo_item(item.uid, previous)
+            try:
+                await entity.async_move_todo_item(item.uid, previous)
+            except HomeAssistantError:
+                raise
+            except Exception as error:
+                # Some lists let the errors of what they connect to through.
+                raise HomeAssistantError(str(error) or repr(error)) from error
         previous = item.uid
 
 

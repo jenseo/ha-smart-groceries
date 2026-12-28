@@ -113,7 +113,7 @@ Choose the store at the top, and the items follow its sections. The list itself
 is kept in the same order, if your to-do list can be reordered. Items added in
 another way, such as by voice, are moved to their place after a few seconds. If
 you drag items in Home Assistant's own to-do list, your order is kept until the
-next time someone adds or moves an item in the card.
+list is sorted again, such as when someone adds or moves an item in the card.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
 

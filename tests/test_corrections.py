@@ -1,5 +1,6 @@
 """Choosing which section a product belongs to in a store."""
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 import probatio
@@ -48,17 +49,48 @@ async def test_a_correction_sorts_the_lists_in_the_order_of_its_store(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_a_correction_does_not_undo_a_switch_to_another_store(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a slow list, it can come while the list is sorted for the other store."""
+    await correct(hass, "milk", "Stalls", store="Market")
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+    move = LocalTodoListEntity.async_move_todo_item
+    moving, go_on = asyncio.Event(), asyncio.Event()
+
+    async def move_slowly(*args: Any) -> None:
+        """Move an item like a list on the internet does."""
+        moving.set()
+        await go_on.wait()
+        await move(*args)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", move_slowly)
+    switching = hass.async_create_task(sort(hass, store="Market"))
+    await moving.wait()
+    correcting = hass.async_create_task(correct(hass, "bread", "Fruit and greens"))
+    await asyncio.sleep(0.01)
+    go_on.set()
+    await asyncio.gather(switching, correcting)
+
+    assert await items(hass) == ["milk", "apples", "bread"]
+    await sort(hass, store=None)
+    assert await items(hass) == ["milk", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_a_correction_that_changes_nothing_does_not_sort(
     hass: HomeAssistant,
 ) -> None:
     """The order is not outdated, so one made by hand is kept."""
     await add(hass, "bread", "milk")
     await sort(hass)
-    await add(hass, "apples")
+    await add(hass, "apples", "soap")
 
     await correct(hass, "milk", "Dairy and eggs")
+    await correct(hass, "soap", "Other")
 
-    assert await items(hass) == ["bread", "milk", "apples"]
+    assert await items(hass) == ["bread", "milk", "apples", "soap"]
 
 
 @pytest.mark.usefixtures("stores")

@@ -48,6 +48,7 @@ from .lists import (
     get_current_store,
     get_stores,
     kind_of,
+    known_section,
     list_id,
     note_of,
     spelling_of,
@@ -294,10 +295,9 @@ async def _async_correct_section(call: ServiceCall) -> None:
             },
         )
     product = spelling_of(hass, call.data[ATTR_PRODUCT])
-    before = await async_remember_correction(
-        hass, store.subentry_id, product, section_id
-    )
-    if any(known_before != section_id for known_before in before.values()):
+    before = known_section(hass, store, product) or SECTION_OTHER
+    await async_remember_correction(hass, store.subentry_id, product, section_id)
+    if before != section_id:
         await async_sort_lists_with(hass, store.subentry_id)
 
 

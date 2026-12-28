@@ -34,6 +34,7 @@ class Moves:
         """Start without any, and with a connection."""
         self.count = 0
         self.fail = False
+        self.error: type[Exception] = HomeAssistantError
 
 
 @pytest.fixture
@@ -51,7 +52,7 @@ def moves(monkeypatch: pytest.MonkeyPatch) -> Moves:
             entity.async_write_ha_state()
             entity.async_update_listeners()
             msg = "No connection"
-            raise HomeAssistantError(msg)
+            raise moves.error(msg)
         await move(entity, uid, previous_uid)
 
     monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", count_moves)
@@ -292,6 +293,84 @@ async def test_a_failed_move_is_tried_again_after_the_next_change(
     await add(hass, "soap")
     await a_moment_later(hass, seconds=30)
     assert await items(hass) == ["apples", "bread", "milk", "soap"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_failed_move_is_not_tried_again_once_the_list_is_sorted(
+    hass: HomeAssistant, moves: Moves
+) -> None:
+    """The item has been in its place, so where it is dragged after that is kept."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+    moves.fail = True
+    await add(hass, "apples")
+    await a_moment_later(hass)
+    moves.fail = False
+    await sort(hass)
+    await drag_first(hass, "milk")
+
+    await add(hass, "soap")
+    await a_moment_later(hass, seconds=20)
+
+    assert await items(hass) == ["milk", "soap", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_failed_move_is_tried_again_also_after_an_outage(
+    hass: HomeAssistant, moves: Moves, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """That is often why it failed. What is new is still known."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+    moves.fail = True
+    await add(hass, "apples")
+    await a_moment_later(hass)
+    entity = hass.data["todo"].get_entity(LIST)
+    with monkeypatch.context() as patched:
+        patched.setattr(entity, "_attr_available", False)
+        entity.async_write_ha_state()
+        assert hass.states.get(LIST).state == "unavailable"
+        await a_moment_later(hass, seconds=20)
+    moves.fail = False
+    entity.async_write_ha_state()
+
+    await add(hass, "soap")
+    await a_moment_later(hass, seconds=30)
+
+    assert await items(hass) == ["apples", "bread", "milk", "soap"]
+
+
+async def test_nothing_is_moved_after_smart_groceries_is_unloaded(
+    hass: HomeAssistant, stores: ConfigEntry, moves: Moves
+) -> None:
+    """Also not what was just added."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+
+    await add(hass, "apples")
+    await hass.config_entries.async_reload(stores.entry_id)
+    await a_moment_later(hass)
+
+    assert await items(hass) == ["bread", "milk", "apples"]
+    assert moves.count == 0
+
+
+@pytest.mark.usefixtures("stores")
+async def test_errors_of_the_list_itself_are_logged_too(
+    hass: HomeAssistant, moves: Moves, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Some lists do not turn them into Home Assistant's own."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+    moves.fail = True
+    moves.error = ConnectionError
+
+    await add(hass, "apples")
+    await a_moment_later(hass)
+
+    assert "New items on todo.groceries could not be moved: No connection" in (
+        caplog.text
+    )
 
 
 async def test_the_ai_is_never_asked(hass: HomeAssistant, stores: ConfigEntry) -> None:

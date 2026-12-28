@@ -468,7 +468,7 @@ export class SmartGroceriesCard extends LitElement {
             >
               ${this._texts.done}
             </ha-button>`
-          : this._renderSort(view, store)
+          : this._renderWaitingOrSuggest(view, store)
       }
     </header>`;
   }
@@ -478,7 +478,7 @@ export class SmartGroceriesCard extends LitElement {
    * something new to ask it about. Its answers sort the list. The label says that the AI
    * is asked, since that can cost something.
    */
-  private _renderSort(view: ListView, store: Store) {
+  private _renderWaitingOrSuggest(view: ListView, store: Store) {
     if (this._suggesting) return this._renderWaiting(this._texts.sorting_with_ai);
     if (this._switching !== undefined) {
       const to = view.stores.find(({ id }) => id === this._switching);
