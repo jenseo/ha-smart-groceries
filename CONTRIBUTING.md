@@ -98,6 +98,13 @@ Groceries. Reload the page after a change to the card, and restart
 `scripts/develop` after a change to the Python code. A phone on the same
 network can open it at the computer's address, port 8123.
 
+<http://localhost:8123/fresh-lists> shows what a new user gets, in English and
+Swedish: a list in a store with the suggested sections, where nothing has been
+learned. A few items are not known, such as those in the other language.
+`scripts/develop` makes both lists and their stores again each time it starts, and
+changes nothing else. Links between spellings count in all stores, so those you make
+are still there.
+
 To start over, stop it and remove everything in `config` except
 `configuration.yaml`.
 

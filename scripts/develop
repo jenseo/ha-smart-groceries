@@ -21,5 +21,10 @@ fi
 ## without resulting to symlinks.
 export PYTHONPATH="${PYTHONPATH}:${PWD}/custom_components"
 
+# Once it is set up, make the lists that show what a new user gets again.
+if [[ -f "${PWD}/config/login.txt" ]]; then
+    python3 "${PWD}/scripts/develop-setup" --fresh &
+fi
+
 # Start Home Assistant
 hass --config "${PWD}/config" --debug

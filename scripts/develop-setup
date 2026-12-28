@@ -7,11 +7,18 @@ card. The dashboard also has the card in a Bubble Card pop-up, since many put it
 one. The largest store has more sections than fit on the screen. Run it once, while
 Home Assistant is running for the first time. To start over, stop Home Assistant,
 empty config/ except configuration.yaml, and run both again.
+
+It also makes two lists that show what a new user gets, in English and Swedish, each
+with a store that has the suggested sections. scripts/develop makes those again each
+time it starts, with --fresh, so that they are always as new. Nothing else is changed
+then.
 """
 
 import asyncio
 import secrets
+import sys
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import aiohttp
 
@@ -19,7 +26,9 @@ URL = "http://localhost:8123"
 CLIENT_ID = f"{URL}/"
 CONFIG = Path(__file__).parent.parent / "config"
 LOGIN_FILE = CONFIG / "login.txt"
-BUBBLE_CARD = "https://github.com/Clooos/Bubble-Card/releases/latest/download/bubble-card.js"
+BUBBLE_CARD = (
+    "https://github.com/Clooos/Bubble-Card/releases/latest/download/bubble-card.js"
+)
 BUBBLE_CARD_FILE = CONFIG / "www" / "bubble-card" / "bubble-card.js"
 LIST = "todo.groceries"
 ITEMS = [
@@ -62,7 +71,69 @@ STORES = {
 }
 
 
+class Fresh(NamedTuple):
+    """A list and a store that are made again each time."""
+
+    language: str
+    list_name: str
+    entity_id: str
+    store: str
+    items: list[str]
+
+
+FRESH = [
+    Fresh(
+        "en",
+        "Fresh English",
+        "todo.fresh_english",
+        "Fresh store",
+        [
+            "milk 2 l",
+            "bananas",
+            "rye bread",
+            "minced beef",
+            "2 cans of chopped tomatoes",
+            "ice cream",
+            "crisps",
+            "dish soap",
+            # Not known: "can" is part of the name here, and the last is Swedish.
+            "1 can opener",
+            "smör",
+        ],
+    ),
+    Fresh(
+        "sv",
+        "Fresh Swedish",
+        "todo.fresh_swedish",
+        "Ny butik",
+        [
+            "mjölk 2 l",
+            "bananer",
+            "rågbröd",
+            "köttfärs",
+            "3 burkar krossade tomater",
+            "glass",
+            "chips",
+            "diskmedel",
+            # Not known: the first is English. "Back" only counts as a unit when Home
+            # Assistant is in Swedish, and this one is in English.
+            "butter",
+            "1 back läsk",
+        ],
+    ),
+]
+FRESH_DASHBOARD = "fresh-lists"
+
+
 async def main() -> None:
+    """Set up everything, or only make the fresh lists again."""
+    if "--fresh" in sys.argv[1:]:
+        await make_fresh_again()
+    else:
+        await set_up()
+
+
+async def set_up() -> None:
     """Go through the first screens, then add what the card needs."""
     async with aiohttp.ClientSession(URL) as session:
         password = secrets.token_urlsafe(12)
@@ -82,8 +153,186 @@ async def main() -> None:
             )
         await download_bubble_card()
         await finish_settings(session, token)
+        await make_fresh(session, token)
 
     print(f"Open {URL}/smart-groceries and log in with {LOGIN_FILE}")  # noqa: T201
+
+
+async def make_fresh_again() -> None:
+    """Wait for Home Assistant to start, then make the fresh lists again."""
+    async with aiohttp.ClientSession(URL) as session:
+        await wait_until_started(session)
+        await make_fresh(session, await log_in(session))
+    print(f"Fresh lists are at {URL}/{FRESH_DASHBOARD}")  # noqa: T201
+
+
+async def wait_until_started(session: aiohttp.ClientSession) -> None:
+    """Wait until Home Assistant answers and has loaded its integrations."""
+    for _ in range(120):
+        try:
+            token = await log_in(session)
+            async with session.get(
+                "/api/config", headers={"Authorization": f"Bearer {token}"}
+            ) as response:
+                response.raise_for_status()
+                if (await response.json())["state"] == "RUNNING":
+                    return
+        except aiohttp.ClientError:
+            pass
+        await asyncio.sleep(1)
+    sys.exit("Home Assistant did not start, so the fresh lists were not made.")
+
+
+async def log_in(session: aiohttp.ClientSession) -> str:
+    """Log in with the login that was made the first time. Return an access token."""
+    login = dict(line.split(": ", 1) for line in LOGIN_FILE.read_text().splitlines())
+    async with session.post(
+        "/auth/login_flow",
+        json={
+            "client_id": CLIENT_ID,
+            "handler": ["homeassistant", None],
+            "redirect_uri": CLIENT_ID,
+        },
+    ) as response:
+        response.raise_for_status()
+        flow_id = (await response.json())["flow_id"]
+    async with session.post(
+        f"/auth/login_flow/{flow_id}",
+        json={
+            "client_id": CLIENT_ID,
+            "username": login["Username"],
+            "password": login["Password"],
+        },
+    ) as response:
+        response.raise_for_status()
+        code = (await response.json())["result"]
+    async with session.post(
+        "/auth/token",
+        data={"grant_type": "authorization_code", "code": code, "client_id": CLIENT_ID},
+    ) as response:
+        response.raise_for_status()
+        return (await response.json())["access_token"]
+
+
+async def make_fresh(session: aiohttp.ClientSession, token: str) -> None:
+    """Replace the fresh lists and stores with new ones, and show them."""
+    headers = {"Authorization": f"Bearer {token}"}
+    (entry,) = await entries(session, headers, "smart_groceries")
+    entry_id = entry["entry_id"]
+    async with session.ws_connect("/api/websocket") as ws:
+        await ws.receive_json()
+        await ws.send_json({"type": "auth", "access_token": token})
+        await ws.receive_json()
+        await remove_fresh(session, headers, ws, entry_id)
+
+        # A store gets the language of the person who adds it.
+        language = {"type": "frontend/set_user_data", "key": "language"}
+        before = await ask(ws, {"type": "frontend/get_user_data", "key": "language"})
+        try:
+            for fresh in FRESH:
+                await ask(ws, language | {"value": {"language": fresh.language}})
+                await add_store(session, headers, entry_id, fresh.store)
+        finally:
+            await ask(ws, language | {"value": before["value"]})
+
+        for fresh in FRESH:
+            await finish_flow(
+                session, headers, "local_todo", {"todo_list_name": fresh.list_name}
+            )
+            for item in fresh.items:
+                await call(
+                    session,
+                    headers,
+                    "todo/add_item",
+                    {"entity_id": fresh.entity_id, "item": item},
+                )
+            await call(
+                session,
+                headers,
+                "smart_groceries/sort",
+                {"entity_id": fresh.entity_id, "store": fresh.store},
+            )
+        await show_fresh(ws)
+
+
+async def remove_fresh(
+    session: aiohttp.ClientSession,
+    headers: dict,
+    ws: aiohttp.ClientWebSocketResponse,
+    entry_id: str,
+) -> None:
+    """Remove the fresh lists and stores from last time, and nothing else."""
+    for entry in await entries(session, headers, "local_todo"):
+        if entry["title"] in {fresh.list_name for fresh in FRESH}:
+            async with session.delete(
+                f"/api/config/config_entries/entry/{entry['entry_id']}",
+                headers=headers,
+            ) as response:
+                response.raise_for_status()
+    stores = await ask(
+        ws, {"type": "config_entries/subentries/list", "entry_id": entry_id}
+    )
+    for store in stores:
+        if store["title"] in {fresh.store for fresh in FRESH}:
+            await ask(
+                ws,
+                {
+                    "type": "config_entries/subentries/delete",
+                    "entry_id": entry_id,
+                    "subentry_id": store["subentry_id"],
+                },
+            )
+
+
+async def show_fresh(ws: aiohttp.ClientWebSocketResponse) -> None:
+    """Show the fresh lists beside each other on a dashboard of their own."""
+    dashboards = await ask(ws, {"type": "lovelace/dashboards/list"})
+    if FRESH_DASHBOARD not in {dashboard["url_path"] for dashboard in dashboards}:
+        await ask(
+            ws,
+            {
+                "type": "lovelace/dashboards/create",
+                "url_path": FRESH_DASHBOARD,
+                "title": "Fresh lists",
+                "icon": "mdi:cart-plus",
+                "show_in_sidebar": True,
+                "require_admin": False,
+                "mode": "storage",
+            },
+        )
+    cards = [
+        {"type": "custom:smart-groceries-card", "entity": fresh.entity_id}
+        for fresh in FRESH
+    ]
+    await ask(
+        ws,
+        {
+            "type": "lovelace/config/save",
+            "url_path": FRESH_DASHBOARD,
+            "config": {"views": [{"title": "Fresh lists", "cards": cards}]},
+        },
+    )
+
+
+async def ask(ws: aiohttp.ClientWebSocketResponse, message: dict) -> Any:
+    """Send a message to Home Assistant. Return the result."""
+    ask.number = getattr(ask, "number", 0) + 1
+    await ws.send_json({"id": ask.number, **message})
+    answer = await ws.receive_json()
+    if not answer["success"]:
+        raise RuntimeError(answer["error"])
+    return answer["result"]
+
+
+async def entries(
+    session: aiohttp.ClientSession, headers: dict, domain: str
+) -> list[dict]:
+    """Return the entries of an integration."""
+    async with session.get(
+        "/api/config/config_entries/entry", params={"domain": domain}, headers=headers
+    ) as response:
+        response.raise_for_status()
+        return await response.json()
 
 
 async def onboard(session: aiohttp.ClientSession, password: str) -> str:
@@ -142,9 +391,9 @@ async def add_store(
     headers: dict,
     entry_id: str,
     name: str,
-    sections: list[str],
+    sections: list[str] | None = None,
 ) -> None:
-    """Add a store with its sections, as in the setup screens."""
+    """Add a store as in the setup screens, with the suggested sections if not given."""
     async with session.post(
         "/api/config/config_entries/subentries/flow",
         json={"handler": [entry_id, "store"]},
@@ -159,6 +408,11 @@ async def add_store(
             path, json={"start_from": "common"}, headers=headers
         ) as response:
             response.raise_for_status()
+            flow = await response.json()
+    if sections is None:
+        (field,) = (f for f in flow["data_schema"] if f["name"] == "sections")
+        suggested = field["description"]["suggested_value"]
+        sections = [section["name"] for section in suggested]
     async with session.post(
         path,
         json={"name": name, "sections": [{"name": section} for section in sections]},
