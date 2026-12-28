@@ -35,7 +35,12 @@ Sort the to-do list you already have in the order you walk through a store.
 - Items are in section order, then alphabetical by product, also under "Other". The same product always ends up together.
 - The alphabetical order is that of the language the store was added in, since everyone shares the list.
 - Each list remembers its current store. Without a store given, sorting uses that one. If there are several stores and none has been used for the list, actions ask for one.
-- A list is sorted when asked to, when its store is switched, when an item is added through Smart Groceries, and when an item is moved in the card. Never because of other changes. Correcting a section with an action does not sort.
+- A list is sorted as a whole when asked to, when its store is switched, when an item is added through Smart Groceries, and when an item is moved in the card.
+- It is also sorted when the order of its current store changes without any new item: when the store's sections are changed in the setup screens, and when a product's section is corrected with an action. Only lists used for shopping are, and not if the change makes no difference, such as a new name for the store.
+- Items added some other way, such as by voice or in Home Assistant's own list view, are moved to their place for the current store, each to right after the item that comes before it in store order. Only new items are moved, so a sorted list stays sorted and an order made by hand is kept. An item is new if it was added, or unchecked so that it is left to buy again. This only happens on lists used for shopping, and the AI is never asked.
+- New items are moved once nothing has been added, removed or checked off for two seconds, since several are often added in a row and each move can be a call over the network. Duplicates are removed first, without waiting.
+- What is new is not known after a restart, or when the list has been reloaded, so nothing is moved until the next change. If a move fails, it is logged and tried again after the next change, not before.
+- Opening the card never sorts the list. It cannot be told then whether the order is outdated or made by hand, and looking at a list should not change it.
 
 **Names and corrections**
 
@@ -77,7 +82,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - The same product with a different amount or note is added beside the first. The card asks first, see below.
 - An item is only ever replaced after the user said yes in the card. Actions cannot replace. The item becomes what was typed, so its old note is cleared, unless only the list's own app can change notes.
 - Adding a product that is checked off unchecks that item, with the text just typed. Its note only comes back if the user picked that item, by unchecking it or among those offered while typing, since a note such as "for Saturday" may be about last time, or if only the list's own app can change notes. A product is never both left to buy and checked off.
-- Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They wait for the next sort, and duplicates for the cleanup.
+- Items added by voice or in Home Assistant's own list view bypass Smart Groceries. They are moved to their place soon after, and duplicates are removed.
 
 **Checked off and duplicates**
 
@@ -96,7 +101,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - The logo is the icon beside the store's name, where it takes no room from the list. It has its own colours there, on a background of its own, so that it is recognised and works with any theme. When nothing is left to buy, its cart is shown larger, in the theme's colour, with the name Smart Groceries. The card says its name nowhere else, since people look at it many times a day.
 - An item's note is shown under its name, in the smaller, secondary text of Home Assistant's own to-do card, also among the checked-off items. It has at most two lines, so that a long one does not push the list away, and is plain text, which is lighter than Markdown with long lists. Items without a note look as if there were none. Notes are also shown where the user chooses between items: when asked about adding, and among the checked-off items offered while typing.
 - "Edit note" in an item's menu, or "Add note" if it has none, opens the note in a field for several lines. Saving it empty removes the note. Web addresses in the note are links below the field, such as to a product in the store, since the list itself has none to tap by accident. Lists that do not support descriptions do not get it.
-- Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ until the next sort.
+- Items are shown under the section that is known for them, whatever order the list is in, and alphabetically by product. The card and Home Assistant's own list view can differ, such as after dragging by hand there, until the next time the list is sorted.
 - Empty sections are only shown while dragging and in Edit sections. They are always in the "Move to" menu.
 - Faint lines between the items, from the text on, keep each row clearly its own, and so do lines after collapsed sections. Under a mouse, the lines around what is hovered go, so that its highlight is whole. Rows are a little taller than a thumb needs, and headings are as tall, with the text in the middle.
 - Tapping anywhere on a section's heading collapses it, and tapping it again opens it. A collapsed heading says how many items it hides. Items added or moved to it only raise that number. It is remembered in the browser for each list and store, since it is a personal view and not shared like the sections. There is no button to collapse all, since sections that are done disappear anyway. Dragging and Edit sections fold the list as before, and afterwards it is collapsed as it was. A collapsed "Other" still explains how to teach a new store.
@@ -111,7 +116,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Starts with the list's current store, or the first store if there is none. The card always says which store it shows when it sorts or adds. Without any stores, it is a plain list with a link to the setup screens.
 - The store is switched in a menu by its name. Everyone gets the menu, also with one store, with "Edit sections" after the stores. Administrators also get "Edit stores" and "Add store" last, which both open the setup screens. Home Assistant has no address for editing one store, so it is not opened directly. Others do not get those two, since they cannot open the setup screens.
 - "Edit sections" folds the card to the headings of all sections of the store shown, also empty ones, as while an item is dragged. Each heading but "Other" shows a drag icon, also on touch screens, since that is what the view is for. Pressing and holding a heading drags it, and the other headings glide aside to make room as it moves, or jump if the device asks for reduced motion, so that the gap is where it lands. The spot where it would land is outlined and filled, as the section an item would land in is. It goes before the first heading whose middle is below the finger, but never after "Other", which cannot be moved. Lines between the headings, and a highlight under a mouse, keep each heading clearly its own row. A field at the bottom adds a section, last before "Other", and the message afterwards has Undo, which removes it again. Each change is saved at once and every card follows. "Done" goes back to the list. Lists that cannot be reordered look the same, since the card still shows them by section.
-- There is one sort button, so that nobody has to choose between sorting and asking the AI. It is shown when the list is not in order, such as after adding by voice, or when an AI Task is chosen and the list has products the AI can be asked about. In the second case it says "Sort with AI", since that can cost something, and asks the AI first. The AI's answers sort the list. Lists that cannot be reordered are still shown by section, and only get the button to ask the AI. While the list is sorted or switched to another store, the rest of the card is dimmed and cannot be used, and says which, so that it is clear that something happens.
+- There is no button for only sorting, since the list keeps its order, and sorting changes nothing that can be seen in the card. "Sort with AI" is shown when an AI Task is chosen and the list has products the AI can be asked about. It says so since that can cost something. The AI's answers sort the list, if it can be reordered. While the list is sorted or switched to another store, the rest of the card is dimmed and cannot be used, and says which, so that it is clear that something happens.
 - The last entry in Move to is "New section…". It asks for a name, adds the section to the store shown, last before "Other", and moves the item there. Undo in the message afterwards moves the item back and removes the section again, with anything else placed in it meanwhile.
 - Moving an item to another section is always remembered for that store, by anyone who may change the list. The message after a move says so, with the store's name. Undo restores exactly what was known before. There is no "just this time", since the item would have no section to stay in.
 - Items are dragged by pressing and holding the row. It then lifts with a shadow, without any other highlight. Scrolling never lifts it. There is no handle, since "Move to" in the menu does the same for those who do not find dragging.
@@ -119,7 +124,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Letting go where no section is outlined, in the item's own section, or pressing Escape, puts the item back, and it stays where it was on the screen. The item fades while letting go would put it back. A finger that slips off the side of the card still counts, but a mouse that leaves the card puts the item back.
 - With a mouse, pressing and moving is enough to drag, since a mouse does not scroll. Hovering a row highlights it like Home Assistant's own lists, and a row that can be dragged shows a hand and a faint drag icon. Touch screens show none of this.
 - Dragging only changes the section. There is no order by hand within a section.
-- "Sort with AI" asks once for all products the AI can be asked about, and is only "Sort" again, or gone, when they are answered. Only those who may change the list can use it. While the AI is asked, the rest of the card is dimmed and cannot be used, and says that it sorts with AI. If the AI fails, the list is left as it is and the button stays.
+- "Sort with AI" asks once for all products the AI can be asked about, and is gone when they are answered. Only those who may change the list can use it. While the AI is asked, the rest of the card is dimmed and cannot be used, and says that it sorts with AI. If the AI fails, the list is left as it is and the button stays.
 - Adding a product that is already there with a different amount or note asks before anything is changed: Replace, beside each such item, Add too, or Cancel. With the same amount and note, it only says that the item is already there.
 - While typing in the field for adding, up to five checked-off items are offered in a box right under it and over the list, so that the list does not move, as they were written: products that start with the text first, then those that have it anywhere, alphabetically in each. Cleanup and amounts are ignored, as everywhere. One tap brings an item back, as unchecking it would. The integration looks them up after a short pause in typing, since the card only has the checked-off items while their group is open. Answers about older text are left out. With a keyboard, the arrow keys choose one for Enter to add: down from the last goes to the first, and up from the first back to what is typed. Escape or touching anything else closes the box until more is typed. Deleted and cleared items are gone, so they are not offered.
 - Whether a suggested spelling is the same product is asked under the field for adding, with Same and Not the same, until it is answered. Every card asks the same, and the list can be used meanwhile. It waits while the card asks about adding.
@@ -152,7 +157,7 @@ Everything up to step 6 works without AI.
    3. "Move to" menu with Undo (done)
    4. Dragging between sections (done)
 7. AI for unknown items and spellings, with remembered answers
-   1. Sections for unknown products, from the sort button in the card (done)
+   1. Sections for unknown products, from Sort with AI in the card (done)
    2. Spellings (done)
 8. One product once: checked-off items as history, and duplicate cleanup (done)
 9. Checked-off items by section in the card (done)
@@ -160,6 +165,6 @@ Everything up to step 6 works without AI.
 11. Know common products from the start (done)
 12. Optional: choose the store from the zone you are in
 
-Later ideas: frequently bought items, and sorting when items are added by voice.
+Later ideas: frequently bought items.
 
 Before sharing: short videos of sorting a list, dragging an item to teach it, and setting up a store.
