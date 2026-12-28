@@ -118,6 +118,102 @@ test("a collapsed Other still explains how to teach a new store", async ({
   expect(await dashboard.sections()).toEqual([["Other", []]]);
 });
 
+test.describe("Not in this store", () => {
+  const withElsewhere = [
+    { summary: "candles", section: "other" },
+    { summary: "bread", section: "not_in_store" },
+    { summary: "rolls", section: "not_in_store" },
+  ];
+
+  test("is last and collapsed at first, with how many items there are", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(withElsewhere));
+
+    expect(await dashboard.sections()).toEqual([
+      ["Other", ["candles"]],
+      ["Not in this store", []],
+    ]);
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
+    await expect(heading(page, "Not in this store")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("stays open after reloading the page, only in the store it was opened in", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(withElsewhere));
+    await heading(page, "Not in this store").tap();
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store");
+
+    await dashboard.open();
+    await dashboard.show(view(withElsewhere));
+
+    expect(await dashboard.sections()).toEqual([
+      ["Other", ["candles"]],
+      ["Not in this store", ["bread", "rolls"]],
+    ]);
+    await dashboard.send(view(withElsewhere, { store: "market" }));
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
+
+    await dashboard.send(view(withElsewhere));
+    await heading(page, "Not in this store").tap();
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
+  });
+
+  test("is not shown while empty", async ({ dashboard, page }) => {
+    await dashboard.show(view(items));
+
+    await expect(heading(page, "Not in this store")).toHaveCount(0);
+  });
+
+  test("has a paler heading, but items like any other", async ({ dashboard, page }) => {
+    await dashboard.show(view(withElsewhere));
+    await heading(page, "Not in this store").tap();
+    const weight = (id: string) =>
+      page
+        .locator(`section[data-id=${id}] .name`)
+        .evaluate((element) => Number(getComputedStyle(element).fontWeight));
+    const look = (id: string) =>
+      page
+        .locator(`section[data-id=${id}] li span`)
+        .first()
+        .evaluate((element) => {
+          const { color, fontWeight, opacity } = getComputedStyle(element);
+          return { color, fontWeight, opacity };
+        });
+
+    expect(await weight("not_in_store")).toBeLessThan(await weight("other"));
+    expect(await look("not_in_store")).toEqual(await look("other"));
+  });
+
+  test("does not explain how to teach the store", async ({ dashboard, page }) => {
+    await dashboard.show(view(withElsewhere, { has_corrections: false }));
+
+    await expect(page.locator(".how-to-teach")).toHaveCount(1);
+    await expect(page.locator("section[data-id=other] .how-to-teach")).toHaveCount(1);
+  });
+
+  test("an item can be dragged there while it is empty", async ({ dashboard, page }) => {
+    await page.clock.install();
+    await dashboard.show(view(items));
+    const finger = new Finger(page);
+
+    await finger.press(page.getByRole("listitem").filter({ hasText: "milk" }));
+    await finger.hold();
+    await finger.moveTo(page.locator("section[data-id=not_in_store]"));
+    await finger.release();
+
+    await expect.poll(() => dashboard.asked()).toEqual([
+      [
+        "smart_groceries/list/move_item",
+        { entity_id: "todo.groceries", store: "shop", item: "milk", section: "not_in_store" },
+      ],
+    ]);
+  });
+});
+
 test("the count is lighter than the name, so that it reads as an aside", async ({
   dashboard,
   page,

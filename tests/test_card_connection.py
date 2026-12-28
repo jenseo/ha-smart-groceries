@@ -875,7 +875,7 @@ async def test_undoing_a_new_section_moves_the_item_back_and_removes_it(
             ),
         ),
         (
-            "finns inte i butiken",
+            "inte i denna butik",
             (
                 'Every store already has "Other" and "Not in this store". '
                 "Remove the section or choose another name"

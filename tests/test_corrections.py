@@ -178,8 +178,8 @@ async def test_other_can_be_chosen(
     ("language", "not_in_store"),
     [
         ("en", "Not in this store"),
-        ("sv", "Finns inte i butiken"),
-        ("en", "Finns inte i butiken"),
+        ("sv", "Inte i denna butik"),
+        ("en", "Inte i denna butik"),
         ("sv", "Not in this store"),
         ("de", "Nicht in diesem Geschäft"),
         ("nl", "Niet in deze winkel"),
@@ -286,7 +286,7 @@ async def test_a_correction_to_other_is_remembered(
             (
                 "Corner Shop har ingen avdelning som heter Mejeri. "
                 "Välj någon av dessa: Fruit and greens, Bakery, Dairy and eggs, "
-                "Övrigt, Finns inte i butiken."
+                "Övrigt, Inte i denna butik."
             ),
         ),
     ],

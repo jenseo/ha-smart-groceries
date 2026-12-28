@@ -244,7 +244,7 @@ async def test_empty_and_repeated_names_can_be_corrected(
         ("en", "Övrigt"),
         ("sv", "Other"),
         ("en", "Not in this Store"),
-        ("en", "Finns inte i butiken"),
+        ("en", "Inte i denna butik"),
         ("sv", "Pas dans ce magasin"),
     ],
 )
@@ -767,7 +767,7 @@ async def add_own_section(hass: HomeAssistant, entry: ConfigEntry, name: str) ->
     await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize("name", ["Not in this store", "finns INTE i butiken"])
+@pytest.mark.parametrize("name", ["Not in this store", "inte i DENNA butik"])
 async def test_a_section_with_the_same_name_becomes_the_built_in_one(
     hass: HomeAssistant, stores: ConfigEntry, name: str
 ) -> None:

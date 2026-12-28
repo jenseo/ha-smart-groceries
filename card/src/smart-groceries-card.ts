@@ -27,17 +27,20 @@ import {
 } from "./home-assistant";
 import {
   followList,
-  collapsedSections,
-  rememberCollapsed,
+  isBuiltIn,
+  isCollapsed,
+  rememberToggled,
   rememberView,
   rememberedView,
-  type CollapsedSections,
+  toggledSections,
+  SECTION_NOT_IN_STORE,
   SECTION_OTHER,
   type Item,
   type ListView,
   type Section,
   type SpellingQuestion,
   type Store,
+  type ToggledSections,
 } from "./list-view";
 import { logo, logoInColour } from "./logo";
 import { fill, textsIn } from "./texts";
@@ -166,10 +169,10 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
 
-  /** The sections whose items are hidden, per store, for the list in `_collapsedFor`. */
-  @state() private _collapsed: CollapsedSections = {};
+  /** The sections someone collapsed or opened, for the list in `_toggledFor`. */
+  @state() private _toggled: ToggledSections = {};
 
-  private _collapsedFor?: string;
+  private _toggledFor?: string;
 
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
@@ -295,9 +298,9 @@ export class SmartGroceriesCard extends LitElement {
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
-    if (this._config && this._collapsedFor !== this._config.entity) {
-      this._collapsedFor = this._config.entity;
-      this._collapsed = collapsedSections(this._config.entity);
+    if (this._config && this._toggledFor !== this._config.entity) {
+      this._toggledFor = this._config.entity;
+      this._toggled = toggledSections(this._config.entity);
     }
     // Not back unasked when a store is added again.
     if (this._editingSections && !this._shownStore) this._editingSections = false;
@@ -643,7 +646,7 @@ export class SmartGroceriesCard extends LitElement {
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
-      const collapsed = !!this._collapsed[store.id]?.includes(section.id);
+      const collapsed = isCollapsed(this._toggled, store, section);
       const classes = { target: !!dragged, over: this._dragging.over === section.id, collapsed };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
@@ -654,13 +657,15 @@ export class SmartGroceriesCard extends LitElement {
                 @click=${() => this._toggleSection(store, section)}
               >
                 <span class="name">${this._nameOf(section)}</span>${
-                  collapsed ? html`<span class="count">&nbsp;(${items.length})</span>` : nothing
+                  collapsed && items.length
+                    ? html`<span class="count">&nbsp;(${items.length})</span>`
+                    : nothing
                 }
                 <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
               </button>
             </h2>
             ${
-              !section.name && !dragged && view.has_corrections === false
+              section.id === SECTION_OTHER && !dragged && view.has_corrections === false
                 ? this._renderHowToTeach(view, store)
                 : nothing
             }
@@ -671,17 +676,17 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _toggleSection(store: Store, section: Section) {
-    const before = this._collapsed[store.id] ?? [];
+    const before = this._toggled[store.id] ?? [];
     const after = before.includes(section.id)
       ? before.filter((id) => id !== section.id)
       : [...before, section.id];
-    this._collapsed = { ...this._collapsed, [store.id]: after };
-    rememberCollapsed(this._config!.entity, this._collapsed);
+    this._toggled = { ...this._toggled, [store.id]: after };
+    rememberToggled(this._config!.entity, this._toggled);
   }
 
   /**
    * The headings of all sections, also empty ones, as while an item is dragged. Each but
-   * "Other" can be pressed and held to drag it to another place.
+   * those that every store has can be pressed and held to drag it to another place.
    */
   private _renderEditSections(store: Store) {
     const dragged = this._draggingSection.dragged;
@@ -693,7 +698,7 @@ export class SmartGroceriesCard extends LitElement {
       shown,
       (section) => section.id,
       (section) => {
-        const canBeDragged = section.id !== SECTION_OTHER;
+        const canBeDragged = !isBuiltIn(section);
         const isDragged = dragged?.id === section.id;
         return html`<section
           class=${classMap({ target: true, landing: isDragged && !!before })}
@@ -914,7 +919,9 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Above the item that is dragged, when letting go would leave it where it is. */
   private _renderStaysIn(item: Item, store: Store) {
-    const section = store.sections.find(({ id }) => id === item.section) ?? store.sections.at(-1)!;
+    const section = store.sections.find(({ id }) => id === item.section) ?? {
+      id: SECTION_OTHER,
+    };
     return html`<div class="drag-label">
       ${fill(this._texts.stays_in, { section: this._nameOf(section) })}
     </div>`;
@@ -1007,7 +1014,11 @@ export class SmartGroceriesCard extends LitElement {
     const open = this._menuOpenFor === item.uid;
     const sections = open ? store.sections : [own];
     return html`${sections.map(
-      (section) => html`
+      (section) => html`${
+        open && section.id === SECTION_NOT_IN_STORE
+          ? html`<div slot="submenu" role="separator" class="divider"></div>`
+          : nothing
+      }
         <ha-dropdown-item
           slot="submenu"
           .value=${section.id}
@@ -1560,7 +1571,8 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _nameOf(section: Section): string {
-    return section.name ?? this._texts.other;
+    if (section.name !== undefined) return section.name;
+    return section.id === SECTION_NOT_IN_STORE ? this._texts.not_in_store : this._texts.other;
   }
 
   private get _texts() {
@@ -1675,6 +1687,14 @@ export class SmartGroceriesCard extends LitElement {
       padding: 0;
     }
 
+    /*
+     * Thinner, so that it looks a little paler than the others, which have the theme's
+     * secondary colour too. A paler colour would be hard to read.
+     */
+    section[data-id="not_in_store"] h2 {
+      font-weight: var(--ha-font-weight-normal, 400);
+    }
+
     /* The whole heading, so that it is easy to hit with a thumb. */
     .toggle {
       align-items: center;
@@ -1760,6 +1780,12 @@ export class SmartGroceriesCard extends LitElement {
     li.lifted,
     li.menu-open {
       content-visibility: visible;
+    }
+
+    /* In Move to, above what is not a part of the store. */
+    .divider {
+      border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+      margin-block: var(--ha-space-1, 4px);
     }
 
     .draggable {
