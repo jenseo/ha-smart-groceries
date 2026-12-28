@@ -9,9 +9,9 @@ Home Assistant is running for the first time. To start over, stop Home Assistant
 empty config/ except configuration.yaml, and run both again.
 
 It also makes two lists that show what a new user gets, in English and Swedish, each
-with a store that has the suggested sections. scripts/develop makes those again each
-time it starts, with --fresh, so that they are always as new. Nothing else is changed
-then.
+with a store that has the suggested sections. All that is learned is that the store
+does not sell a few of the items. scripts/develop makes those again each time it
+starts, with --fresh, so that they are always as new. Nothing else is changed then.
 """
 
 import asyncio
@@ -79,6 +79,7 @@ class Fresh(NamedTuple):
     entity_id: str
     store: str
     items: list[str]
+    not_in_store: list[str]
 
 
 FRESH = [
@@ -100,6 +101,7 @@ FRESH = [
             "1 can opener",
             "smör",
         ],
+        ["light bulbs", "batteries"],
     ),
     Fresh(
         "sv",
@@ -120,6 +122,7 @@ FRESH = [
             "butter",
             "1 back läsk",
         ],
+        ["glödlampor", "batterier"],
     ),
 ]
 FRESH_DASHBOARD = "fresh-lists"
@@ -236,12 +239,24 @@ async def make_fresh(session: aiohttp.ClientSession, token: str) -> None:
             await finish_flow(
                 session, headers, "local_todo", {"todo_list_name": fresh.list_name}
             )
-            for item in fresh.items:
+            for item in [*fresh.items, *fresh.not_in_store]:
                 await call(
                     session,
                     headers,
                     "todo/add_item",
                     {"entity_id": fresh.entity_id, "item": item},
+                )
+            for product in fresh.not_in_store:
+                await call(
+                    session,
+                    headers,
+                    "smart_groceries/correct_section",
+                    {
+                        "product": product,
+                        # Known by this name in stores of all languages.
+                        "section": "Not in this store",
+                        "store": fresh.store,
+                    },
                 )
             await call(
                 session,
