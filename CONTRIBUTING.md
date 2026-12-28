@@ -52,9 +52,13 @@ When in doubt, leave a unit out. A missed amount only means that a product may h
 to be placed once more or that a duplicate stays, but a wrong one can make two
 different products count as the same.
 
-If the alphabet has letters of its own after Z, as Swedish has å, ä and ö, add
-them to `LETTERS_AFTER_Z` in `custom_components/smart_groceries/alphabet.py`, so
-that items are sorted as in a dictionary.
+If small words can come between the unit and the product, such as "of" in "2 cans of
+tomatoes", add them to `LINKING_WORDS` in the same file.
+
+If the alphabet has letters of its own, as Swedish has å, ä and ö after z, and
+Spanish has ñ after n, add them to `LETTERS_AFTER` in
+`custom_components/smart_groceries/alphabet.py`, so that items are sorted as in a
+dictionary.
 
 ## Development
 

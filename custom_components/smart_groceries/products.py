@@ -43,11 +43,11 @@ UNITS = (
     *("zehe", "zehen", "laib", "laibe", "rolle", "rollen", "tafel", "tafeln"),
 )
 
-# Before a product these need an "of", since they can also be the start of its name:
-# "1 can of tomatoes", but "1 can opener". "Back" is Swedish for crate, but starts
-# "back bacon". "EL" is German for tablespoon, but "El Paso" is a brand. "Stangen" is
-# German for sticks, but "Stangen Sellerie" is celery, while "Sellerie" is mostly
-# celeriac.
+# Before a product these need a linking word, such as "of", since they can also be the
+# start of its name: "1 can of tomatoes", but "1 can opener". "Back" is Swedish for
+# crate, but starts "back bacon". "EL" is German for tablespoon, but "El Paso" is a
+# brand. "Stangen" is German for sticks, but "Stangen Sellerie" is celery, while
+# "Sellerie" is mostly celeriac.
 UNITS_THAT_START_NAMES = (
     *("back", "bag", "bottle", "box", "can", "carton", "cup", "jar", "loaf"),
     *("pack", "roll", "tin", "tube", "el", "stange", "stangen"),
@@ -58,8 +58,15 @@ UNITS_IN_ONE_LANGUAGE = {
     "sv": ("back",),
 }
 """
-Those of the above that need no "of" when Home Assistant is in this language, since
-they only start names in others: "1 Tube Senf" in German, but "1 tube socks".
+Those of the above that need no linking word when Home Assistant is in this language,
+since they only start names in others: "1 Tube Senf" in German, but "1 tube socks".
+"""
+
+LINKING_WORDS = ("of", "de", "di", "d'")
+"""
+Small words between a unit and a product, as in "2 cans of tomatoes".
+
+They count in all languages at once, like the units. After the last, no space is needed.
 """
 
 _NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?: 000)+|\d+(?:[.,]\d+)?)"
@@ -93,7 +100,8 @@ def _patterns_with(units_in_language: tuple[str, ...]) -> _Patterns:
     """Return the patterns with the units that only count in one language."""
     unit = rf"(?:{'|'.join(UNITS + units_in_language)})\.?"
     name_unit = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
-    unit_first = rf"(?:{unit}(?: of)?|{name_unit} of)"
+    linking_word = rf"(?: (?:{'|'.join(LINKING_WORDS)}))"
+    unit_first = rf"(?:{unit}{linking_word}?|{name_unit}{linking_word})"
     unit_last = rf"(?:{unit}|{name_unit})"
 
     first = _one_or_two(rf"(?:{_clear_amount(unit_first)}|{_NUMBER})")
@@ -102,7 +110,7 @@ def _patterns_with(units_in_language: tuple[str, ...]) -> _Patterns:
     return _Patterns(
         only=re.compile(only),
         # In "3 % milk", the number is not an amount.
-        first=re.compile(rf"(?P<amount>{first}) (?!%)(?P<product>.+)"),
+        first=re.compile(rf"(?P<amount>{first})(?: |(?<= d'))(?!%)(?P<product>.+)"),
         # A number alone can be part of the name here, as in "omega 3".
         last=re.compile(rf"(?P<product>.+?) (?P<amount>{last})"),
     )
@@ -117,7 +125,7 @@ _SEPARATOR = rf"[ {re.escape(HYPHENS)}]"
 SEPARATORS_IN_NUMBERS = re.compile(rf"(?<=\d){_SEPARATOR}+(?=\d)")
 OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
 
-AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+")
+AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+'?")
 
 # Mostly in loan words, where people mix them up: "crème", "créme", "creme". Other
 # marks make letters of their own, as in "får" and "far", and are kept.
@@ -157,7 +165,9 @@ def amount_key(item: str, language: str) -> tuple[str, ...]:
     key: list[str] = []
     for amount in amounts:
         parts = [
-            _cleaned_part(part) for part in AMOUNT_PART.findall(amount) if part != "of"
+            _cleaned_part(part)
+            for part in AMOUNT_PART.findall(amount)
+            if part not in LINKING_WORDS
         ]
         # "x2", "2x" and "2" are the same. In "2 x 5 dl", the "x" matters.
         if parts[0] == "x":
@@ -178,11 +188,16 @@ def _cleaned_part(part: str) -> str:
 
 def _cleaned(item: str) -> str:
     """Return the text of an item, regardless of capitals, encoding and some accents."""
-    return without_ignored_accents(item).casefold()
+    return with_usual_characters(item).casefold()
 
 
-def without_ignored_accents(text: str) -> str:
-    """Return text without the accents that people mix up, in its usual encoding."""
+def with_usual_characters(text: str) -> str:
+    """
+    Return text without the accents that people mix up, in its usual encoding.
+
+    Apostrophes are straight, since phones often make them curly.
+    """
+    text = text.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
     text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
     return unicodedata.normalize("NFC", text)
 

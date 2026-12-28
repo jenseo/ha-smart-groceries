@@ -24,6 +24,7 @@ from custom_components.smart_groceries.products import amount_key, product_key
         ("purée", "puree"),
         ("ÀÁÂ ÈÉÊ ÌÍÎ ÒÓÔ ÙÚÛ", "aaa eee iii ooo uuu"),
         ("cre\N{COMBINING GRAVE ACCENT}me", "creme"),
+        ("goat\N{RIGHT SINGLE QUOTATION MARK}s cheese", "goat's cheese"),
     ],
 )
 def test_form_does_not_matter(item: str, product: str) -> None:
@@ -166,6 +167,21 @@ def test_typical_items(item: str, product: str) -> None:
         ("1 Kopfsalat", "Kopfsalat"),
         ("2 Stangen Sellerie", "Stangensellerie"),
         ("2 El Paso Tortillas", "El Paso Tortillas"),
+        # Small words between the unit and the product
+        ("2 kg de tomates", "tomates"),
+        ("500 g di farina", "farina"),
+        ("1 l d'eau", "eau"),
+        ("1 l d' eau", "eau"),
+        ("1 l d\N{RIGHT SINGLE QUOTATION MARK}eau", "eau"),
+        ("1 can de tomates", "tomates"),
+        ("2 cans of 400 g de tomates", "tomates"),
+        # The same words in names
+        ("pommes de terre 1 kg", "pommes de terre"),
+        ("2 pommes de terre", "pommes de terre"),
+        ("1 l huile d'olive", "huile d'olive"),
+        ("2 dl dill", "dill"),
+        ("2 De Cecco", "De Cecco"),
+        ("2 di", "di"),
     ],
 )
 def test_clear_amounts_are_ignored(item: str, product: str) -> None:
@@ -215,6 +231,8 @@ def test_other_numbers_are_kept(item: str, other: str) -> None:
         ("2x milk", "milk x 2"),
         ("cream 2 x 5 dl", "2\N{MULTIPLICATION SIGN}5dl cream"),
         ("2 cans of tomatoes", "tomatoes 2 cans"),
+        ("2 kg de tomates", "tomates 2 kg"),
+        ("1 l d'eau", "eau 1 l"),
         ("2 lb. beef", "beef 2 lb"),
         ("2 milk 5 dl", "2 5 dl milk"),
         ("\N{VULGAR FRACTION ONE HALF} cucumber", "1/2 cucumber"),
