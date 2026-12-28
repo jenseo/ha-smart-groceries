@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.ulid import ulid_now
 
 from .const import ATTR_NOTE, ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
-from .duplicates import async_remove_duplicates
+from .following import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
     async_sort_for,
@@ -31,7 +31,6 @@ from .lists import (
     get_store,
     get_stores,
     in_store_order,
-    is_in_store_order,
     is_left_to_buy,
     list_id,
     product_of,
@@ -607,12 +606,6 @@ def _view(
     return {
         "stores": [_store_view(store) for store in stores],
         "store": store.subentry_id if store else None,
-        "needs_sorting": bool(
-            entity
-            and store
-            and can_be_sorted(entity)
-            and not is_in_store_order(hass, store, entity)
-        ),
         # Only then is the button for asking the AI shown.
         "can_suggest": bool(
             entity

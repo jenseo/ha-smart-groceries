@@ -32,11 +32,12 @@ from .const import (
     CONF_SECTIONS,
     DOMAIN,
 )
-from .duplicates import async_remove_duplicates
+from .following import async_remove_duplicates
 from .links import is_circular
 from .lists import (
     async_sort_after_change,
     async_sort_for,
+    async_sort_lists_with,
     can_be_sorted,
     can_change_notes,
     change_lock,
@@ -47,6 +48,7 @@ from .lists import (
     get_current_store,
     get_stores,
     kind_of,
+    known_section,
     list_id,
     note_of,
     spelling_of,
@@ -273,7 +275,7 @@ async def _async_suggest_sections(call: ServiceCall) -> None:
 
 
 async def _async_correct_section(call: ServiceCall) -> None:
-    """Remember which section a product belongs to in a store."""
+    """Remember the section of a product in a store, and sort the store's lists."""
     hass = call.hass
     store = _find_store(hass, call.data[ATTR_STORE])
     name = call.data[ATTR_SECTION]
@@ -293,7 +295,10 @@ async def _async_correct_section(call: ServiceCall) -> None:
             },
         )
     product = spelling_of(hass, call.data[ATTR_PRODUCT])
+    before = known_section(hass, store, product) or SECTION_OTHER
     await async_remember_correction(hass, store.subentry_id, product, section_id)
+    if before != section_id:
+        await async_sort_lists_with(hass, store.subentry_id)
 
 
 async def _async_link_spelling(call: ServiceCall) -> None:

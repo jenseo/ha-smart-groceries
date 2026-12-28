@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Afdeling kiezen",
-      "description": "Kiest bij welke afdeling een product in een winkel hoort. Dit wordt onthouden en elke keer gebruikt als je voor die winkel sorteert.",
+      "description": "Kiest bij welke afdeling een product in een winkel hoort. Dit wordt onthouden, en de lijsten die die winkel volgen worden opnieuw gesorteerd.",
       "fields": {
         "product": {
           "name": "Product",

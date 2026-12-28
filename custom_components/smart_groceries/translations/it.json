@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Scegli reparto",
-      "description": "Sceglie a quale reparto appartiene un prodotto in un negozio. La scelta viene ricordata e usata ogni volta che ordini per quel negozio.",
+      "description": "Sceglie a quale reparto appartiene un prodotto in un negozio. La scelta viene ricordata, e le liste che seguono quel negozio vengono riordinate.",
       "fields": {
         "product": {
           "name": "Prodotto",

@@ -12,7 +12,16 @@ from homeassistant.setup import async_setup_component
 from custom_components.smart_groceries import sections
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, choose_ai, correct, items, restart, sort, suggest
+from .helpers import (
+    OTHER_LIST,
+    add,
+    choose_ai,
+    correct,
+    items,
+    restart,
+    sort,
+    suggest,
+)
 
 if TYPE_CHECKING:
     from aiohttp.test_utils import TestClient
@@ -274,7 +283,7 @@ async def test_renaming_keeps_what_is_known(
 
 
 @pytest.mark.usefixtures("todo_list")
-async def test_a_new_order_is_used_the_next_time(
+async def test_a_new_order_sorts_the_list(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:
     """Sections can be moved and added, and nothing has to be restarted."""
@@ -287,9 +296,61 @@ async def test_a_new_order_is_used_the_next_time(
         hass, screen, "Corner Shop", [dairy, {"name": "Frozen"}, produce, bakery]
     )
 
-    assert await items(hass) == ["apples", "bread", "milk"]
-    await sort(hass)
+    await hass.async_block_till_done()
     assert await items(hass) == ["milk", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("todo_list", "other_list")
+async def test_only_lists_with_the_store_as_their_current_one_are_sorted(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """The others are in the order of another store, or not used for shopping."""
+    await add(hass, "milk", "apples")
+    await sort(hass, store="Market")
+    await add(hass, "milk", "apples", entity_id=OTHER_LIST)
+    screen = await open_edit_store(hass, stores)
+    produce, bakery, dairy = filled_in(screen)["sections"]
+
+    await save(hass, screen, "Corner Shop", [dairy, bakery, produce])
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["apples", "milk"]
+    assert await items(hass, entity_id=OTHER_LIST) == ["milk", "apples"]
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_a_new_name_for_the_store_does_not_sort(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """The sections are the same, so an order made by hand is kept."""
+    await add(hass, "apples", "bread")
+    await sort(hass)
+    await add(hass, "bananas")
+    screen = await open_edit_store(hass, stores)
+
+    await save(hass, screen, "Village Shop", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["apples", "bread", "bananas"]
+
+
+@pytest.mark.usefixtures("todo_list")
+async def test_a_removed_section_sorts_by_what_is_known_without_it(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Its products are forgotten first, and go where common products say."""
+    await correct(hass, "eggs", "Bakery")
+    await add(hass, "eggs", "milk", "soap")
+    await sort(hass)
+    screen = await open_edit_store(hass, stores)
+    _, _, dairy = filled_in(screen)["sections"]
+
+    await save(
+        hass, screen, "Corner Shop", [{"name": "Dairy"}, dairy | {"name": "Fridge"}]
+    )
+    await hass.async_block_till_done()
+
+    assert await items(hass) == ["eggs", "milk", "soap"]
 
 
 @pytest.mark.usefixtures("todo_list")

@@ -40,7 +40,6 @@ export interface SpellingQuestion {
 export interface ListView {
   stores: Store[];
   store: string | null;
-  needs_sorting: boolean;
   /** Whether there are products to ask the AI about. Not known in older views. */
   can_suggest?: boolean;
   /** Whether the store has been taught any section. Not known in older views. */

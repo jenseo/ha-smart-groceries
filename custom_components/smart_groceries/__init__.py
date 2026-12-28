@@ -8,7 +8,7 @@ from .card_connection import async_setup_card_connection
 from .card_files import async_setup_card_files
 from .common_products import async_load_common_products
 from .const import DOMAIN
-from .duplicates import async_follow_shopping_lists
+from .following import async_follow_shopping_lists
 from .services import async_setup_services
 from .storage import (
     DATA_KNOWLEDGE,

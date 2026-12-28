@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Abteilung wählen",
-      "description": "Wählt, zu welcher Abteilung ein Produkt in einem Geschäft gehört. Das wird gespeichert und jedes Mal verwendet, wenn du für dieses Geschäft sortierst.",
+      "description": "Wählt, zu welcher Abteilung ein Produkt in einem Geschäft gehört. Das wird gespeichert, und die Listen, die diesem Geschäft folgen, werden neu sortiert.",
       "fields": {
         "product": {
           "name": "Produkt",

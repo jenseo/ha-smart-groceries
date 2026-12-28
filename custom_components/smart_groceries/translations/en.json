@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Choose section",
-      "description": "Chooses which section a product belongs to in a store. It is remembered, and used every time you sort for that store.",
+      "description": "Chooses which section a product belongs to in a store. It is remembered, and the lists that follow that store are sorted again.",
       "fields": {
         "product": {
           "name": "Product",

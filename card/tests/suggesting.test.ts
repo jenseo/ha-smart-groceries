@@ -62,7 +62,7 @@ test("the AI is offered in the user's language", async ({ dashboard, page }) => 
 });
 
 test("the store cannot be switched while the AI is asked", async ({ dashboard, page }) => {
-  await dashboard.show(view(items, { can_suggest: true, needs_sorting: true }));
+  await dashboard.show(view(items, { can_suggest: true }));
   await dashboard.hold("smart_groceries/list/suggest_sections");
 
   await page.getByRole("button", { name: "Sort with AI" }).tap();
@@ -71,17 +71,4 @@ test("the store cannot be switched while the AI is asked", async ({ dashboard, p
     "aria-disabled",
     "true",
   );
-});
-
-test("sorting asks the AI first when there is something to ask it about", async ({
-  dashboard,
-  page,
-}) => {
-  await dashboard.show(view(items, { can_suggest: true, needs_sorting: true }));
-
-  await expect(page.getByRole("button", { name: "Sort", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Sort with AI" }).tap();
-
-  // The AI's answers sort the list, so it is not sorted twice.
-  await expect.poll(() => dashboard.asked()).toEqual([suggest]);
 });

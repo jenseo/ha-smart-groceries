@@ -7,7 +7,7 @@ through the store.
 
 As a shopping list, the to-do lists in Home Assistant can be quirky: duplicates
 pile up, and sorting by hand is fiddly. With Smart Groceries you add products
-freely, sort them with one button, and it learns where things go along the way.
+freely, they are sorted for you, and it learns where things go along the way.
 Items are shown under the store's sections, such as Dairy or Bakery, so the
 list is also quicker to scan.
 
@@ -17,7 +17,7 @@ list is also quicker to scan.
 
 - **Sorted for the store you're in.** You decide which sections a store has and
   in which order you pass them, and the list follows. Switch store, and it
-  follows that one.
+  follows that one. Items added by voice are put in their place too.
 - **Learns from you.** Drag an item to the right section, or choose **Move to**
   in its menu, and it is remembered for that store. Next time it goes straight
   there.
@@ -109,8 +109,11 @@ The card is installed with the integration, so there is nothing else to add.
 
 ## Using the card
 
-Choose the store at the top, and the items follow its sections. When the list
-itself is not in order, such as after adding by voice, a sort button is shown.
+Choose the store at the top, and the items follow its sections. The list itself
+is kept in the same order, if your to-do list can be reordered. Items added in
+another way, such as by voice, are moved to their place after a few seconds. If
+you drag items in Home Assistant's own to-do list, your order is kept until the
+list is sorted again, such as when someone adds or moves an item in the card.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/switch-store.gif" alt="Switching the card from Corner Shop to Market reorders the sections" width="280">
 
@@ -185,7 +188,8 @@ removed from.
 Changes made in Home Assistant show up right away, whichever list you use.
 Changes made in the list's own app, such as adding milk in Bring!, show up in
 Home Assistant the next time it checks the list. Smart Groceries removes
-duplicates when they do, and the card shows the new items in their sections.
+duplicates and moves new items to their place when they do, and the card shows
+them in their sections.
 
 | To-do list                     | Sorting | Removes duplicates | Changes from its own app | Tested  |
 | ------------------------------ | ------- | ------------------ | ------------------------ | ------- |
@@ -251,9 +255,9 @@ OpenAI, Google or a local Ollama. To turn it on:
 2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
 
 The AI is only asked when someone presses **Sort with AI** in the card, or
-uses the `smart_groceries.suggest_sections` action. The sort button only says
-this while the list has products that the store does not know and that the AI
-has not been asked about. Otherwise it sorts without AI. The answers are remembered, so each product is normally only
+uses the `smart_groceries.suggest_sections` action. The button is only shown
+while the list has products that the store does not know and that the AI has not
+been asked about. The answers are remembered, so each product is normally only
 asked about once per store.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Bananas and milk are in their sections from the start, and four items are under Other. After pressing Sort with AI, those move to their sections too" width="280">

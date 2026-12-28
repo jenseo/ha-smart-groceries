@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Wybierz dział",
-      "description": "Wybiera, do którego działu w sklepie należy produkt. Wybór jest zapamiętywany i używany przy każdym sortowaniu dla tego sklepu.",
+      "description": "Wybiera, do którego działu w sklepie należy produkt. Wybór jest zapamiętywany, a listy według tego sklepu są sortowane ponownie.",
       "fields": {
         "product": {
           "name": "Produkt",

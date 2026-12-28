@@ -42,14 +42,18 @@ test("the list waits while the store is switched", async ({ dashboard, page }) =
   await expect(page.getByRole("checkbox", { name: "milk" })).toBeEnabled();
 });
 
-test("the list waits while it is sorted", async ({ dashboard, page }) => {
-  await dashboard.show(view(items, { needs_sorting: true }));
+test("choosing the store that is shown sorts the list again", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
   await dashboard.hold("smart_groceries/list/use_store");
 
-  await page.getByRole("button", { name: "Sort" }).tap();
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Corner Shop" }).tap();
 
   await expect(page.getByRole("status")).toHaveText("Sorting…");
-  await expect(page.getByRole("button", { name: "Sort" })).toHaveCount(0);
+  expect(await dashboard.asked()).toEqual([useStore("shop")]);
 
   await dashboard.release("smart_groceries/list/use_store");
   await expect(page.getByRole("status")).toHaveCount(0);
@@ -67,14 +71,15 @@ test("a problem with switching store is explained", async ({ dashboard, page }) 
 });
 
 test("a problem is explained in the user's language", async ({ dashboard, page }) => {
-  await dashboard.show(view(items, { needs_sorting: true }), { language: "sv" });
+  await dashboard.show(view(items), { language: "sv" });
   await dashboard.fail("smart_groceries/list/use_store", {
     message: "That store no longer exists",
     translation_domain: "smart_groceries",
     translation_key: "store_removed",
   });
 
-  await page.getByRole("button", { name: "Sortera" }).tap();
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Market" }).tap();
 
   await expect
     .poll(() => dashboard.get("messages"))
@@ -82,7 +87,7 @@ test("a problem is explained in the user's language", async ({ dashboard, page }
 });
 
 test("a lost connection is explained", async ({ dashboard, page }) => {
-  await dashboard.show(view(items, { needs_sorting: true }));
+  await dashboard.show(view(items));
   // This is what Home Assistant's connection throws, unlike other problems.
   await dashboard.fail("smart_groceries/list/use_store", {
     type: "result",
@@ -90,7 +95,8 @@ test("a lost connection is explained", async ({ dashboard, page }) => {
     error: { code: 3, message: "Connection lost" },
   });
 
-  await page.getByRole("button", { name: "Sort" }).tap();
+  await page.getByRole("button", { name: "Corner Shop" }).tap();
+  await page.getByRole("menuitem", { name: "Market" }).tap();
 
   await expect
     .poll(() => dashboard.get("messages"))
@@ -155,20 +161,6 @@ test.describe("for those who cannot open the setup screens", () => {
       "Edit sections",
     ]);
   });
-});
-
-test("a list that is not in order can be sorted for the store that is shown", async ({
-  dashboard,
-  page,
-}) => {
-  await dashboard.show(view(items));
-  await expect(page.getByText("milk")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sort" })).toHaveCount(0);
-
-  await dashboard.send(view(items, { needs_sorting: true }));
-  await page.getByRole("button", { name: "Sort" }).tap();
-
-  await expect.poll(() => dashboard.asked()).toEqual([useStore("shop")]);
 });
 
 test.describe("without stores", () => {

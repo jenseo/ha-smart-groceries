@@ -1,14 +1,16 @@
 """Choosing which section a product belongs to in a store."""
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 import probatio
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.components.local_todo.todo import LocalTodoListEntity
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, correct, items, message, restart, sort
+from .helpers import OTHER_LIST, add, correct, items, message, restart, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -27,6 +29,92 @@ async def test_a_product_is_sorted_into_the_chosen_section(
     await sort(hass)
 
     assert await items(hass) == ["bread", "Oatmilk 1 l", "oat milk", "candles"]
+
+
+@pytest.mark.usefixtures("stores", "other_list")
+async def test_a_correction_sorts_the_lists_in_the_order_of_its_store(
+    hass: HomeAssistant,
+) -> None:
+    """Not lists for another store, or that are not used for shopping."""
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+    await add(hass, "milk", "apples", entity_id=OTHER_LIST)
+
+    await correct(hass, "bread", "Stalls", store="Market")
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+    await correct(hass, "milk", "Fruit and greens")
+    assert await items(hass) == ["apples", "milk", "bread"]
+    assert await items(hass, entity_id=OTHER_LIST) == ["milk", "apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_correction_does_not_undo_a_switch_to_another_store(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a slow list, it can come while the list is sorted for the other store."""
+    await correct(hass, "milk", "Stalls", store="Market")
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+    move = LocalTodoListEntity.async_move_todo_item
+    moving, go_on = asyncio.Event(), asyncio.Event()
+
+    async def move_slowly(*args: Any) -> None:
+        """Move an item like a list on the internet does."""
+        moving.set()
+        await go_on.wait()
+        await move(*args)
+
+    monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", move_slowly)
+    switching = hass.async_create_task(sort(hass, store="Market"))
+    await moving.wait()
+    correcting = hass.async_create_task(correct(hass, "bread", "Fruit and greens"))
+    await asyncio.sleep(0.01)
+    go_on.set()
+    await asyncio.gather(switching, correcting)
+
+    assert await items(hass) == ["milk", "apples", "bread"]
+    await sort(hass, store=None)
+    assert await items(hass) == ["milk", "apples", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_correction_that_changes_nothing_does_not_sort(
+    hass: HomeAssistant,
+) -> None:
+    """The order is not outdated, so one made by hand is kept."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+    await add(hass, "apples", "soap")
+
+    await correct(hass, "milk", "Dairy and eggs")
+    await correct(hass, "soap", "Other")
+
+    assert await items(hass) == ["bread", "milk", "apples", "soap"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_correction_is_remembered_also_if_the_list_cannot_be_sorted_now(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Such as when a list on the internet has no connection."""
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+
+    async def no_connection(*_: Any) -> None:
+        """Fail like a list on the internet can do."""
+        msg = "No connection"
+        raise HomeAssistantError(msg)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(LocalTodoListEntity, "async_move_todo_item", no_connection)
+        await correct(hass, "milk", "Fruit and greens")
+    assert "todo.groceries could not be sorted: No connection" in caplog.text
+
+    await sort(hass)
+    assert await items(hass) == ["apples", "milk", "bread"]
 
 
 @pytest.mark.usefixtures("stores")
