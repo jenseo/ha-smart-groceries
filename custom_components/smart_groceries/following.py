@@ -1,30 +1,48 @@
 """
 Lists used for shopping are followed, to tidy up after what bypasses Smart Groceries.
 
-Duplicates are removed when nothing is lost.
+Duplicates are removed when nothing is lost, and new items are moved to their place.
 """
 
 import logging
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.components.todo import TodoItemStatus
+from homeassistant.core import CALLBACK_TYPE, Event, HassJob, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 from .duplicates import duplicates
-from .lists import can_delete, change_lock, get_list, list_id
+from .lists import (
+    async_move_to_place,
+    can_be_sorted,
+    can_delete,
+    change_lock,
+    get_current_store,
+    get_list,
+    list_id,
+)
 from .storage import DATA_KNOWLEDGE, SIGNAL_KNOWLEDGE_CHANGED
 
 if TYPE_CHECKING:
-    from homeassistant.components.todo import TodoItemStatus, TodoListEntity
+    from datetime import datetime
+
+    from homeassistant.components.todo import TodoListEntity
     from homeassistant.config_entries import ConfigEntry
 
 DATA_FOLLOWED: HassKey[dict[str, _FollowedList]] = HassKey(f"{DOMAIN}_followed")
 """The lists used for shopping that are followed, by list id."""
+
+SECONDS_BEFORE_MOVING = 2
+"""
+How long to wait for more changes before moving new items.
+
+Each move can be a call over the network, and several items are often added in a row.
+"""
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,7 +103,7 @@ async def async_remove_duplicates(hass: HomeAssistant, entity: TodoListEntity) -
 
 
 class _FollowedList:
-    """A shopping list whose duplicates are removed whenever it changes."""
+    """A list used for shopping, which is tidied up whenever it changes."""
 
     def __init__(self, hass: HomeAssistant, entity_id: str) -> None:
         """Start following the list, also after it has been reloaded."""
@@ -94,6 +112,10 @@ class _FollowedList:
         self._entity: TodoListEntity | None = None
         self._stop_following_items: CALLBACK_TYPE | None = None
         self._known: dict[str, TodoItemStatus] | None = None
+        """The status of each item when last looked at, or None if not since loaded."""
+        self._new: set[str] = set()
+        """The items left to buy that are not moved to their place yet, by uid."""
+        self._stop_waiting_to_move: CALLBACK_TYPE | None = None
         self._waiting = False
         self._stop_following_state = async_track_state_change_event(
             hass, entity_id, self._async_changed
@@ -104,6 +126,7 @@ class _FollowedList:
     def stop(self) -> None:
         """Stop following the list."""
         self._stop_following_state()
+        self._forget_new()
         if self._stop_following_items:
             self._stop_following_items()
 
@@ -116,6 +139,7 @@ class _FollowedList:
                 self._stop_following_items()
             self._entity = entity
             self._known = None
+            self._forget_new()
             self._stop_following_items = (
                 entity.async_subscribe_updates(self._async_changed) if entity else None
             )
@@ -140,11 +164,13 @@ class _FollowedList:
             duplicates(self._hass, items, self._known) if can_delete(entity) else []
         )
         removed_uids = [item.uid for item in removed if item.uid]
-        self._known = {
-            item.uid: item.status
-            for item in items
-            if item.uid and item.uid not in removed_uids
-        }
+        self._remember(
+            {
+                item.uid: item.status
+                for item in items
+                if item.uid and item.uid not in removed_uids
+            }
+        )
         if removed_uids:
             try:
                 await entity.async_delete_todo_items(removed_uids)
@@ -152,3 +178,58 @@ class _FollowedList:
                 _LOGGER.warning(
                     "Duplicates on %s could not be removed: %s", self.entity_id, error
                 )
+
+    @callback
+    def _remember(self, items: dict[str, TodoItemStatus]) -> None:
+        """Remember the status of each item, and move those that are new soon."""
+        known, self._known = self._known, items
+        # The order does not count, so moves are not taken for changes. A move that
+        # failed is then not tried over and over.
+        if known is None or items == known:
+            return
+        new = {
+            uid
+            for uid, status in items.items()
+            if status == TodoItemStatus.NEEDS_ACTION
+            and (uid in self._new or known.get(uid) != status)
+        }
+        # Wait again from the start, once for changes that come close together.
+        self._forget_new()
+        self._new = new
+        if new:
+            self._stop_waiting_to_move = async_call_later(
+                self._hass,
+                SECONDS_BEFORE_MOVING,
+                HassJob(self._async_move_new, cancel_on_shutdown=True),
+            )
+
+    @callback
+    def _forget_new(self) -> None:
+        """Leave the items where they are."""
+        self._new = set()
+        if self._stop_waiting_to_move:
+            self._stop_waiting_to_move()
+            self._stop_waiting_to_move = None
+
+    async def _async_move_new(self, _now: datetime) -> None:
+        """Move new items to their place for the current store, if there is one."""
+        self._stop_waiting_to_move = None
+        entity = self._entity
+        if entity is None:
+            return
+        async with change_lock(self._hass, entity):
+            # Something can have changed while waiting for the lock.
+            await self.async_remove_duplicates()
+            if entity is not self._entity or not self._new:
+                return
+            store = get_current_store(self._hass, entity)
+            if store and can_be_sorted(entity):
+                try:
+                    await async_move_to_place(self._hass, entity, store, self._new)
+                except HomeAssistantError as error:
+                    # They are still new, so they are moved after the next change.
+                    _LOGGER.warning(
+                        "New items on %s could not be moved: %s", self.entity_id, error
+                    )
+                    return
+            self._new = set()

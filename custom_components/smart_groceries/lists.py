@@ -77,9 +77,37 @@ async def async_sort_for(
         wanted = [
             next(next_to_buy) if is_left_to_buy(item) else item for item in current
         ]
-        await _async_reorder(entity, current, wanted)
+        checked_off = {item.uid for item in current if not is_left_to_buy(item)}
+        await _async_reorder(entity, current, wanted, checked_off)
         await async_remember_current_store(hass, list_id(entity), store.subentry_id)
         await async_remember_shopping_list(hass, list_id(entity))
+
+
+async def async_move_to_place(
+    hass: HomeAssistant, entity: TodoListEntity, store: ConfigSubentry, new: set[str]
+) -> None:
+    """
+    Move only the new items, by uid, each to right after the one before it in the store.
+
+    A sorted list stays sorted, and an order made by hand is kept. Checked-off items
+    between two items do not matter, since moving past them would change nothing.
+    """
+    locks = hass.data.setdefault(DATA_SORT_LOCKS, defaultdict(asyncio.Lock))
+    async with locks[list_id(entity)]:
+        current = list(filter(is_left_to_buy, entity.todo_items or ()))
+        others = [item for item in current if item.uid not in new]
+        # The new items that come right after each of the others, or first in the list.
+        following: defaultdict[str | None, list[TodoItem]] = defaultdict(list)
+        previous = None
+        for item in in_store_order(hass, store, current):
+            if item.uid in new:
+                following[previous].append(item)
+            else:
+                previous = item.uid
+        wanted = following[None] + [
+            item for other in others for item in (other, *following[other.uid])
+        ]
+        await _async_reorder(entity, current, wanted, {item.uid for item in others})
 
 
 def in_store_order(
@@ -354,16 +382,19 @@ def can_be_sorted(entity: TodoListEntity) -> bool:
 
 
 async def _async_reorder(
-    entity: TodoListEntity, current: list[TodoItem], wanted: list[TodoItem]
+    entity: TodoListEntity,
+    current: list[TodoItem],
+    wanted: list[TodoItem],
+    fixed: set[str | None],
 ) -> None:
     """
     Move items from the current order to the wanted order, in the fewest moves.
 
-    Checked-off items have the same place in both, and are never moved. The longest
+    Fixed items, by uid, have the same order in both, and are never moved. The longest
     run of items that is already in order stays, and each other item is moved after
     the item that comes before it.
     """
-    staying = _already_in_order(current, wanted)
+    staying = _already_in_order(current, wanted, fixed)
     previous = None
     for item in wanted:
         if item.uid not in staying:
@@ -371,25 +402,25 @@ async def _async_reorder(
         previous = item.uid
 
 
-def _already_in_order(current: list[TodoItem], wanted: list[TodoItem]) -> set[str]:
+def _already_in_order(
+    current: list[TodoItem], wanted: list[TodoItem], fixed: set[str | None]
+) -> set[str | None]:
     """
     Return the most items that can stay where they are.
 
-    Those are the checked-off items, and items left to buy that are in the same order
-    and between the same checked-off items in both.
+    Those are the fixed items, and others that are in the same order and between the
+    same fixed items in both.
     """
     place = {
-        item.uid: (checked_off_before, index)
-        for index, (item, checked_off_before) in enumerate(
-            zip(current, _checked_off_before(current), strict=True)
+        item.uid: (fixed_before, index)
+        for index, (item, fixed_before) in enumerate(
+            zip(current, _fixed_before(current, fixed), strict=True)
         )
     }
     candidates = [
         (item.uid, place[item.uid][1])
-        for item, checked_off_before in zip(
-            wanted, _checked_off_before(wanted), strict=True
-        )
-        if is_left_to_buy(item) and place[item.uid][0] == checked_off_before
+        for item, fixed_before in zip(wanted, _fixed_before(wanted, fixed), strict=True)
+        if item.uid not in fixed and place[item.uid][0] == fixed_before
     ]
     # Longest increasing run of current places, in wanted order.
     ends: list[int] = []
@@ -404,7 +435,7 @@ def _already_in_order(current: list[TodoItem], wanted: list[TodoItem]) -> set[st
         else:
             ends[length] = index
             end_at[length] = position
-    staying = {item.uid for item in current if not is_left_to_buy(item)}
+    staying = set(fixed)
     position = end_at[-1] if end_at else None
     while position is not None:
         staying.add(candidates[position][0])
@@ -412,12 +443,12 @@ def _already_in_order(current: list[TodoItem], wanted: list[TodoItem]) -> set[st
     return staying
 
 
-def _checked_off_before(items: list[TodoItem]) -> list[int]:
-    """Return how many checked-off items come before each item."""
+def _fixed_before(items: list[TodoItem], fixed: set[str | None]) -> list[int]:
+    """Return how many fixed items come before each item."""
     counts = []
-    checked_off = 0
+    count = 0
     for item in items:
-        counts.append(checked_off)
-        if not is_left_to_buy(item):
-            checked_off += 1
+        counts.append(count)
+        if item.uid in fixed:
+            count += 1
     return counts
