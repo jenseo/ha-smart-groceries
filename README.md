@@ -82,7 +82,7 @@ update, otherwise the old version keeps running. A repair under
 3. Name the store, and put the sections in the order you walk through it.
    Rename, reorder and remove as you like. Common groceries are placed in the
    suggested sections, as long as you keep their names. Items whose section is
-   not known go last, under "Other".
+   not known go under "Other", after the store's own sections.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/add-store.gif" alt="Adding a store named Supermarket, moving Dairy first and removing Pantry" width="280">
 
@@ -143,6 +143,15 @@ the store menu. Press and hold a heading to drag it to its place, and select
 screens.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/edit-sections.gif" alt="Choosing Edit sections in the store menu and dragging Dairy up, while the other sections make room" width="280">
+
+### What a store does not sell
+
+Move an item to **Not in this store** when you have to buy it somewhere else.
+It is remembered for that store. In your other stores, the item is in its usual
+section.
+
+Every store has this section, last on the list. It is collapsed until you open
+it, and shows how many items are in it, so nothing is forgotten.
 
 ### Add items
 

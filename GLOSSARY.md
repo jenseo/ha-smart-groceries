@@ -17,7 +17,7 @@ The store a list was last sorted for, or that was last chosen in the card if the
 _Avoid_: Active store, default store, selected store
 
 **Section**:
-A part of a store, such as Dairy. Every store ends with "Other", for items whose section is not known.
+A part of a store, such as Dairy. Every store ends with "Other", for items whose section is not known, and "Not in this store", for those the store does not sell.
 _Avoid_: Category, aisle, department
 
 **Item**:
@@ -49,11 +49,11 @@ The user's choice that a spelling is an alias of a product, in all stores. It ca
 _Avoid_: Merge, match
 
 **Correction**:
-A section the user chose for a product in a store. "Other" can be chosen too.
+A section the user chose for a product in a store. "Other" and "Not in this store" can be chosen too.
 _Avoid_: Override, rule
 
 **Suggestion**:
-A section the AI chose for a product in a store, when the user asked it to. "Other" can be suggested too. Corrections always count before it.
+A section the AI chose for a product in a store, when the user asked it to. "Other" can be suggested too, but not "Not in this store". Corrections always count before it.
 _Avoid_: Guess, prediction
 
 **Common product**:
