@@ -2114,4 +2114,5 @@ window.customCards.push({
     return textsIn(document.documentElement.lang).description;
   },
   preview: true,
+  documentationURL: "https://github.com/jenseo/ha-smart-groceries",
 });

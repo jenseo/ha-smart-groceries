@@ -20,6 +20,12 @@ test("the card is in the card picker, in the user's language", async ({ page }) 
   expect((await entry()).description).toContain("inköpslista");
 });
 
+test("the card's settings can link to its documentation", async ({ page }) => {
+  expect(await page.evaluate(() => (window as any).customCards[0].documentationURL)).toBe(
+    "https://github.com/jenseo/ha-smart-groceries",
+  );
+});
+
 test("a new card starts with a to-do list", async ({ page }) => {
   const stub = (...entities: string[][]) =>
     page.evaluate(
