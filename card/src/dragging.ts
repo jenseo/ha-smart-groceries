@@ -50,8 +50,7 @@ interface Lift<T> extends Press<T> {
  * When reordering, the row is in the section that is dragged, which the card shows
  * where it would land. Where that is, is the section it would go before: the first whose middle is below the finger. Not the one under
  * the finger, since the card shows the others making room as it moves, which would
- * put another one there. Sections with `data-fixed`, such as "Other", stay
- * last.
+ * put another one there. Sections with `data-fixed`, such as "Other", stay last.
  */
 export class Dragging<T> implements ReactiveController {
   private _pressed?: Press<T>;

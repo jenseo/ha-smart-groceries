@@ -53,7 +53,7 @@ from .lists import (
     note_of,
     spelling_of,
 )
-from .sections import SECTION_OTHER, async_built_in_ids, async_built_in_names
+from .sections import SECTION_OTHER, async_built_in_ids_by_name, async_built_in_names
 from .storage import (
     DATA_KNOWLEDGE,
     async_forget_link,
@@ -281,7 +281,7 @@ async def _async_correct_section(call: ServiceCall) -> None:
     name = call.data[ATTR_SECTION]
     section_id = _find_section_id(store, name)
     if section_id is None:
-        section_id = (await async_built_in_ids(hass)).get(name)
+        section_id = (await async_built_in_ids_by_name(hass)).get(name)
     if section_id is None:
         sections = [section[CONF_NAME] for section in store.data[CONF_SECTIONS]]
         built_in = await async_built_in_names(hass, hass.config.language)

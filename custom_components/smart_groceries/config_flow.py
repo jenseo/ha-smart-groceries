@@ -38,7 +38,7 @@ from .const import (
 from .lists import async_sort_lists_with, get_store
 from .person import async_language_of_person
 from .sections import (
-    async_built_in_ids,
+    async_built_in_ids_by_name,
     async_suggested_sections,
     mistake_in_section_names,
 )
@@ -209,7 +209,7 @@ class StoreFlow(ConfigSubentryFlow):
             return self._show_store("user", {CONF_SECTIONS: suggested})
         name, sections = _clean_up(user_input)
         if errors := _find_mistakes(
-            name, sections, self._stores(), await async_built_in_ids(self.hass)
+            name, sections, self._stores(), await async_built_in_ids_by_name(self.hass)
         ):
             return self._show_store("user", user_input, errors)
         with_ids = _with_ids(sections, known=[])
@@ -236,7 +236,7 @@ class StoreFlow(ConfigSubentryFlow):
             if other_store.subentry_id != store.subentry_id
         ]
         if errors := _find_mistakes(
-            name, sections, other_stores, await async_built_in_ids(self.hass)
+            name, sections, other_stores, await async_built_in_ids_by_name(self.hass)
         ):
             return self._show_store("reconfigure", user_input, errors)
         sections_before = store.data[CONF_SECTIONS]

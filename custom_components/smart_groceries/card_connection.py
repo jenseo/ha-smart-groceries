@@ -40,7 +40,7 @@ from .lists import (
 from .sections import (
     BUILT_IN_SECTIONS,
     SECTION_OTHER,
-    async_built_in_ids,
+    async_built_in_ids_by_name,
     mistake_in_section_names,
 )
 from .services import (
@@ -235,7 +235,7 @@ async def _async_add_section(
     _check_may_change(connection, msg)
     store = _find_store(hass, msg[ATTR_STORE])
     name = msg[CONF_NAME].strip()
-    built_in_names = await async_built_in_ids(hass)
+    built_in_names = await async_built_in_ids_by_name(hass)
     # Read after waiting, so that a section another card just added is kept.
     sections = store.data[CONF_SECTIONS]
     if mistake := mistake_in_section_names(

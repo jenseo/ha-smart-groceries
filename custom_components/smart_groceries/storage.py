@@ -11,7 +11,11 @@ from homeassistant.util.signal_type import SignalType
 from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, is_circular, section_of
 from .products import with_usual_characters
-from .sections import BUILT_IN_SECTIONS, SECTION_NOT_IN_STORE, async_built_in_ids
+from .sections import (
+    BUILT_IN_SECTIONS,
+    SECTION_NOT_IN_STORE,
+    async_built_in_ids_by_name,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -312,7 +316,7 @@ async def async_use_built_in_sections(hass: HomeAssistant, entry: ConfigEntry) -
     """
     built_in_ids = {
         name.casefold(): section_id
-        for name, section_id in (await async_built_in_ids(hass)).items()
+        for name, section_id in (await async_built_in_ids_by_name(hass)).items()
     }
     for store in entry.get_subentries_of_type(SUBENTRY_STORE):
         sections = store.data[CONF_SECTIONS]
@@ -323,10 +327,12 @@ async def async_use_built_in_sections(hass: HomeAssistant, entry: ConfigEntry) -
         }
         if not new_ids:
             continue
-        knowledge = _store_knowledge(hass.data[DATA_KNOWLEDGE], store.subentry_id)
-        knowledge["corrections"] = _with_new_ids(knowledge["corrections"], new_ids)
-        # Saved first, so that nothing is lost if Home Assistant stops in between.
-        await _async_save(hass)
+        # A store with nothing known yet can be waiting for a copy from another store.
+        known = hass.data[DATA_KNOWLEDGE]["stores"].get(store.subentry_id)
+        if known is not None:
+            known["corrections"] = _with_new_ids(known["corrections"], new_ids)
+            # Saved first, so that nothing is lost if Home Assistant stops in between.
+            await _async_save(hass)
         remaining = [section for section in sections if section["id"] not in new_ids]
         hass.config_entries.async_update_subentry(
             entry, store, data={**store.data, CONF_SECTIONS: remaining}

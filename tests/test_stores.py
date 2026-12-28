@@ -826,15 +826,21 @@ async def test_what_the_ai_put_in_a_section_with_the_same_name_is_forgotten(
 async def test_a_store_added_while_disabled_does_not_copy_such_a_section(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:
-    """The section becomes the built-in one before what is known is copied."""
+    """The section becomes the built-in one first. What else is known is copied."""
     await add_own_section(hass, stores, "Not in this store")
     await correct(hass, "bread", "Not in this store")
-    await add(hass, "bread", "candles")
+    await add(hass, "bread", "candles", "milk")
     await hass.config_entries.async_unload(stores.entry_id)
     # As an older version saved it.
     data = {
-        "sections": [{"id": "new", "name": "Not in this store"}],
-        "copy_from": {"store": "corner-shop", "sections": {"own": "new"}},
+        "sections": [
+            {"id": "new", "name": "Not in this store"},
+            {"id": "fridge", "name": "Fridge"},
+        ],
+        "copy_from": {
+            "store": "corner-shop",
+            "sections": {"own": "new", "dairy": "fridge"},
+        },
     }
     hass.config_entries.async_add_subentry(
         stores,
@@ -849,6 +855,6 @@ async def test_a_store_added_while_disabled_does_not_copy_such_a_section(
     await hass.config_entries.async_setup(stores.entry_id)
     await hass.async_block_till_done()
 
-    assert saved_stores(stores)["Village Shop"] == []
+    assert saved_stores(stores)["Village Shop"] == ["Fridge"]
     await sort(hass, store="Village Shop")
-    assert await items(hass) == ["bread", "candles"]
+    assert await items(hass) == ["milk", "bread", "candles"]

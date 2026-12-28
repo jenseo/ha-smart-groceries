@@ -52,7 +52,7 @@ async def async_built_in_names(hass: HomeAssistant, language: str) -> dict[str, 
     return {section_id: names[section_id] for section_id in BUILT_IN_SECTIONS}
 
 
-async def async_built_in_ids(hass: HomeAssistant) -> dict[str, str]:
+async def async_built_in_ids_by_name(hass: HomeAssistant) -> dict[str, str]:
     """
     Return the id of each section that every store has, by name.
 
