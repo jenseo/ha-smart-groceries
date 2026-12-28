@@ -150,8 +150,8 @@ Move an item to **Not in this store** when you have to buy it somewhere else.
 It is remembered for that store. In your other stores, the item is in its usual
 section.
 
-Every store has this section, last on the list. It is collapsed until you open
-it, and shows how many items are in it, so nothing is forgotten.
+Every store has this section, last on the list. It is collapsed each time you
+open the card, and shows how many items are in it, so nothing is forgotten.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/not-in-this-store.gif" alt="Choosing Move to and Not in this store in the menu for frozen peas, which then go to that section, last and collapsed, showing 1 item" width="280">
 

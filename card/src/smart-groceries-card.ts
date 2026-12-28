@@ -27,12 +27,12 @@ import {
 } from "./home-assistant";
 import {
   followList,
+  collapsedSections,
   isBuiltIn,
-  isCollapsed,
-  rememberToggled,
+  rememberCollapsed,
   rememberView,
   rememberedView,
-  toggledSections,
+  type CollapsedSections,
   SECTION_NOT_IN_STORE,
   SECTION_OTHER,
   type Item,
@@ -40,7 +40,6 @@ import {
   type Section,
   type SpellingQuestion,
   type Store,
-  type ToggledSections,
 } from "./list-view";
 import { logo, logoInColour } from "./logo";
 import { fill, textsIn } from "./texts";
@@ -169,10 +168,16 @@ export class SmartGroceriesCard extends LitElement {
   /** Whether the checked-off items are unfolded. Only then are they built, as they can be many. */
   @state() private _checkedOffOpen = false;
 
-  /** The sections someone collapsed or opened, for the list in `_toggledFor`. */
-  @state() private _toggled: ToggledSections = {};
+  /** The sections whose items are hidden, per store, for the list in `_collapsedFor`. */
+  @state() private _collapsed: CollapsedSections = {};
 
-  private _toggledFor?: string;
+  private _collapsedFor?: string;
+
+  /**
+   * The stores where "Not in this store" is open. Not remembered in the browser, so that
+   * it is collapsed each time the card is loaded.
+   */
+  @state() private _notInStoreOpen: ReadonlySet<string> = new Set();
 
   /** The item whose menu was opened last. Only that menu has the sections, since each costs. */
   @state() private _menuOpenFor?: string;
@@ -298,9 +303,10 @@ export class SmartGroceriesCard extends LitElement {
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
-    if (this._config && this._toggledFor !== this._config.entity) {
-      this._toggledFor = this._config.entity;
-      this._toggled = toggledSections(this._config.entity);
+    if (this._config && this._collapsedFor !== this._config.entity) {
+      this._collapsedFor = this._config.entity;
+      this._collapsed = collapsedSections(this._config.entity);
+      this._notInStoreOpen = new Set();
     }
     // Not back unasked when a store is added again.
     if (this._editingSections && !this._shownStore) this._editingSections = false;
@@ -646,7 +652,7 @@ export class SmartGroceriesCard extends LitElement {
     const bySection = itemsBySection(left);
     return store.sections.map((section) => {
       const items = bySection.get(section.id) ?? [];
-      const collapsed = isCollapsed(this._toggled, store, section);
+      const collapsed = this._isCollapsed(store, section);
       const classes = { target: !!dragged, over: this._dragging.over === section.id, collapsed };
       return items.length || dragged
         ? html`<section class=${classMap(classes)} data-id=${section.id}>
@@ -675,13 +681,25 @@ export class SmartGroceriesCard extends LitElement {
     });
   }
 
+  private _isCollapsed(store: Store, { id }: Section): boolean {
+    return id === SECTION_NOT_IN_STORE
+      ? !this._notInStoreOpen.has(store.id)
+      : !!this._collapsed[store.id]?.includes(id);
+  }
+
   private _toggleSection(store: Store, section: Section) {
-    const before = this._toggled[store.id] ?? [];
+    if (section.id === SECTION_NOT_IN_STORE) {
+      const open = new Set(this._notInStoreOpen);
+      if (!open.delete(store.id)) open.add(store.id);
+      this._notInStoreOpen = open;
+      return;
+    }
+    const before = this._collapsed[store.id] ?? [];
     const after = before.includes(section.id)
       ? before.filter((id) => id !== section.id)
       : [...before, section.id];
-    this._toggled = { ...this._toggled, [store.id]: after };
-    rememberToggled(this._config!.entity, this._toggled);
+    this._collapsed = { ...this._collapsed, [store.id]: after };
+    rememberCollapsed(this._config!.entity, this._collapsed);
   }
 
   /**

@@ -95,35 +95,27 @@ export function rememberView(entityId: string, view: ListView): void {
   }
 }
 
-/** Named after what was stored first, so that what people have collapsed is kept. */
-const toggledKey = (entityId: string) => `smart-groceries-card:collapsed:1:${entityId}`;
+const collapsedKey = (entityId: string) => `smart-groceries-card:collapsed:1:${entityId}`;
 
-/**
- * The sections someone collapsed in a list, or opened if they are collapsed at first, by
- * store id and then section id.
- */
-export type ToggledSections = Record<string, string[]>;
+/** The sections whose items are hidden in a list, by store id and then section id. */
+export type CollapsedSections = Record<string, string[]>;
 
-/** Which sections were collapsed or opened in a list, in this browser. */
-export function toggledSections(entityId: string): ToggledSections {
+/** Which sections were collapsed in a list, in this browser. */
+export function collapsedSections(entityId: string): CollapsedSections {
   try {
-    return JSON.parse(localStorage.getItem(toggledKey(entityId)) ?? "{}");
+    return JSON.parse(localStorage.getItem(collapsedKey(entityId)) ?? "{}");
   } catch {
     return {};
   }
 }
 
-export function rememberToggled(entityId: string, toggled: ToggledSections): void {
+export function rememberCollapsed(entityId: string, collapsed: CollapsedSections): void {
   try {
-    localStorage.setItem(toggledKey(entityId), JSON.stringify(toggled));
+    localStorage.setItem(collapsedKey(entityId), JSON.stringify(collapsed));
   } catch {
     // Only how the list is shown.
   }
 }
-
-/** Whether a section's items are hidden. Only those not in this store are at first. */
-export const isCollapsed = (toggled: ToggledSections, store: Store, { id }: Section) =>
-  !!toggled[store.id]?.includes(id) !== (id === SECTION_NOT_IN_STORE);
 
 /**
  * Follow a list, also after Home Assistant has restarted, with its checked-off items

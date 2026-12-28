@@ -139,27 +139,39 @@ test.describe("Not in this store", () => {
     await expect(heading(page, "Not in this store")).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("stays open after reloading the page, only in the store it was opened in", async ({
+  test("stays open while the card is shown, only in the store it was opened in", async ({
     dashboard,
     page,
   }) => {
     await dashboard.show(view(withElsewhere));
     await heading(page, "Not in this store").tap();
-    await expect(heading(page, "Not in this store")).toHaveText("Not in this store");
-
-    await dashboard.open();
-    await dashboard.show(view(withElsewhere));
-
     expect(await dashboard.sections()).toEqual([
       ["Other", ["candles"]],
       ["Not in this store", ["bread", "rolls"]],
     ]);
+
     await dashboard.send(view(withElsewhere, { store: "market" }));
     await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
 
     await dashboard.send(view(withElsewhere));
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store");
     await heading(page, "Not in this store").tap();
     await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
+  });
+
+  test("is collapsed again after reloading the page, unlike other sections", async ({
+    dashboard,
+    page,
+  }) => {
+    await dashboard.show(view(withElsewhere));
+    await heading(page, "Not in this store").tap();
+    await heading(page, "Other").tap();
+
+    await dashboard.open();
+    await dashboard.show(view(withElsewhere));
+
+    await expect(heading(page, "Not in this store")).toHaveText("Not in this store (2)");
+    await expect(heading(page, "Other")).toHaveText("Other (1)");
   });
 
   test("is not shown while empty", async ({ dashboard, page }) => {
