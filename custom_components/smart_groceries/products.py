@@ -41,20 +41,64 @@ UNITS = (
     *("kiste", "kisten", "kasten", "kästen", "sack", "säcke", "netz", "netze"),
     *("schale", "schalen", "bund", "bünde", "kopf", "köpfe", "knolle", "knollen"),
     *("zehe", "zehen", "laib", "laibe", "rolle", "rollen", "tafel", "tafeln"),
+    # Dutch. Names are written as one word here too.
+    *("pond", "ons", "eetlepel", "eetlepels", "theelepel", "theelepels"),
+    *("stuk", "stuks", "plak", "plakken", "plakje", "plakjes", "sneetje", "sneetjes"),
+    *("pakken", "pakje", "pakjes", "zak", "zakken", "zakje", "zakjes"),
+    *("blik", "blikken", "blikje", "blikjes", "fles", "flessen", "flesje", "flesjes"),
+    *("doos", "dozen", "doosje", "doosjes", "potje", "potjes", "potten"),
+    *("bakje", "bakjes", "kuipje", "kuipjes", "krat", "kratten", "beker", "bekers"),
+    *("bos", "bosje", "bosjes", "tros", "trossen", "krop", "kroppen", "netje"),
+    *("teentje", "teentjes", "tenen", "rol", "reep", "repen"),
+    # French. Units and names are often the same word, as in "sac poubelle" and
+    # "filet de poulet", so those are left out.
+    *("gramme", "grammes", "kilogramme", "kilogrammes", "pincée", "pincées"),
+    *("cuillère à soupe", "cuillères à soupe", "cuillère à café", "cuillères à café"),
+    *("pièce", "pièces", "tranche", "tranches", "douzaine", "douzaines"),
+    *("bouteille", "bouteilles", "canette", "canettes", "brique", "briques"),
+    *("paquet", "paquets", "sachet", "sachets", "barquette", "barquettes"),
+    *("bocal", "bocaux", "bouquet", "bouquets", "botte", "bottes"),
+    *("gousse", "gousses", "rouleau", "rouleaux"),
+    # Italian. "Chili", for kilos, is left out, since "2 chili" is mostly the vegetable.
+    *("grammo", "grammi", "chilo", "chilogrammo", "chilogrammi", "etto", "etti"),
+    *("litro", "litri", "cucchiaio", "cucchiai", "cucchiaino", "cucchiaini"),
+    *("pezzo", "pezzi", "dozzina", "dozzine", "pacco", "pacchi", "pacchetto"),
+    *("pacchetti", "confezione", "confezioni", "bottiglia", "bottiglie"),
+    *("lattina", "lattine", "scatola", "scatole", "scatoletta", "scatolette"),
+    *("barattolo", "barattoli", "vasetto", "vasetti", "vaschetta", "vaschette"),
+    *("cassa", "casse", "mazzo", "mazzi", "mazzetto", "mazzetti", "cespo", "cespi"),
+    *("spicchio", "spicchi", "rotolo", "rotoli"),
+    # Spanish. "Bolsa", "barra" and "rollo" are left out, as in "bolsa de basura".
+    *("gramo", "gramos", "kilogramo", "kilogramos", "litros", "pizca"),
+    *("cucharada", "cucharadas", "cucharadita", "cucharaditas"),
+    *("unidad", "unidades", "ud", "uds", "pieza", "piezas", "docena", "docenas"),
+    *("paquete", "paquetes", "botella", "botellas", "lata", "latas", "bote", "botes"),
+    *("tarro", "tarros", "brik", "briks", "caja", "cajas", "bandeja", "bandejas"),
+    *("sobre", "sobres", "garrafa", "garrafas", "malla", "mallas"),
+    *("manojo", "manojos", "diente", "dientes", "loncha", "lonchas"),
+    *("rebanada", "rebanadas", "rodaja", "rodajas"),
 )
 
 # Before a product these need a linking word, such as "of", since they can also be the
 # start of its name: "1 can of tomatoes", but "1 can opener". "Back" is Swedish for
 # crate, but starts "back bacon". "EL" is German for tablespoon, but "El Paso" is a
 # brand. "Stangen" is German for sticks, but "Stangen Sellerie" is celery, while
-# "Sellerie" is mostly celeriac.
+# "Sellerie" is mostly celeriac. "Pak" is Dutch for pack, but starts "pak choi", and
+# "pot" is one in Dutch and French, but starts "pot noodles". Some start names in their
+# own language: "boîte à lunch", "tablettes lave-vaisselle" and "fette biscottate".
 UNITS_THAT_START_NAMES = (
     *("back", "bag", "bottle", "box", "can", "carton", "cup", "jar", "loaf"),
     *("pack", "roll", "tin", "tube", "el", "stange", "stangen"),
+    *("pak", "pot", "pots", "boîte", "boîtes", "tablette", "tablettes"),
+    *("fetta", "fette", "busta", "buste", "sacchetto", "sacchetti"),
+    *("tableta", "tabletas"),
 )
 
 UNITS_IN_ONE_LANGUAGE = {
     "de": ("box", "el", "pack", "tube"),
+    "fr": ("pot", "pots"),
+    # Not in "pak choi", which is sold there under that name too.
+    "nl": ("el", "pak(?! cho[iï])", "pot", "tube"),
     "sv": ("back",),
 }
 """
@@ -71,6 +115,26 @@ They count in all languages at once, like the units. After the last, no space is
 
 _NUMBER = r"(?:(?:\d+ ?)?(?:\d+/\d+|[¼½¾])|\d+(?: 000)+|\d+(?:[.,]\d+)?)"
 _TIMES = "[x\N{MULTIPLICATION SIGN}]"
+
+
+# Mostly in loan words, where people mix them up: "crème", "créme", "creme". Other
+# marks make letters of their own, as in "får" and "far", and are kept.
+# Only on vowels, since on others they can make letters of their own too, as in "ś".
+IGNORED_ACCENTS = re.compile(
+    "(?<=[aeiouAEIOU])[\N{COMBINING ACUTE ACCENT}\N{COMBINING GRAVE ACCENT}"
+    "\N{COMBINING CIRCUMFLEX ACCENT}]+"
+)
+
+
+def with_usual_characters(text: str) -> str:
+    """
+    Return text without the accents that people mix up, in its usual encoding.
+
+    Apostrophes are straight, since phones often make them curly.
+    """
+    text = text.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
+    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
+    return unicodedata.normalize("NFC", text)
 
 
 def _clear_amount(unit: str) -> str:
@@ -98,8 +162,10 @@ class _Patterns(NamedTuple):
 
 def _patterns_with(units_in_language: tuple[str, ...]) -> _Patterns:
     """Return the patterns with the units that only count in one language."""
-    unit = rf"(?:{'|'.join(UNITS + units_in_language)})\.?"
-    name_unit = rf"(?:{'|'.join(UNITS_THAT_START_NAMES)})"
+    # Items are compared without the accents that people mix up.
+    units = with_usual_characters("|".join(UNITS + units_in_language))
+    unit = rf"(?:{units})\.?"
+    name_unit = rf"(?:{with_usual_characters('|'.join(UNITS_THAT_START_NAMES))})"
     linking_word = rf"(?: (?:{'|'.join(LINKING_WORDS)}))"
     unit_first = rf"(?:{unit}{linking_word}?|{name_unit}{linking_word})"
     unit_last = rf"(?:{unit}|{name_unit})"
@@ -126,14 +192,6 @@ SEPARATORS_IN_NUMBERS = re.compile(rf"(?<=\d){_SEPARATOR}+(?=\d)")
 OTHER_SEPARATORS = re.compile(rf"(?<!\d){_SEPARATOR}|{_SEPARATOR}(?!\d)")
 
 AMOUNT_PART = re.compile(rf"{_NUMBER}|{_TIMES}|[^\W\d]+'?")
-
-# Mostly in loan words, where people mix them up: "crème", "créme", "creme". Other
-# marks make letters of their own, as in "får" and "far", and are kept.
-# Only on vowels, since on others they can make letters of their own too, as in "ś".
-IGNORED_ACCENTS = re.compile(
-    "(?<=[aeiouAEIOU])[\N{COMBINING ACUTE ACCENT}\N{COMBINING GRAVE ACCENT}"
-    "\N{COMBINING CIRCUMFLEX ACCENT}]+"
-)
 
 
 # Lists are read again at each change, mostly with the same items.
@@ -189,17 +247,6 @@ def _cleaned_part(part: str) -> str:
 def _cleaned(item: str) -> str:
     """Return the text of an item, regardless of capitals, encoding and some accents."""
     return with_usual_characters(item).casefold()
-
-
-def with_usual_characters(text: str) -> str:
-    """
-    Return text without the accents that people mix up, in its usual encoding.
-
-    Apostrophes are straight, since phones often make them curly.
-    """
-    text = text.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
-    text = IGNORED_ACCENTS.sub("", unicodedata.normalize("NFD", text))
-    return unicodedata.normalize("NFC", text)
 
 
 def _split(text: str, language: str) -> tuple[str, list[str]]:

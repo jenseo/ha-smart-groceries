@@ -1,8 +1,25 @@
 """Recognising the same product in different forms."""
 
+import json
+from pathlib import Path
+
 import pytest
 
+from custom_components.smart_groceries import common_products
 from custom_components.smart_groceries.products import amount_key, product_key
+from custom_components.smart_groceries.sections import LANGUAGES
+
+
+def names_by_section(language: str) -> list[list[str]]:
+    """Return the names of the common products in each section, in a language."""
+    sections, names = (
+        json.loads(Path(common_products.FOLDER, f"{file}.json").read_text())
+        for file in ("sections", language)
+    )
+    return [
+        [name for product in products for name in names[product]]
+        for products in sections.values()
+    ]
 
 
 @pytest.mark.parametrize(
@@ -167,6 +184,50 @@ def test_typical_items(item: str, product: str) -> None:
         ("1 Kopfsalat", "Kopfsalat"),
         ("2 Stangen Sellerie", "Stangensellerie"),
         ("2 El Paso Tortillas", "El Paso Tortillas"),
+        # Dutch units
+        ("2 pakken melk", "melk"),
+        ("1 blik tomaten", "tomaten"),
+        ("3 flessen wijn", "wijn"),
+        ("2 zakjes gist", "gist"),
+        ("1 krop sla", "sla"),
+        ("2 teentjes knoflook", "knoflook"),
+        ("kaas 5 plakken", "kaas"),
+        ("1 pond gehakt", "gehakt"),
+        # French units
+        ("2 bouteilles de lait", "lait"),
+        ("1 boîte de thon", "thon"),
+        ("1 pot de miel", "miel"),
+        ("6 tranches de jambon", "jambon"),
+        ("2 gousses d'ail", "ail"),
+        ("1 douzaine d'œufs", "œufs"),
+        ("farine 2 paquets", "farine"),
+        ("2 cuillères à soupe d'huile", "huile"),
+        ("1 tablette de chocolat", "chocolat"),
+        # Italian units
+        ("2 bottiglie di vino", "vino"),
+        ("3 etti di prosciutto", "prosciutto"),
+        ("1 chilo di patate", "patate"),
+        ("1 pacco di pasta", "pasta"),
+        ("2 lattine di birra", "birra"),
+        ("uova 1 dozzina", "uova"),
+        ("1 spicchio d'aglio", "aglio"),
+        # Spanish units
+        ("2 latas de atún", "atún"),
+        ("1 docena de huevos", "huevos"),
+        ("3 botes de garbanzos", "garbanzos"),
+        ("leche 6 briks", "leche"),
+        ("1 manojo de perejil", "perejil"),
+        ("2 litros de leche", "leche"),
+        ("tomates 4 unidades", "tomates"),
+        # Words that only look like such units
+        ("2 pot noodles", "pot noodles"),
+        ("1 pak choi", "pak choi"),
+        ("2 chili", "chili"),
+        ("1 boîte à lunch", "boîte à lunch"),
+        ("2 tablettes lave-vaisselle", "tablettes lave-vaisselle"),
+        ("2 sacs poubelle", "sacs poubelle"),
+        ("2 fette biscottate", "fette biscottate"),
+        ("2 bolsas de basura", "bolsas de basura"),
         # Small words between the unit and the product
         ("2 kg de tomates", "tomates"),
         ("500 g di farina", "farina"),
@@ -279,6 +340,12 @@ def test_different_amounts(item: str, other: str) -> None:
         ("de", "2 EL Zucker", "Zucker"),
         ("de", "2 Dosen Tomaten", "Tomaten"),
         ("de", "1 can opener", "can opener"),
+        ("nl", "1 pak melk", "melk"),
+        ("nl", "1 pot jam", "jam"),
+        ("nl", "1 tube tandpasta", "tandpasta"),
+        ("nl", "2 el olie", "olie"),
+        ("fr", "1 pot miel", "miel"),
+        ("en", "1 pot noodle", "pot noodle"),
         ("sv", "1 back läsk", "läsk"),
         ("sv", "1 can opener", "can opener"),
         ("sv", "1 tube socks", "tube socks"),
@@ -301,3 +368,23 @@ def test_an_amount_with_a_unit_of_one_language() -> None:
     """The amount is not lost, so that nothing with another amount is removed."""
     assert amount_key("1 Tube Senf", "de") == amount_key("Senf 1 Tube", "de")
     assert amount_key("1 Tube Senf", "de") != amount_key("Senf", "de")
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_an_amount_does_not_move_a_common_product(language: str) -> None:
+    """
+    Whatever language Home Assistant is in, a unit is not taken from its name.
+
+    What is left can be a product in the same section, as "atún" is for "latas de
+    atún". "Rolls" is both a product and a unit, so "2 rolls" is only an amount.
+    """
+    moved = {
+        (system, name)
+        for system in LANGUAGES
+        for names in names_by_section(language)
+        for known in [{product_key(name, system) for name in names}]
+        for name in names
+        if product_key(f"2 {name}", system) not in known
+    }
+
+    assert moved - {(system, "rolls") for system in LANGUAGES} == set()
