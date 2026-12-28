@@ -139,6 +139,29 @@ async def test_accented_letters_follow_the_language(
 
 
 @pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("es", ["nuez", "nuggets", "ñame", "ñoquis", "oliva"]),
+        ("en", ["ñame", "ñoquis", "nuez", "nuggets", "oliva"]),
+        ("pl", ["lody", "luksusowa", "łazanki", "łosoś", "mak"]),
+        ("pl", ["seler", "syrop", "śledź", "śmietana", "tofu"]),
+        ("pl", ["zupa", "źrebięcina", "żelki", "żurek"]),
+    ],
+)
+async def test_some_letters_come_right_after_another(
+    hass: HomeAssistant, language: str, expected: list[str]
+) -> None:
+    """In Spanish ñ comes after n, and Polish has several such letters."""
+    hass.config.language = language
+    await add(hass, *reversed(expected))
+
+    await sort(hass)
+
+    assert await items(hass) == expected
+
+
+@pytest.mark.usefixtures("stores")
 async def test_a_new_store_sorts_alphabetically(hass: HomeAssistant) -> None:
     """Nothing is known about a new store, so everything is under "Other"."""
     await add(hass, "milk", "bread", "apples")

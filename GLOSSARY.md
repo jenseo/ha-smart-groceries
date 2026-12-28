@@ -37,7 +37,7 @@ What an item's description says, such as "lactose-free". Items of the same produ
 _Avoid_: Description, comment
 
 **Cleanup**:
-What is ignored when recognising a product, without asking anyone: capitals, spaces, hyphens, stray question marks, and acute, grave and circumflex accents on vowels, so that "crème", "créme" and "creme" are the same. Letters of their own, such as å, ä, ö, ü and ñ, are kept, so "mal" and "mål" are different. The item's text is never changed.
+What is ignored when recognising a product, without asking anyone: capitals, spaces, hyphens, stray question marks, the difference between straight and curly apostrophes, and acute, grave and circumflex accents on vowels, so that "crème", "créme" and "creme" are the same. Letters of their own, such as å, ä, ö, ü and ñ, are kept, so "mal" and "mål" are different. The item's text is never changed.
 _Avoid_: Normalisation
 
 **Alias**:
