@@ -37,7 +37,12 @@ from .lists import (
     section_of_item,
     spelling_of,
 )
-from .sections import SECTION_OTHER, async_names_of_other, mistake_in_section_names
+from .sections import (
+    BUILT_IN_SECTIONS,
+    SECTION_OTHER,
+    async_built_in_ids_by_name,
+    mistake_in_section_names,
+)
 from .services import (
     NOT_EMPTY,
     async_add_item,
@@ -176,7 +181,7 @@ async def _async_move_item(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     sections = [section[CONF_ID] for section in store.data[CONF_SECTIONS]]
-    if msg[ATTR_SECTION] not in (*sections, SECTION_OTHER):
+    if msg[ATTR_SECTION] not in (*sections, *BUILT_IN_SECTIONS):
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="section_removed"
         )
@@ -230,11 +235,11 @@ async def _async_add_section(
     _check_may_change(connection, msg)
     store = _find_store(hass, msg[ATTR_STORE])
     name = msg[CONF_NAME].strip()
-    names_of_other = await async_names_of_other(hass)
+    built_in_names = await async_built_in_ids_by_name(hass)
     # Read after waiting, so that a section another card just added is kept.
     sections = store.data[CONF_SECTIONS]
     if mistake := mistake_in_section_names(
-        [*(section[CONF_NAME] for section in sections), name], names_of_other
+        [*(section[CONF_NAME] for section in sections), name], built_in_names
     ):
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key=mistake)
     section_id = ulid_now()
@@ -694,13 +699,13 @@ def _questions(
 
 
 def _store_view(store: ConfigSubentry) -> dict[str, Any]:
-    """Return a store with all its sections, including "Other"."""
+    """Return a store with all its sections, including those that every store has."""
     return {
         "id": store.subentry_id,
         "name": store.title,
         "sections": [
             *store.data[CONF_SECTIONS],
-            # Without a name, since the card has it in the language of each person.
-            {CONF_ID: SECTION_OTHER},
+            # Without names, since the card has them in the language of each person.
+            *({CONF_ID: section_id} for section_id in BUILT_IN_SECTIONS),
         ],
     }

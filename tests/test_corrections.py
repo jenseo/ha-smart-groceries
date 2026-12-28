@@ -173,6 +173,51 @@ async def test_other_can_be_chosen(
     assert await items(hass) == ["apples", "bread", "oat milk"]
 
 
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize(
+    ("language", "not_in_store"),
+    [
+        ("en", "Not in this store"),
+        ("sv", "Inte i denna butik"),
+        ("en", "Inte i denna butik"),
+        ("sv", "Not in this store"),
+        ("de", "Nicht in diesem Geschäft"),
+        ("nl", "Niet in deze winkel"),
+        ("fr", "Pas dans ce magasin"),
+        ("it", "Non in questo negozio"),
+        ("es", "No está en esta tienda"),
+        ("pl", "Nie w tym sklepie"),
+    ],
+)
+async def test_a_product_the_store_does_not_sell_goes_after_other(
+    hass: HomeAssistant, language: str, not_in_store: str
+) -> None:
+    """Only in that store. In another one, it is in its usual section."""
+    hass.config.language = language
+    await add(hass, "bread", "soap", "candles")
+    await correct(hass, "bread", "Stalls", store="Market")
+
+    await correct(hass, "bread", not_in_store)
+
+    await sort(hass)
+    assert await items(hass) == ["candles", "soap", "bread"]
+    await sort(hass, store="Market")
+    assert await items(hass) == ["bread", "candles", "soap"]
+
+
+async def test_that_a_store_does_not_sell_a_product_survives_a_restart(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """The section is not saved with the store, but what is in it is remembered."""
+    await add(hass, "bread", "soap")
+    await correct(hass, "bread", "Not in this store")
+
+    await restart(hass, stores)
+    await sort(hass)
+
+    assert await items(hass) == ["soap", "bread"]
+
+
 async def test_corrections_survive_a_restart(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:
@@ -230,7 +275,8 @@ async def test_a_correction_to_other_is_remembered(
             "Corner Shop",
             (
                 "Corner Shop has no section named Diary. "
-                "Choose one of these: Fruit and greens, Bakery, Dairy and eggs, Other."
+                "Choose one of these: Fruit and greens, Bakery, Dairy and eggs, Other, "
+                "Not in this store."
             ),
         ),
         (
@@ -239,7 +285,8 @@ async def test_a_correction_to_other_is_remembered(
             "Corner Shop",
             (
                 "Corner Shop har ingen avdelning som heter Mejeri. "
-                "Välj någon av dessa: Fruit and greens, Bakery, Dairy and eggs, Övrigt."
+                "Välj någon av dessa: Fruit and greens, Bakery, Dairy and eggs, "
+                "Övrigt, Inte i denna butik."
             ),
         ),
     ],

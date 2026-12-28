@@ -1,11 +1,12 @@
 """Adding, editing and removing stores in the setup screens."""
 
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.components.frontend.storage import async_user_store
-from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigSubentry
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.setup import async_setup_component
 
@@ -18,6 +19,7 @@ from .helpers import (
     choose_ai,
     correct,
     items,
+    link,
     restart,
     sort,
     suggest,
@@ -235,20 +237,28 @@ async def test_empty_and_repeated_names_can_be_corrected(
 
 
 @pytest.mark.parametrize(
-    ("language", "other"),
-    [("en", "other"), ("sv", "Övrigt "), ("en", "Övrigt"), ("sv", "Other")],
+    ("language", "built_in"),
+    [
+        ("en", "other"),
+        ("sv", "Övrigt "),
+        ("en", "Övrigt"),
+        ("sv", "Other"),
+        ("en", "Not in this Store"),
+        ("en", "Inte i denna butik"),
+        ("sv", "Pas dans ce magasin"),
+    ],
 )
-async def test_other_cannot_be_added_as_a_section(
-    hass: HomeAssistant, entry: ConfigEntry, language: str, other: str
+async def test_sections_that_every_store_has_cannot_be_added(
+    hass: HomeAssistant, entry: ConfigEntry, language: str, built_in: str
 ) -> None:
-    """Every store already ends with it."""
+    """Otherwise a store could have two with the same name."""
     hass.config.language = language
     screen = await open_add_store(hass, entry)
 
-    screen = await submit(hass, screen, "Corner Shop", "Dairy", other, "Bakery")
+    screen = await submit(hass, screen, "Corner Shop", "Dairy", built_in, "Bakery")
 
     assert screen["type"] is FlowResultType.FORM
-    assert screen["errors"] == {"sections": "section_name_other"}
+    assert screen["errors"] == {"sections": "section_name_built_in"}
 
     result = await submit(hass, screen, "Corner Shop", "Dairy", "Bakery")
 
@@ -444,7 +454,7 @@ async def test_removing_smart_groceries_forgets_all_stores(
         ("market", "Produce", {"name": "store_name_in_use"}),
         ("Corner Shop", " ", {"sections": "section_name_empty"}),
         ("Corner Shop", "dairy and eggs", {"sections": "section_name_repeated"}),
-        ("Corner Shop", "Other", {"sections": "section_name_other"}),
+        ("Corner Shop", "Other", {"sections": "section_name_built_in"}),
     ],
 )
 async def test_mistakes_when_editing_can_be_corrected(
@@ -653,6 +663,27 @@ async def test_a_new_store_knows_what_the_store_it_started_from_knows(
     assert await items(hass) == ["milk", "apples", "bread", "candles", "soap"]
 
 
+async def test_a_new_store_does_not_copy_what_the_other_one_does_not_sell(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """What one store lacks says little about the next."""
+    await correct(hass, "bread", "Not in this store")
+    await correct(hass, "rolls", "Bakery")
+    await correct(hass, "bun", "Not in this store")
+    # The link hides the section that the rolls had, which then does not count either.
+    await link(hass, "rolls", "bun")
+    await add(hass, "bread", "rolls", "candles", "milk")
+    screen = await start_from(hass, stores, "corner-shop")
+
+    await save(hass, screen, "Village Shop", filled_in(screen)["sections"])
+    await hass.async_block_till_done()
+
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "bread", "rolls", "candles"]
+    await sort(hass, store="Corner Shop")
+    assert await items(hass) == ["milk", "candles", "bread", "rolls"]
+
+
 async def test_stores_are_changed_separately_after_one_started_from_the_other(
     hass: HomeAssistant, stores: ConfigEntry
 ) -> None:
@@ -724,3 +755,106 @@ async def test_what_is_known_is_copied_to_a_store_added_while_disabled(
 
     await sort(hass, store="Village Shop")
     assert await items(hass) == ["milk", "apples"]
+
+
+async def add_own_section(hass: HomeAssistant, entry: ConfigEntry, name: str) -> None:
+    """Add a section first in a store, with a name that older versions allowed."""
+    store = entry.subentries["corner-shop"]
+    sections = [{"id": "own", "name": name}, *store.data["sections"]]
+    hass.config_entries.async_update_subentry(
+        entry, store, data={**store.data, "sections": sections}
+    )
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("name", ["Not in this store", "inte i DENNA butik"])
+async def test_a_section_with_the_same_name_becomes_the_built_in_one(
+    hass: HomeAssistant, stores: ConfigEntry, name: str
+) -> None:
+    """When updating. People made it for the same thing, and its products move along."""
+    await add_own_section(hass, stores, name)
+    await correct(hass, "bread", name)
+    await add(hass, "bread", "soap", "milk")
+
+    await restart(hass, stores)
+
+    assert saved_stores(stores)["Corner Shop"] == [
+        "Fruit and greens",
+        "Bakery",
+        "Dairy and eggs",
+    ]
+    await sort(hass)
+    assert await items(hass) == ["milk", "soap", "bread"]
+    await restart(hass, stores)
+    await sort(hass)
+    assert await items(hass) == ["milk", "soap", "bread"]
+
+
+async def test_a_section_with_another_name_for_it_is_left_as_it_is(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """What a section is for is not guessed."""
+    await add_own_section(hass, stores, "Not sold here")
+    await correct(hass, "bread", "Not sold here")
+    await add(hass, "milk", "bread")
+
+    await restart(hass, stores)
+
+    assert saved_stores(stores)["Corner Shop"][0] == "Not sold here"
+    await sort(hass)
+    assert await items(hass) == ["bread", "milk"]
+
+
+async def test_what_the_ai_put_in_a_section_with_the_same_name_is_forgotten(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """Only people choose what a store does not sell, so the AI can be asked again."""
+    ai = await choose_ai(hass, stores)
+    await add_own_section(hass, stores, "Not in this store")
+    ai.sections = {"bulbs": "Not in this store"}
+    await add(hass, "bulbs", "candles")
+    await suggest(hass)
+
+    await restart(hass, stores)
+
+    ai.sections = {"bulbs": "Dairy and eggs"}
+    await suggest(hass)
+    assert ai.asked_about == [["bulbs", "candles"], ["bulbs"]]
+    assert await items(hass) == ["bulbs", "candles"]
+
+
+async def test_a_store_added_while_disabled_does_not_copy_such_a_section(
+    hass: HomeAssistant, stores: ConfigEntry
+) -> None:
+    """The section becomes the built-in one first. What else is known is copied."""
+    await add_own_section(hass, stores, "Not in this store")
+    await correct(hass, "bread", "Not in this store")
+    await add(hass, "bread", "candles", "milk")
+    await hass.config_entries.async_unload(stores.entry_id)
+    # As an older version saved it.
+    data = {
+        "sections": [
+            {"id": "new", "name": "Not in this store"},
+            {"id": "fridge", "name": "Fridge"},
+        ],
+        "copy_from": {
+            "store": "corner-shop",
+            "sections": {"own": "new", "dairy": "fridge"},
+        },
+    }
+    hass.config_entries.async_add_subentry(
+        stores,
+        ConfigSubentry(
+            data=MappingProxyType(data),
+            subentry_type="store",
+            title="Village Shop",
+            unique_id=None,
+        ),
+    )
+
+    await hass.config_entries.async_setup(stores.entry_id)
+    await hass.async_block_till_done()
+
+    assert saved_stores(stores)["Village Shop"] == ["Fridge"]
+    await sort(hass, store="Village Shop")
+    assert await items(hass) == ["milk", "bread", "candles"]

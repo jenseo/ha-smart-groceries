@@ -53,7 +53,7 @@ from .lists import (
     note_of,
     spelling_of,
 )
-from .sections import SECTION_OTHER, async_name_of_other, async_names_of_other
+from .sections import SECTION_OTHER, async_built_in_ids_by_name, async_built_in_names
 from .storage import (
     DATA_KNOWLEDGE,
     async_forget_link,
@@ -280,18 +280,18 @@ async def _async_correct_section(call: ServiceCall) -> None:
     store = _find_store(hass, call.data[ATTR_STORE])
     name = call.data[ATTR_SECTION]
     section_id = _find_section_id(store, name)
-    if section_id is None and name in await async_names_of_other(hass):
-        section_id = SECTION_OTHER
+    if section_id is None:
+        section_id = (await async_built_in_ids_by_name(hass)).get(name)
     if section_id is None:
         sections = [section[CONF_NAME] for section in store.data[CONF_SECTIONS]]
-        other = await async_name_of_other(hass, hass.config.language)
+        built_in = await async_built_in_names(hass, hass.config.language)
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="section_not_found",
             translation_placeholders={
                 "store": store.title,
                 "section": name,
-                "sections": ", ".join([*sections, other]),
+                "sections": ", ".join([*sections, *built_in.values()]),
             },
         )
     product = spelling_of(hass, call.data[ATTR_PRODUCT])

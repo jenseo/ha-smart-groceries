@@ -22,7 +22,7 @@
       "entry_type": "Butik",
       "error": {
         "section_name_empty": "Alla avdelningar måste ha ett namn. Namnge eller ta bort de tomma.",
-        "section_name_other": "\"Övrigt\" finns alltid sist i varje butik. Ta bort den eller välj ett annat namn.",
+        "section_name_built_in": "Alla butiker har redan \"Övrigt\" och \"Inte i denna butik\". Ta bort avdelningen eller välj ett annat namn.",
         "section_name_repeated": "Två avdelningar har samma namn. Byt namn på eller ta bort en av dem.",
         "store_name_empty": "Butiken måste ha ett namn.",
         "store_name_in_use": "Det finns redan en butik med det namnet. Välj ett annat."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Alla avdelningar måste ha ett namn. Namnge eller ta bort de tomma."
     },
-    "section_name_other": {
-      "message": "\"Övrigt\" finns alltid sist i varje butik. Ta bort den eller välj ett annat namn."
+    "section_name_built_in": {
+      "message": "Alla butiker har redan \"Övrigt\" och \"Inte i denna butik\". Ta bort avdelningen eller välj ett annat namn."
     },
     "section_name_repeated": {
       "message": "Två avdelningar har samma namn. Byt namn på eller ta bort en av dem."
@@ -116,7 +116,8 @@
         "frozen": "Fryst",
         "snacks_drinks": "Snacks och dryck",
         "household_hygiene": "Hushåll och hygien",
-        "other": "Övrigt"
+        "other": "Övrigt",
+        "not_in_store": "Inte i denna butik"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Avdelning",
-          "description": "Namnet på avdelningen i butiken, eller \"Övrigt\"."
+          "description": "Namnet på avdelningen i butiken, \"Övrigt\" eller \"Inte i denna butik\"."
         },
         "store": {
           "name": "Butik",

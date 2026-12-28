@@ -2,17 +2,24 @@ import type { Connection } from "./home-assistant";
 
 export interface Section {
   id: string;
-  /** Chosen by the user. "Other" has none, since it is translated. */
+  /** Chosen by the user. Those that every store has have none, since they are translated. */
   name?: string;
 }
 
-/** The id of "Other", which every store ends with. */
+/** The id of "Other", for items whose section is not known. */
 export const SECTION_OTHER = "other";
+
+/** The id of "Not in this store", for what the store does not sell. */
+export const SECTION_NOT_IN_STORE = "not_in_store";
+
+/** Whether every store has the section, after its own ones, so that it stays there. */
+export const isBuiltIn = ({ id }: Section) =>
+  id === SECTION_OTHER || id === SECTION_NOT_IN_STORE;
 
 export interface Store {
   id: string;
   name: string;
-  /** In the order you walk through the store. The last one is "Other". */
+  /** In the order you walk through the store. "Other" and "Not in this store" are last. */
   sections: Section[];
 }
 

@@ -57,11 +57,62 @@ test("all sections can be chosen, also empty ones and Other", async ({
     "Bakery",
     "Dairy",
     "Other",
+    "Not in this store",
     "New section…",
   ]);
   await expect(sections.and(page.locator("[aria-current=true]"))).toHaveText([
     "Fruit and vegetables",
   ]);
+});
+
+test("dividers keep Not in this store apart from the sections and from New section…", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(view(items));
+
+  await page.getByRole("button", { name: "Menu for apples" }).tap();
+  await page.getByRole("menuitem", { name: "Move to" }).tap();
+
+  const dividers = page.getByRole("separator");
+  await expect(dividers).toHaveCount(2);
+  const above = (await dividers.first().boundingBox())!.y;
+  const below = (await dividers.last().boundingBox())!.y;
+  const top = async (name: string) =>
+    (await page.getByRole("menuitem", { name, exact: true }).boundingBox())!.y;
+  expect(above).toBeGreaterThan(await top("Other"));
+  expect(above).toBeLessThanOrEqual(await top("Not in this store"));
+  expect(below).toBeGreaterThan(await top("Not in this store"));
+  expect(below).toBeLessThanOrEqual(await top("New section…"));
+});
+
+test("moving an item to Not in this store says so, and folds it away", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.set("answers", { "smart_groceries/list/move_item": { before } });
+  await dashboard.set("changes", {
+    "smart_groceries/list/move_item": view([
+      items[0],
+      { summary: "milk 2 l", section: "not_in_store" },
+    ]),
+  });
+  await dashboard.show(view(items));
+
+  await moveInMenu(dashboard, "milk 2 l", "Not in this store");
+
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["milk 2 l goes under Not in this store at Corner Shop from now on"]);
+  expect(await dashboard.asked()).toEqual([
+    [
+      "smart_groceries/list/move_item",
+      { ...request, item: "milk 2 l", section: "not_in_store" },
+    ],
+  ]);
+  await expect(page.getByRole("button", { name: "Not in this store" })).toHaveText(
+    "Not in this store (1)",
+  );
 });
 
 test("New section… adds a section and moves the item there", async ({
@@ -73,7 +124,7 @@ test("New section… adds a section and moves the item there", async ({
   const fridge = { id: "fridge", name: "Fridge" };
   const added = view([items[0], { summary: "milk 2 l", section: "fridge" }], {
     stores: [
-      { ...shop, sections: [...shop.sections.slice(0, 3), fridge, { id: "other" }] },
+      { ...shop, sections: [...shop.sections.slice(0, 3), fridge, ...shop.sections.slice(3)] },
       market,
     ],
   });

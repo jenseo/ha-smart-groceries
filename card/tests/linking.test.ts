@@ -20,7 +20,7 @@ async function canLink(dashboard: Dashboard) {
 }
 
 async function openSameAs({ page }: Dashboard, item: string) {
-  await page.getByRole("button", { name: `Menu for ${item}` }).tap();
+  await page.getByRole("button", { name: `Menu for ${item}`, exact: true }).tap();
   await page.getByRole("menuitem", { name: "Same as" }).tap();
 }
 
@@ -50,12 +50,70 @@ test("an item can be linked to another product in its menu", async ({
     .toContainEqual(["Fruit and vegetables", ["tomato", "tomato x2", "tomatoes x3"]]);
 });
 
-test("Same as offers each other product once, alphabetically", async ({ dashboard }) => {
+test("Same as offers each other product once, alphabetically if none looks like it", async ({
+  dashboard,
+  page,
+}) => {
   await dashboard.show(view(items));
 
-  await openSameAs(dashboard, "tomatoes x3");
+  await openSameAs(dashboard, "bread");
 
-  await expect(products(dashboard)).toHaveText(["bread", "tomato"]);
+  await expect(products(dashboard)).toHaveText(["tomato", "tomatoes x3"]);
+  await expect(page.getByRole("separator")).toHaveCount(0);
+});
+
+test("Same as offers products that look like the item first, above a line", async ({
+  dashboard,
+  page,
+}) => {
+  const names = ["apples", "tomatoes", "courgette", "tomatos", "zucchini", "tomato"];
+  await dashboard.show(view(names.map((summary) => ({ summary, section: "other" }))));
+
+  await openSameAs(dashboard, "tomato");
+
+  // The most alike first. The others are still there, since zucchini is courgette.
+  await expect(products(dashboard)).toHaveText([
+    "tomatos",
+    "tomatoes",
+    "apples",
+    "courgette",
+    "zucchini",
+  ]);
+  const divider = page.getByRole("separator");
+  await expect(divider).toHaveCount(1);
+  const { y } = (await divider.boundingBox())!;
+  const top = async (name: string) =>
+    (await page.getByRole("menuitem", { name, exact: true }).boundingBox())!.y;
+  expect(y).toBeGreaterThan(await top("tomatoes"));
+  expect(y).toBeLessThanOrEqual(await top("apples"));
+});
+
+test("Same as has at most three products that look alike first", async ({ dashboard }) => {
+  const names = ["bread", "breads", "bread rolls", "breaded", "bread 1", "apples"];
+  await dashboard.show(
+    view(names.map((summary) => ({ summary, section: "other", product: summary }))),
+  );
+
+  await openSameAs(dashboard, "bread");
+
+  await expect(products(dashboard)).toHaveText([
+    "breads",
+    "bread 1",
+    "breaded",
+    "apples",
+    "bread rolls",
+  ]);
+});
+
+test("Same as has no line when all other products look alike", async ({ dashboard, page }) => {
+  await dashboard.show(
+    view(["tomato", "tomatoes"].map((summary) => ({ summary, section: "other" }))),
+  );
+
+  await openSameAs(dashboard, "tomato");
+
+  await expect(products(dashboard)).toHaveText(["tomatoes"]);
+  await expect(page.getByRole("separator")).toHaveCount(0);
 });
 
 test("Same as does not offer the item's own product", async ({ dashboard }) => {
@@ -63,7 +121,7 @@ test("Same as does not offer the item's own product", async ({ dashboard }) => {
 
   await openSameAs(dashboard, "tomato x2");
 
-  await expect(products(dashboard)).toHaveText(["bread", "tomatoes x3"]);
+  await expect(products(dashboard)).toHaveText(["tomatoes x3", "bread"]);
 });
 
 test("Same as shows that it opens a submenu", async ({ dashboard, page }) => {

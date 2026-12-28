@@ -23,12 +23,13 @@ const shop = {
     { id: "bakery", name: "Bakery" },
     { id: "dairy", name: "Dairy" },
     { id: "other" },
+    { id: "not_in_store" },
   ],
 };
 const market = {
   id: "market",
   name: "Market",
-  sections: [{ id: "other" }],
+  sections: [{ id: "other" }, { id: "not_in_store" }],
 };
 
 /** What the integration tells the card, in the form that its own tests check. */

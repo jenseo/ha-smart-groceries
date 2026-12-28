@@ -16,6 +16,7 @@ from .storage import (
     async_forget_everything,
     async_forget_removed,
     async_load_knowledge,
+    async_use_built_in_sections,
 )
 
 if TYPE_CHECKING:
@@ -38,6 +39,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Smart Groceries."""
+    await async_use_built_in_sections(hass, entry)
     # Stores can also be added and removed while Smart Groceries is disabled.
     await _async_stores_changed(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_stores_changed))

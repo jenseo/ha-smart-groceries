@@ -25,7 +25,7 @@ from .common_products import common_products
 from .const import CONF_LANGUAGE, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, first_known, linked_product
 from .products import amount_key, product_key
-from .sections import SECTION_OTHER
+from .sections import BUILT_IN_SECTIONS, SECTION_NOT_IN_STORE, SECTION_OTHER
 from .storage import (
     DATA_KNOWLEDGE,
     async_remember_current_store,
@@ -161,13 +161,15 @@ def in_store_order(
         section[CONF_ID]: index
         for index, section in enumerate(store.data[CONF_SECTIONS])
     }
+    for section_id in BUILT_IN_SECTIONS:
+        position[section_id] = len(position)
 
     language = language_of(hass, store)
 
     def sort_key(item: TodoItem) -> tuple[int, Any]:
         """Return the place of the section, and then that of the product in it."""
         return (
-            position.get(section_of_item(hass, store, item), len(position)),
+            position[section_of_item(hass, store, item)],
             alphabetical_key(product_of(hass, item.summary), language),
         )
 
@@ -183,7 +185,9 @@ def language_of(hass: HomeAssistant, store: ConfigSubentry | None) -> str:
 def section_of_item(hass: HomeAssistant, store: ConfigSubentry, item: TodoItem) -> str:
     """Return the id of the section an item is in, which is "Other" if not known."""
     section_id = known_section(hass, store, product_of(hass, item.summary))
-    if any(section[CONF_ID] == section_id for section in store.data[CONF_SECTIONS]):
+    if section_id == SECTION_NOT_IN_STORE or any(
+        section[CONF_ID] == section_id for section in store.data[CONF_SECTIONS]
+    ):
         return section_id
     return SECTION_OTHER
 

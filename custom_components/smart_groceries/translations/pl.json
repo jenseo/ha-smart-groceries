@@ -22,7 +22,7 @@
       "entry_type": "Sklep",
       "error": {
         "section_name_empty": "Każdy dział musi mieć nazwę. Nazwij puste działy lub je usuń.",
-        "section_name_other": "„Inne” jest zawsze na końcu w każdym sklepie. Usuń ten dział lub wybierz inną nazwę.",
+        "section_name_built_in": "Każdy sklep ma już działy „Inne” i „Nie w tym sklepie”. Usuń ten dział lub wybierz inną nazwę.",
         "section_name_repeated": "Dwa działy mają tę samą nazwę. Zmień nazwę jednego z nich lub go usuń.",
         "store_name_empty": "Sklep musi mieć nazwę.",
         "store_name_in_use": "Istnieje już sklep o tej nazwie. Wybierz inną."
@@ -86,8 +86,8 @@
     "section_name_empty": {
       "message": "Każdy dział musi mieć nazwę. Nazwij puste działy lub je usuń."
     },
-    "section_name_other": {
-      "message": "„Inne” jest zawsze na końcu w każdym sklepie. Usuń ten dział lub wybierz inną nazwę."
+    "section_name_built_in": {
+      "message": "Każdy sklep ma już działy „Inne” i „Nie w tym sklepie”. Usuń ten dział lub wybierz inną nazwę."
     },
     "section_name_repeated": {
       "message": "Dwa działy mają tę samą nazwę. Zmień nazwę jednego z nich lub go usuń."
@@ -116,7 +116,8 @@
         "frozen": "Mrożonki",
         "snacks_drinks": "Przekąski i napoje",
         "household_hygiene": "Dom i higiena",
-        "other": "Inne"
+        "other": "Inne",
+        "not_in_store": "Nie w tym sklepie"
       }
     },
     "sections": {
@@ -157,7 +158,7 @@
         },
         "section": {
           "name": "Dział",
-          "description": "Nazwa działu w sklepie albo „Inne”."
+          "description": "Nazwa działu w sklepie, „Inne” albo „Nie w tym sklepie”."
         },
         "store": {
           "name": "Sklep",

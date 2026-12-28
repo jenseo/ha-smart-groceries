@@ -46,7 +46,7 @@ test("with a mouse, an item is dragged at once, without holding", async ({
 
   await mouse.press(row(page, "apples"));
   await mouse.moveBy(12);
-  await expect(page.getByRole("heading")).toHaveCount(4);
+  await expect(page.getByRole("heading")).toHaveCount(5);
   await mouse.moveTo(section(page, "Dairy"));
   await mouse.release();
 
@@ -104,6 +104,7 @@ test("empty sections are only shown while dragging", async ({ dashboard, page })
     "Bakery",
     "Dairy",
     "Other",
+    "Not in this store",
   ]);
   await finger.moveTo(section(page, "Other"));
   await finger.moveTo(section(page, "Bakery"));
@@ -130,6 +131,7 @@ test("while dragging, sections only show their heading, and the item that is dra
       ["Bakery", []],
       ["Dairy", []],
       ["Other", []],
+      ["Not in this store", []],
     ]);
   await expect(page.getByText("Drop here")).toHaveCount(0);
   // The item floats, and leaves no gap in its own section.
@@ -183,7 +185,7 @@ test("a lifted item stays over its own section, also when the card cannot scroll
   await finger.press(bananas);
   await finger.hold();
 
-  await expect(page.getByRole("heading")).toHaveCount(4);
+  await expect(page.getByRole("heading")).toHaveCount(5);
   const lifted = (await bananas.boundingBox())!;
   expect(lifted.y).toBeCloseTo(before.y, 0);
   const own = (await section(page, "Fruit and vegetables").boundingBox())!;
@@ -534,7 +536,7 @@ test("a drag that is interrupted changes nothing", async ({ dashboard, page }) =
     await finger.press(row(page, "apples"));
     await finger.hold();
     await finger.moveTo(section(page, "Dairy"));
-    await expect(page.getByRole("heading")).toHaveCount(4);
+    await expect(page.getByRole("heading")).toHaveCount(5);
 
     await interrupt();
 
@@ -568,7 +570,7 @@ test("holding the checkbox does not check the item off", async ({ dashboard, pag
   await page.mouse.move(box.x + 3, box.y + 3);
   await page.mouse.down();
   await page.clock.runFor(600);
-  await expect(page.getByRole("heading")).toHaveCount(4);
+  await expect(page.getByRole("heading")).toHaveCount(5);
   await page.mouse.up();
 
   await expect(page.getByRole("heading")).toHaveCount(2);
@@ -616,7 +618,7 @@ test.describe("in a long list", () => {
 
     await finger.press(cheese);
     await finger.hold();
-    await expect(page.getByRole("heading")).toHaveCount(4);
+    await expect(page.getByRole("heading")).toHaveCount(5);
     expect((await cheese.boundingBox())!.y).toBeCloseTo(before, 0);
     await finger.release();
 
@@ -806,7 +808,7 @@ test.describe("in a long list", () => {
 
       await touch("touchStart", 500);
       await page.clock.runFor(600);
-      await expect(page.getByRole("heading")).toHaveCount(4);
+      await expect(page.getByRole("heading")).toHaveCount(5);
       const lifted = page.locator("li.lifted");
       const before = (await lifted.boundingBox())!.y;
       for (let y = 480; y >= 200; y -= 20) await touch("touchMove", y);
@@ -850,7 +852,7 @@ test("holding and letting go without moving changes nothing", async ({
 
   await finger.press(row(page, "milk"));
   await finger.hold();
-  await expect(page.getByRole("heading")).toHaveCount(4);
+  await expect(page.getByRole("heading")).toHaveCount(5);
   await finger.moveBy(-12);
   await finger.release();
 
@@ -867,7 +869,7 @@ test("letting go of the mouse long after Escape does not check the item off", as
   await page.mouse.move(box.x + 3, box.y + 3);
   await page.mouse.down();
   await page.clock.runFor(600);
-  await expect(page.getByRole("heading")).toHaveCount(4);
+  await expect(page.getByRole("heading")).toHaveCount(5);
 
   await page.keyboard.press("Escape");
   await page.clock.runFor(1000);
