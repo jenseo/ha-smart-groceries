@@ -32,7 +32,7 @@ from .const import (
     CONF_SECTIONS,
     DOMAIN,
 )
-from .duplicates import async_remove_duplicates
+from .following import async_remove_duplicates
 from .links import is_circular
 from .lists import (
     async_sort_after_change,

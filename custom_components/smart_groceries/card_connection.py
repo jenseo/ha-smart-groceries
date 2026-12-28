@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.ulid import ulid_now
 
 from .const import ATTR_NOTE, ATTR_SECTION, ATTR_STORE, CONF_SECTIONS, DOMAIN
-from .duplicates import async_remove_duplicates
+from .following import async_remove_duplicates
 from .lists import (
     async_sort_after_change,
     async_sort_for,
