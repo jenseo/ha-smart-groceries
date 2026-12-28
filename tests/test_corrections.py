@@ -68,6 +68,7 @@ async def test_a_new_correction_replaces_the_earlier_one(hass: HomeAssistant) ->
         ("fr", "Autres"),
         ("it", "Altro"),
         ("es", "Otros"),
+        ("pl", "Inne"),
     ],
 )
 async def test_other_can_be_chosen(

@@ -19,8 +19,8 @@ comes from.
 
 ## Translations
 
-Smart Groceries is in English, Dutch, French, German, Italian, Spanish and Swedish.
-If a text is wrong or sounds odd in your language, open an issue or a pull request. Another language is welcome
+Smart Groceries is in English, Dutch, French, German, Italian, Polish, Spanish and
+Swedish. If a text is wrong or sounds odd in your language, open an issue or a pull request. Another language is welcome
 in the same way, also as an issue with the texts if you would rather not touch the
 code.
 
@@ -31,7 +31,8 @@ what is after the colons, and keep names in braces, such as `{item}`, as they ar
 - `custom_components/smart_groceries/translations` has the setup screens, messages
   and the sections a new store starts with.
 - `custom_components/smart_groceries/common_products_data` has the names of common
-  products: singular, plural and other spellings that people use. Capitals, spaces
+  products: singular, plural and other spellings that people use. If words change
+  after an amount, as in Polish "pomidory" but "1 kg pomidorów", add those forms too. Capitals, spaces
   and hyphens do not matter, so they need no spellings of their own.
 - `card/src/translations` has the card's texts.
 

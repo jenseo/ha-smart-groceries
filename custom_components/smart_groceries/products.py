@@ -77,6 +77,20 @@ UNITS = (
     *("sobre", "sobres", "garrafa", "garrafas", "malla", "mallas"),
     *("manojo", "manojos", "diente", "dientes", "loncha", "lonchas"),
     *("rebanada", "rebanadas", "rodaja", "rodajas"),
+    # Polish, in the forms used after different numbers. "Plastry", "worki" and "kostki"
+    # are left out, since they are also plasters, bin bags and stock cubes.
+    *("gramy", "gramów", "kilogramy", "kilogramów", "dag", "deko"),
+    *("litr", "litry", "litrów", "tuzin", "szt", "sztuka", "sztuki", "sztuk"),
+    *("łyżka", "łyżki", "łyżek", "łyżeczka", "łyżeczki", "łyżeczek"),
+    *("opakowanie", "opakowania", "opakowań", "paczka", "paczki", "paczek"),
+    *("puszka", "puszki", "puszek", "butelka", "butelki", "butelek"),
+    *("słoik", "słoiki", "słoików", "kartony", "kartonów"),
+    *("zgrzewka", "zgrzewki", "zgrzewek", "skrzynka", "skrzynki", "skrzynek"),
+    *("tubka", "tubki", "tubek", "rolka", "rolki", "rolek"),
+    *("tabliczka", "tabliczki", "tabliczek", "bochenek", "bochenki", "bochenków"),
+    *("kromka", "kromki", "kromek", "plasterek", "plasterki", "plasterków"),
+    *("pęczek", "pęczki", "pęczków", "główka", "główki", "główek"),
+    *("ząbek", "ząbki", "ząbków"),
 )
 
 # Before a product these need a linking word, such as "of", since they can also be the
