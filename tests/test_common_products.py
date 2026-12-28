@@ -137,6 +137,10 @@ async def test_capitals_in_the_name_of_a_section_do_not_matter(
     [
         ("sv", ("Mejeri", "Bröd"), ["mjölk", "rågbröd", "bread", "milk"]),
         ("de", ("Brot und Backwaren", "Milchprodukte"), ["Roggenbrot", "Milch"]),
+        ("nl", ("Brood en gebak", "Zuivel"), ["roggebrood", "melk"]),
+        ("fr", ("Pain et viennoiseries", "Produits laitiers"), ["baguette", "lait"]),
+        ("it", ("Pane e prodotti da forno", "Latticini"), ["pane", "latte"]),
+        ("es", ("Panadería", "Lácteos y huevos"), ["pan", "leche"]),
         # There is no translation, so the suggested sections are in English too.
         ("cy", ("Dairy", "Bread"), ["milk", "bread", "mjölk", "rågbröd"]),
     ],

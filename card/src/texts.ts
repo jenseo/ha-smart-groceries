@@ -1,11 +1,15 @@
 import de from "./translations/de.json";
 import en from "./translations/en.json";
+import es from "./translations/es.json";
+import fr from "./translations/fr.json";
+import it from "./translations/it.json";
+import nl from "./translations/nl.json";
 import sv from "./translations/sv.json";
 
 type Texts = typeof en;
 
 /** The languages the card is in. The files are built into it. */
-const LANGUAGES: Record<string, Texts> = { de, en, sv };
+const LANGUAGES: Record<string, Texts> = { de, en, es, fr, it, nl, sv };
 
 /** The card's texts in a language such as "sv" or "en-GB". English if not translated. */
 export const textsIn = (language = "en"): Texts =>

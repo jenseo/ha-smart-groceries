@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries ordena las listas de tareas pendientes que ya tienes. Después, añade las tiendas donde compras y luego la tarjeta Smart Groceries a un panel de control."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IA",
+        "description": "Elige una tarea IA que sugiera secciones para los productos que una tienda aún no conoce. Solo se le pregunta cuando alguien pulsa «Ordenar con IA» en la tarjeta, y solo una vez por producto y tienda. Déjalo vacío para no usar IA.",
+        "data": {
+          "ai_task_entity": "Tarea IA"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Tienda",
+      "error": {
+        "section_name_empty": "Cada sección necesita un nombre. Pon nombre a las vacías o elimínalas.",
+        "section_name_other": "«Otros» siempre va al final en todas las tiendas. Elimínala o elige otro nombre.",
+        "section_name_repeated": "Dos secciones tienen el mismo nombre. Cambia el nombre de una o elimínala.",
+        "store_name_empty": "La tienda necesita un nombre.",
+        "store_name_in_use": "Ya hay una tienda con ese nombre. Elige otro."
+      },
+      "initiate_flow": {
+        "user": "Añadir tienda",
+        "reconfigure": "Editar tienda"
+      },
+      "step": {
+        "start_from": {
+          "title": "Añadir tienda",
+          "description": "Empieza con secciones habituales o con una tienda que ya tienes. De una tienda se copian sus secciones y dónde coloca los productos. Después, las dos tiendas se cambian por separado.",
+          "data": {
+            "start_from": "Empezar con"
+          }
+        },
+        "user": {
+          "title": "Añadir tienda",
+          "description": "Pon las secciones en el orden en que recorres la tienda. Los artículos sin una sección conocida van siempre al final, en «Otros».",
+          "data": {
+            "name": "Nombre",
+            "sections": "Secciones"
+          }
+        },
+        "reconfigure": {
+          "title": "Editar tienda",
+          "description": "Pon las secciones en el orden en que recorres la tienda. Lo aprendido se conserva si cambias el nombre de una sección o la mueves. Si eliminas una sección, sus artículos pasan a «Otros».",
+          "data": {
+            "name": "Nombre",
+            "sections": "Secciones"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "La IA no ha podido sugerir secciones, así que la lista se queda como está: {error}"
+    },
+    "already_same_product": {
+      "message": "«{spelling}» y «{product}» ya son el mismo producto."
+    },
+    "list_cannot_be_sorted": {
+      "message": "El orden de los artículos de {list} no se puede cambiar, así que la lista no se puede ordenar."
+    },
+    "list_not_available": {
+      "message": "{list} no está disponible en este momento."
+    },
+    "no_ai": {
+      "message": "Elige primero una tarea IA en las opciones de Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Elige para qué tienda ordenar {list}: {stores}."
+    },
+    "no_stores": {
+      "message": "No hay ninguna tienda para la que ordenar. Añade primero una tienda a Smart Groceries."
+    },
+    "not_linked": {
+      "message": "«{spelling}» no está vinculado a otro producto."
+    },
+    "section_name_empty": {
+      "message": "Cada sección necesita un nombre. Pon nombre a las vacías o elimínalas."
+    },
+    "section_name_other": {
+      "message": "«Otros» siempre va al final en todas las tiendas. Elimínala o elige otro nombre."
+    },
+    "section_name_repeated": {
+      "message": "Dos secciones tienen el mismo nombre. Cambia el nombre de una o elimínala."
+    },
+    "section_not_found": {
+      "message": "{store} no tiene ninguna sección llamada «{section}». Elige una de estas: {sections}."
+    },
+    "section_removed": {
+      "message": "Esa sección ya no existe."
+    },
+    "store_not_found": {
+      "message": "No hay ninguna tienda llamada «{store}»."
+    },
+    "store_removed": {
+      "message": "Esa tienda ya no existe."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Frutas y verduras",
+        "bread": "Panadería",
+        "meat_fish": "Carne y pescado",
+        "dairy": "Lácteos y huevos",
+        "pantry": "Despensa",
+        "frozen": "Congelados",
+        "snacks_drinks": "Aperitivos y bebidas",
+        "household_hygiene": "Hogar e higiene",
+        "other": "Otros"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Nombre"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Secciones habituales"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Añadir artículo",
+      "description": "Añade un artículo a una lista de tareas pendientes, salvo que el mismo producto, con la misma cantidad y sin nota, ya esté pendiente de comprar. Si se añade, la lista se ordena para la última tienda para la que se ordenó, o para la única que haya. La respuesta indica si se ha añadido el artículo y qué artículos del mismo producto ya estaban.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista de tareas pendientes a la que añadir el artículo."
+        },
+        "item": {
+          "name": "Artículo",
+          "description": "Qué añadir, con o sin cantidad, por ejemplo «leche 2 l»."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Elegir sección",
+      "description": "Elige a qué sección pertenece un producto en una tienda. Se recuerda y se usa cada vez que ordenas para esa tienda.",
+      "fields": {
+        "product": {
+          "name": "Producto",
+          "description": "El producto para el que elegir una sección. Las mayúsculas, los guiones y las cantidades no importan."
+        },
+        "section": {
+          "name": "Sección",
+          "description": "El nombre de la sección en la tienda, u «Otros»."
+        },
+        "store": {
+          "name": "Tienda",
+          "description": "El nombre de la tienda. Las demás tiendas no cambian."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Vincular variante",
+      "description": "Hace que una variante cuente como un producto, por ejemplo «tomates» como «tomate», en todas las tiendas. El texto de tus listas no cambia.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante que vincular. Las mayúsculas, los guiones y las cantidades no importan."
+        },
+        "product": {
+          "name": "Producto",
+          "description": "El producto al que se refiere la variante. Si ambos tienen una sección en una tienda, se usa la de este producto."
+        }
+      }
+    },
+    "sort": {
+      "name": "Ordenar lista",
+      "description": "Ordena una lista de tareas pendientes en el orden en que recorres una tienda. Los artículos de la misma sección van en orden alfabético, y los que no tienen una sección conocida van al final.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista de tareas pendientes que ordenar."
+        },
+        "store": {
+          "name": "Tienda",
+          "description": "El nombre de la tienda para la que ordenar. Déjalo vacío para usar la última para la que se ordenó la lista."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Sugerir secciones",
+      "description": "Pregunta a la tarea IA elegida en las opciones a qué sección pertenece cada producto de una lista que la tienda aún no conoce, y si un producto es una variante de otro que ya has colocado. Las respuestas se recuerdan, así que solo se pregunta una vez por producto y tienda. Lo que eliges tú siempre tiene prioridad. Después se ordena la lista, si es posible.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista de tareas pendientes con los productos por los que preguntar."
+        },
+        "store": {
+          "name": "Tienda",
+          "description": "El nombre de la tienda para la que preguntar. Déjalo vacío para usar la última para la que se ordenó la lista."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Deshacer vínculo",
+      "description": "Hace que una variante vinculada vuelva a ser un producto propio en todas las tiendas. Las secciones elegidas mientras estaban vinculados se conservan para ambos. También deshace una variante sugerida por la IA.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante que se vinculó, no el producto al que se vinculó."
+        }
+      }
+    }
+  }
+}

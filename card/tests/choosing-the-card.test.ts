@@ -87,18 +87,55 @@ test("the card is in Swedish for those who use Swedish", async ({ dashboard, pag
   await expect(page.getByRole("button", { name: "Sortera" })).toBeVisible();
 });
 
-test("the card is in German for those who use German", async ({ dashboard, page }) => {
-  await dashboard.show(
-    view([{ summary: "Milch", section: "dairy", completed: true }], {
-      needs_sorting: true,
-    }),
-    { language: "de" },
-  );
+for (const { language, name, item, texts } of [
+  {
+    language: "de",
+    name: "German",
+    item: "Milch",
+    texts: ["Alles eingekauft.", "Abgehakt (1)", "Sortieren"],
+  },
+  {
+    language: "nl",
+    name: "Dutch",
+    item: "melk",
+    texts: ["Niets meer te kopen.", "Afgevinkt (1)", "Sorteren"],
+  },
+  {
+    language: "fr",
+    name: "French",
+    item: "lait",
+    texts: ["Plus rien à acheter.", "Cochés (1)", "Trier"],
+  },
+  {
+    language: "it",
+    name: "Italian",
+    item: "latte",
+    texts: ["Non c’è più niente da comprare.", "Spuntati (1)", "Ordina"],
+  },
+  {
+    language: "es",
+    name: "Spanish",
+    item: "leche",
+    texts: ["No queda nada por comprar.", "Marcados (1)", "Ordenar"],
+  },
+]) {
+  test(`the card is in ${name} for those who use ${name}`, async ({
+    dashboard,
+    page,
+  }) => {
+    const [nothingLeft, checkedOff, sort] = texts;
+    await dashboard.show(
+      view([{ summary: item, section: "dairy", completed: true }], {
+        needs_sorting: true,
+      }),
+      { language },
+    );
 
-  await expect(page.getByText("Alles eingekauft.")).toBeVisible();
-  await expect(page.getByText("Abgehakt (1)")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sortieren" })).toBeVisible();
-});
+    await expect(page.getByText(nothingLeft)).toBeVisible();
+    await expect(page.getByText(checkedOff)).toBeVisible();
+    await expect(page.getByRole("button", { name: sort })).toBeVisible();
+  });
+}
 
 test("only Other is translated, since the user named the sections", async ({
   dashboard,

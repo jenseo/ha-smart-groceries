@@ -19,8 +19,8 @@ comes from.
 
 ## Translations
 
-Smart Groceries is in English, German and Swedish. If a text is wrong or sounds
-odd in your language, open an issue or a pull request. Another language is welcome
+Smart Groceries is in English, Dutch, French, German, Italian, Spanish and Swedish.
+If a text is wrong or sounds odd in your language, open an issue or a pull request. Another language is welcome
 in the same way, also as an issue with the texts if you would rather not touch the
 code.
 

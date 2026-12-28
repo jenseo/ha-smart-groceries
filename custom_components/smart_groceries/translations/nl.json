@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries sorteert de takenlijsten die je al hebt. Voeg hierna de winkels toe waar je boodschappen doet, en daarna de kaart Smart Groceries op een dashboard."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI",
+        "description": "Kies een AI-taak die afdelingen voorstelt voor producten die een winkel nog niet kent. Die wordt alleen gevraagd als iemand in de kaart op ‘Sorteren met AI’ drukt, en maar één keer per product en winkel. Laat dit leeg om geen AI te gebruiken.",
+        "data": {
+          "ai_task_entity": "AI-taak"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Winkel",
+      "error": {
+        "section_name_empty": "Elke afdeling heeft een naam nodig. Geef de lege een naam of verwijder ze.",
+        "section_name_other": "‘Overig’ staat in elke winkel altijd onderaan. Verwijder deze of kies een andere naam.",
+        "section_name_repeated": "Twee afdelingen hebben dezelfde naam. Hernoem of verwijder er een.",
+        "store_name_empty": "De winkel heeft een naam nodig.",
+        "store_name_in_use": "Er is al een winkel met die naam. Kies een andere."
+      },
+      "initiate_flow": {
+        "user": "Winkel toevoegen",
+        "reconfigure": "Winkel bewerken"
+      },
+      "step": {
+        "start_from": {
+          "title": "Winkel toevoegen",
+          "description": "Begin met gangbare afdelingen of met een winkel die je al hebt. Van een winkel worden de afdelingen overgenomen en waar de producten staan. Daarna pas je de twee winkels los van elkaar aan.",
+          "data": {
+            "start_from": "Beginnen met"
+          }
+        },
+        "user": {
+          "title": "Winkel toevoegen",
+          "description": "Zet de afdelingen in de volgorde waarin je door de winkel loopt. Artikelen zonder bekende afdeling staan altijd onderaan, onder ‘Overig’.",
+          "data": {
+            "name": "Naam",
+            "sections": "Afdelingen"
+          }
+        },
+        "reconfigure": {
+          "title": "Winkel bewerken",
+          "description": "Zet de afdelingen in de volgorde waarin je door de winkel loopt. Wat is geleerd, blijft behouden als je een afdeling hernoemt of verplaatst. Als je een afdeling verwijdert, komen de artikelen onder ‘Overig’.",
+          "data": {
+            "name": "Naam",
+            "sections": "Afdelingen"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "De AI kon geen afdelingen voorstellen, dus de lijst blijft zoals die is: {error}"
+    },
+    "already_same_product": {
+      "message": "‘{spelling}’ en ‘{product}’ zijn al hetzelfde product."
+    },
+    "list_cannot_be_sorted": {
+      "message": "De volgorde van de artikelen op {list} kan niet worden gewijzigd, dus de lijst kan niet worden gesorteerd."
+    },
+    "list_not_available": {
+      "message": "{list} is nu niet beschikbaar."
+    },
+    "no_ai": {
+      "message": "Kies eerst een AI-taak in de opties van Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Kies voor welke winkel {list} moet worden gesorteerd: {stores}."
+    },
+    "no_stores": {
+      "message": "Er is geen winkel om voor te sorteren. Voeg eerst een winkel toe aan Smart Groceries."
+    },
+    "not_linked": {
+      "message": "‘{spelling}’ is niet aan een ander product gekoppeld."
+    },
+    "section_name_empty": {
+      "message": "Elke afdeling heeft een naam nodig. Geef de lege een naam of verwijder ze."
+    },
+    "section_name_other": {
+      "message": "‘Overig’ staat in elke winkel altijd onderaan. Verwijder deze of kies een andere naam."
+    },
+    "section_name_repeated": {
+      "message": "Twee afdelingen hebben dezelfde naam. Hernoem of verwijder er een."
+    },
+    "section_not_found": {
+      "message": "{store} heeft geen afdeling met de naam ‘{section}’. Kies een van deze: {sections}."
+    },
+    "section_removed": {
+      "message": "Die afdeling bestaat niet meer."
+    },
+    "store_not_found": {
+      "message": "Er is geen winkel met de naam ‘{store}’."
+    },
+    "store_removed": {
+      "message": "Die winkel bestaat niet meer."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Groente en fruit",
+        "bread": "Brood en gebak",
+        "meat_fish": "Vlees en vis",
+        "dairy": "Zuivel",
+        "pantry": "Voorraadkast",
+        "frozen": "Diepvries",
+        "snacks_drinks": "Snacks en dranken",
+        "household_hygiene": "Huishouden en verzorging",
+        "other": "Overig"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Naam"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Gangbare afdelingen"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Artikel toevoegen",
+      "description": "Voegt een artikel toe aan een takenlijst, tenzij hetzelfde product met dezelfde hoeveelheid en zonder notitie nog op de lijst staat. Als het wordt toegevoegd, wordt de lijst gesorteerd voor de winkel waarvoor die het laatst is gesorteerd, of voor de enige winkel die er is. Het antwoord vertelt of het artikel is toegevoegd en welke artikelen van hetzelfde product er al stonden.",
+      "fields": {
+        "entity_id": {
+          "name": "Lijst",
+          "description": "De takenlijst waaraan je iets toevoegt."
+        },
+        "item": {
+          "name": "Artikel",
+          "description": "Wat je toevoegt, met of zonder hoeveelheid, zoals ‘melk 2 l’."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Afdeling kiezen",
+      "description": "Kiest bij welke afdeling een product in een winkel hoort. Dit wordt onthouden en elke keer gebruikt als je voor die winkel sorteert.",
+      "fields": {
+        "product": {
+          "name": "Product",
+          "description": "Het product waarvoor je een afdeling kiest. Hoofdletters, koppeltekens en hoeveelheden maken niet uit."
+        },
+        "section": {
+          "name": "Afdeling",
+          "description": "De naam van de afdeling in de winkel, of ‘Overig’."
+        },
+        "store": {
+          "name": "Winkel",
+          "description": "De naam van de winkel. Voor andere winkels verandert er niets."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Schrijfwijze koppelen",
+      "description": "Laat een schrijfwijze in alle winkels meetellen als een product, zoals ‘tomaten’ als ‘tomaat’. De tekst op je lijsten verandert niet.",
+      "fields": {
+        "spelling": {
+          "name": "Schrijfwijze",
+          "description": "De schrijfwijze die je koppelt. Hoofdletters, koppeltekens en hoeveelheden maken niet uit."
+        },
+        "product": {
+          "name": "Product",
+          "description": "Het product dat met de schrijfwijze wordt bedoeld. Als beide in een winkel een afdeling hebben, geldt die van dit product."
+        }
+      }
+    },
+    "sort": {
+      "name": "Lijst sorteren",
+      "description": "Sorteert een takenlijst in de volgorde waarin je door een winkel loopt. Artikelen in dezelfde afdeling staan op alfabetische volgorde, en artikelen zonder bekende afdeling staan onderaan.",
+      "fields": {
+        "entity_id": {
+          "name": "Lijst",
+          "description": "De takenlijst die je sorteert."
+        },
+        "store": {
+          "name": "Winkel",
+          "description": "De naam van de winkel waarvoor je sorteert. Laat dit leeg voor de winkel waarvoor de lijst het laatst is gesorteerd."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Afdelingen voorstellen",
+      "description": "Vraagt de AI-taak uit de opties bij welke afdeling elk product op een lijst hoort dat de winkel nog niet kent, en of een product een andere schrijfwijze is van een product dat je al hebt ingedeeld. De antwoorden worden onthouden, zodat elk product maar één keer per winkel wordt gevraagd. Wat je zelf hebt gekozen, gaat altijd voor. Daarna wordt de lijst gesorteerd, als dat kan.",
+      "fields": {
+        "entity_id": {
+          "name": "Lijst",
+          "description": "De takenlijst met de producten waarover je iets wilt vragen."
+        },
+        "store": {
+          "name": "Winkel",
+          "description": "De naam van de winkel waarvoor je het vraagt. Laat dit leeg voor de winkel waarvoor de lijst het laatst is gesorteerd."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Koppeling ongedaan maken",
+      "description": "Maakt van een gekoppelde schrijfwijze in alle winkels weer een eigen product. Afdelingen die tijdens de koppeling zijn gekozen, blijven voor beide gelden. Maakt ook een schrijfwijze ongedaan die de AI heeft voorgesteld.",
+      "fields": {
+        "spelling": {
+          "name": "Schrijfwijze",
+          "description": "De schrijfwijze die is gekoppeld, niet het product waaraan die is gekoppeld."
+        }
+      }
+    }
+  }
+}
