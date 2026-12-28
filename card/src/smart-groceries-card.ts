@@ -1630,7 +1630,8 @@ export class SmartGroceriesCard extends LitElement {
       display: block;
       flex: none;
       height: 24px;
-      margin-inline-end: 6px;
+      /* As far from the name as the arrow looks, which has space of its own around it. */
+      margin-inline-end: 10px;
       width: 24px;
     }
 
