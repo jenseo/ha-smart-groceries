@@ -10,7 +10,7 @@ empty config/ except configuration.yaml, and run both again.
 
 It also makes two lists that show what a new user gets, in English and Swedish, each
 with a store that has the suggested sections. All that is learned is that the store
-does not sell a few of the items. scripts/develop makes those again each time it
+does not sell two of the items. scripts/develop makes those again each time it
 starts, with --fresh, so that they are always as new. Nothing else is changed then.
 """
 

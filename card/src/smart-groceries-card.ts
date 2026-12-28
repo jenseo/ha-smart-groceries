@@ -1782,7 +1782,7 @@ export class SmartGroceriesCard extends LitElement {
       content-visibility: visible;
     }
 
-    /* In Move to, above what is not a part of the store. */
+    /* In Move to, between where things are in the store and what it does not sell. */
     .divider {
       border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
       margin-block: var(--ha-space-1, 4px);
