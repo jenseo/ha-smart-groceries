@@ -151,14 +151,6 @@ def language_of(hass: HomeAssistant, store: ConfigSubentry | None) -> str:
     return (store and store.data.get(CONF_LANGUAGE)) or hass.config.language
 
 
-def is_in_store_order(
-    hass: HomeAssistant, store: ConfigSubentry, entity: TodoListEntity
-) -> bool:
-    """Return whether sorting would leave what is left to buy as it is."""
-    left_to_buy = list(filter(is_left_to_buy, entity.todo_items))
-    return in_store_order(hass, store, left_to_buy) == left_to_buy
-
-
 def section_of_item(hass: HomeAssistant, store: ConfigSubentry, item: TodoItem) -> str:
     """Return the id of the section an item is in, which is "Other" if not known."""
     section_id = known_section(hass, store, product_of(hass, item.summary))

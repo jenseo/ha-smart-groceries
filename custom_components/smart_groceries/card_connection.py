@@ -31,7 +31,6 @@ from .lists import (
     get_store,
     get_stores,
     in_store_order,
-    is_in_store_order,
     is_left_to_buy,
     list_id,
     product_of,
@@ -607,12 +606,6 @@ def _view(
     return {
         "stores": [_store_view(store) for store in stores],
         "store": store.subentry_id if store else None,
-        "needs_sorting": bool(
-            entity
-            and store
-            and can_be_sorted(entity)
-            and not is_in_store_order(hass, store, entity)
-        ),
         # Only then is the button for asking the AI shown.
         "can_suggest": bool(
             entity

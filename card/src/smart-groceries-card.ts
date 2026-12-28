@@ -14,7 +14,6 @@ import {
   mdiPencil,
   mdiPlus,
   mdiReorderHorizontal,
-  mdiSort,
 } from "@mdi/js";
 import { Dragging } from "./dragging";
 import {
@@ -475,9 +474,9 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * One button for sorting, which asks the AI first while there is something new to ask
-   * it about. The AI's answers sort the list too. Its label says when the AI is asked,
-   * since that can cost something.
+   * What the list waits for, or else the button for asking the AI, while there is
+   * something new to ask it about. Its answers sort the list. The label says that the AI
+   * is asked, since that can cost something.
    */
   private _renderSort(view: ListView, store: Store) {
     if (this._suggesting) return this._renderWaiting(this._texts.sorting_with_ai);
@@ -489,22 +488,13 @@ export class SmartGroceriesCard extends LitElement {
           : fill(this._texts.switching_to, { store: to.name }),
       );
     }
-    if (view.can_suggest) {
-      return html`<ha-button
-        appearance="filled"
-        @click=${() => this._suggest(store.id)}
-      >
-        <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
-        ${this._texts.sort_with_ai}
-      </ha-button>`;
-    }
-    return view.needs_sorting
+    return view.can_suggest
       ? html`<ha-button
           appearance="filled"
-          @click=${() => this._useStore(store.id)}
+          @click=${() => this._suggest(store.id)}
         >
-          <ha-svg-icon slot="start" .path=${mdiSort}></ha-svg-icon>
-          ${this._texts.sort}
+          <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
+          ${this._texts.sort_with_ai}
         </ha-button>`
       : nothing;
   }

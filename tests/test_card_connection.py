@@ -424,8 +424,7 @@ async def test_the_card_is_not_told_about_each_move_while_sorting(
     await sort(hass)
     await card.view()
 
-    # Only that the list no longer needs to be sorted.
-    assert len(card.updates) == before + 1
+    assert len(card.updates) == before
 
 
 @pytest.mark.usefixtures("stores")
@@ -458,7 +457,6 @@ async def test_without_stores_the_items_are_in_the_order_of_the_list(
     view = await card.view()
     assert view["stores"] == []
     assert view["store"] is None
-    assert view["needs_sorting"] is False
     assert [(item["summary"], item["section"]) for item in view["items"]] == [
         ("milk", None),
         ("bread", None),
@@ -480,22 +478,6 @@ async def test_a_list_that_does_not_exist_yet_is_shown_when_it_does(
     assert await card.sections() == {"Dairy and eggs": ["milk"]}
 
 
-@pytest.mark.usefixtures("stores")
-async def test_the_card_knows_when_the_list_is_not_in_order(
-    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
-) -> None:
-    """Such as after adding by voice. Checked-off items do not matter."""
-    await add(hass, "apples", "milk")
-    card = await show(hass, hass_ws_client)
-    assert (await card.view())["needs_sorting"] is False
-
-    await add(hass, "bread")
-    assert (await card.view())["needs_sorting"] is True
-
-    await check_off(hass, "bread")
-    assert (await card.view())["needs_sorting"] is False
-
-
 @pytest.fixture
 def fixed_order(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make lists that cannot be reordered, like those of some other integrations."""
@@ -507,15 +489,14 @@ def fixed_order(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("fixed_order", "stores")
-async def test_a_list_that_cannot_be_reordered_never_needs_sorting(
+async def test_a_list_that_cannot_be_reordered_is_shown_by_section(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    """It is still shown by section."""
+    """Though the list itself keeps its order."""
     await add(hass, "milk", "apples")
 
     card = await show(hass, hass_ws_client)
 
-    assert (await card.view())["needs_sorting"] is False
     assert list(await card.sections()) == ["Fruit and greens", "Dairy and eggs"]
 
 
@@ -788,7 +769,7 @@ async def test_a_move_can_be_undone_also_if_the_list_could_not_be_sorted(
     monkeypatch.setattr(LocalTodoListEntity, "async_move_todo_item", no_connection)
     moved = await card.move("milk", "produce")
 
-    assert (await card.view())["needs_sorting"] is True
+    assert await items(hass) == ["bread", "milk"]
     await card.undo_move(moved)
     assert await card.sections() == {"Bakery": ["bread"], "Dairy and eggs": ["milk"]}
 

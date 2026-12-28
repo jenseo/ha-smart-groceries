@@ -83,14 +83,14 @@ test("Home Assistant's components are loaded if no other card has done it", asyn
 test("the card is in Swedish for those who use Swedish", async ({ dashboard, page }) => {
   await dashboard.show(
     view([{ summary: "mjölk", section: "dairy", completed: true }], {
-      needs_sorting: true,
+      can_suggest: true,
     }),
     { language: "sv" },
   );
 
   await expect(page.getByText("Inget kvar att handla.")).toBeVisible();
   await expect(page.getByText("Avbockat (1)")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sortera" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sortera med AI" })).toBeVisible();
 });
 
 for (const { language, name, item, texts } of [
@@ -98,37 +98,37 @@ for (const { language, name, item, texts } of [
     language: "de",
     name: "German",
     item: "Milch",
-    texts: ["Alles eingekauft.", "Abgehakt (1)", "Sortieren"],
+    texts: ["Alles eingekauft.", "Abgehakt (1)", "Mit KI sortieren"],
   },
   {
     language: "nl",
     name: "Dutch",
     item: "melk",
-    texts: ["Niets meer te kopen.", "Afgevinkt (1)", "Sorteren"],
+    texts: ["Niets meer te kopen.", "Afgevinkt (1)", "Sorteren met AI"],
   },
   {
     language: "fr",
     name: "French",
     item: "lait",
-    texts: ["Plus rien à acheter.", "Cochés (1)", "Trier"],
+    texts: ["Plus rien à acheter.", "Cochés (1)", "Trier avec l’IA"],
   },
   {
     language: "it",
     name: "Italian",
     item: "latte",
-    texts: ["Non c’è più niente da comprare.", "Spuntati (1)", "Ordina"],
+    texts: ["Non c’è più niente da comprare.", "Spuntati (1)", "Ordina con l’IA"],
   },
   {
     language: "es",
     name: "Spanish",
     item: "leche",
-    texts: ["No queda nada por comprar.", "Marcados (1)", "Ordenar"],
+    texts: ["No queda nada por comprar.", "Marcados (1)", "Ordenar con IA"],
   },
   {
     language: "pl",
     name: "Polish",
     item: "mleko",
-    texts: ["Nie ma już nic do kupienia.", "Odhaczone (1)", "Sortuj"],
+    texts: ["Nie ma już nic do kupienia.", "Odhaczone (1)", "Sortuj z AI"],
   },
 ]) {
   test(`the card is in ${name} for those who use ${name}`, async ({
@@ -138,7 +138,7 @@ for (const { language, name, item, texts } of [
     const [nothingLeft, checkedOff, sort] = texts;
     await dashboard.show(
       view([{ summary: item, section: "dairy", completed: true }], {
-        needs_sorting: true,
+        can_suggest: true,
       }),
       { language },
     );

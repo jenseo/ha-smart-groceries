@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Elegir sección",
-      "description": "Elige a qué sección pertenece un producto en una tienda. Se recuerda y se usa cada vez que ordenas para esa tienda.",
+      "description": "Elige a qué sección pertenece un producto en una tienda. Se recuerda, y las listas que siguen esa tienda se vuelven a ordenar.",
       "fields": {
         "product": {
           "name": "Producto",

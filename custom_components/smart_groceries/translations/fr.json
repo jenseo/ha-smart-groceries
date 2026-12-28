@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Choisir le rayon",
-      "description": "Choisit à quel rayon appartient un produit dans un magasin. Ce choix est mémorisé et utilisé chaque fois que vous triez pour ce magasin.",
+      "description": "Choisit à quel rayon appartient un produit dans un magasin. Ce choix est mémorisé, et les listes qui suivent ce magasin sont triées à nouveau.",
       "fields": {
         "product": {
           "name": "Produit",

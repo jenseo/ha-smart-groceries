@@ -149,7 +149,7 @@
     },
     "correct_section": {
       "name": "Välj avdelning",
-      "description": "Väljer vilken avdelning en produkt hör till i en butik. Det sparas och används varje gång du sorterar för den butiken.",
+      "description": "Väljer vilken avdelning en produkt hör till i en butik. Det sparas, och listorna som följer den butiken sorteras om.",
       "fields": {
         "product": {
           "name": "Produkt",

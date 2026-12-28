@@ -35,7 +35,6 @@ const market = {
 export const view = (items: Item[] | null, changes: object = {}) => ({
   stores: [shop, market],
   store: "shop",
-  needs_sorting: false,
   can_suggest: false,
   has_corrections: true,
   ai_chosen: false,
