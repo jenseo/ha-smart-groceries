@@ -47,6 +47,19 @@ test("a list with nothing left to buy says so", async ({ dashboard, page }) => {
   await expect(page.getByText("Nothing left to buy.")).toBeVisible();
 });
 
+test("the card only says its name when nothing is left to buy", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(milk);
+  await expect(page.getByText("milk")).toBeVisible();
+  await expect(page.getByText("Smart Groceries")).toHaveCount(0);
+
+  await dashboard.send(view([]));
+
+  await expect(page.getByText("Smart Groceries")).toBeVisible();
+});
+
 test("another list can be chosen while the card is shown", async ({
   dashboard,
   page,
