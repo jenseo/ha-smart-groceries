@@ -118,6 +118,12 @@ for (const { language, name, item, texts } of [
     item: "leche",
     texts: ["No queda nada por comprar.", "Marcados (1)", "Ordenar"],
   },
+  {
+    language: "pl",
+    name: "Polish",
+    item: "mleko",
+    texts: ["Nie ma już nic do kupienia.", "Odhaczone (1)", "Sortuj"],
+  },
 ]) {
   test(`the card is in ${name} for those who use ${name}`, async ({
     dashboard,

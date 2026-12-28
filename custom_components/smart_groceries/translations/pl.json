@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries sortuje listy zadań, które już masz. Następnie dodaj sklepy, w których robisz zakupy, a potem kartę Smart Groceries do pulpitu."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI",
+        "description": "Wybierz zadanie AI, które będzie proponować działy dla produktów, których sklep jeszcze nie zna. Jest pytane tylko wtedy, gdy ktoś naciśnie „Sortuj z AI” na karcie, i tylko raz na produkt i sklep. Pozostaw puste, aby nie używać AI.",
+        "data": {
+          "ai_task_entity": "Zadanie AI"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Sklep",
+      "error": {
+        "section_name_empty": "Każdy dział musi mieć nazwę. Nazwij puste działy lub je usuń.",
+        "section_name_other": "„Inne” jest zawsze na końcu w każdym sklepie. Usuń ten dział lub wybierz inną nazwę.",
+        "section_name_repeated": "Dwa działy mają tę samą nazwę. Zmień nazwę jednego z nich lub go usuń.",
+        "store_name_empty": "Sklep musi mieć nazwę.",
+        "store_name_in_use": "Istnieje już sklep o tej nazwie. Wybierz inną."
+      },
+      "initiate_flow": {
+        "user": "Dodaj sklep",
+        "reconfigure": "Edytuj sklep"
+      },
+      "step": {
+        "start_from": {
+          "title": "Dodaj sklep",
+          "description": "Zacznij od typowych działów albo od sklepu, który już masz. Ze sklepu kopiowane są działy i to, gdzie są w nim produkty. Potem oba sklepy zmienia się osobno.",
+          "data": {
+            "start_from": "Zacznij od"
+          }
+        },
+        "user": {
+          "title": "Dodaj sklep",
+          "description": "Ułóż działy w kolejności, w jakiej chodzisz po sklepie. Artykuły bez znanego działu są zawsze na końcu, w dziale „Inne”.",
+          "data": {
+            "name": "Nazwa",
+            "sections": "Działy"
+          }
+        },
+        "reconfigure": {
+          "title": "Edytuj sklep",
+          "description": "Ułóż działy w kolejności, w jakiej chodzisz po sklepie. Gdy zmienisz nazwę działu lub go przesuniesz, zapamiętane produkty w nim zostaną. Jeśli usuniesz dział, jego artykuły trafią do działu „Inne”.",
+          "data": {
+            "name": "Nazwa",
+            "sections": "Działy"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "AI nie udało się zaproponować działów, więc lista pozostaje bez zmian: {error}"
+    },
+    "already_same_product": {
+      "message": "„{spelling}” i „{product}” to już ten sam produkt."
+    },
+    "list_cannot_be_sorted": {
+      "message": "Na liście {list} nie można zmieniać kolejności artykułów, więc nie można jej posortować."
+    },
+    "list_not_available": {
+      "message": "Lista {list} jest teraz niedostępna."
+    },
+    "no_ai": {
+      "message": "Najpierw wybierz zadanie AI w opcjach Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Wybierz, dla którego sklepu posortować listę {list}: {stores}."
+    },
+    "no_stores": {
+      "message": "Nie ma sklepu, dla którego można sortować. Najpierw dodaj sklep do Smart Groceries."
+    },
+    "not_linked": {
+      "message": "„{spelling}” nie jest połączone z innym produktem."
+    },
+    "section_name_empty": {
+      "message": "Każdy dział musi mieć nazwę. Nazwij puste działy lub je usuń."
+    },
+    "section_name_other": {
+      "message": "„Inne” jest zawsze na końcu w każdym sklepie. Usuń ten dział lub wybierz inną nazwę."
+    },
+    "section_name_repeated": {
+      "message": "Dwa działy mają tę samą nazwę. Zmień nazwę jednego z nich lub go usuń."
+    },
+    "section_not_found": {
+      "message": "W sklepie {store} nie ma działu „{section}”. Wybierz jeden z tych: {sections}."
+    },
+    "section_removed": {
+      "message": "Ten dział już nie istnieje."
+    },
+    "store_not_found": {
+      "message": "Nie ma sklepu o nazwie „{store}”."
+    },
+    "store_removed": {
+      "message": "Ten sklep już nie istnieje."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Owoce i warzywa",
+        "bread": "Pieczywo",
+        "meat_fish": "Mięso i ryby",
+        "dairy": "Nabiał",
+        "pantry": "Produkty sypkie i przetwory",
+        "frozen": "Mrożonki",
+        "snacks_drinks": "Przekąski i napoje",
+        "household_hygiene": "Dom i higiena",
+        "other": "Inne"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Nazwa"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Typowe działy"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Dodaj artykuł",
+      "description": "Dodaje artykuł do listy zadań, chyba że ten sam produkt w tej samej ilości i bez notatki już czeka na zakup. Jeśli artykuł zostanie dodany, lista jest sortowana dla sklepu, dla którego sortowano ją ostatnio, albo dla jedynego istniejącego. Odpowiedź mówi, czy artykuł dodano i jakie artykuły tego samego produktu już były na liście.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "Lista zadań, do której dodać artykuł."
+        },
+        "item": {
+          "name": "Artykuł",
+          "description": "Co dodać, z ilością lub bez, na przykład „mleko 2 l”."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Wybierz dział",
+      "description": "Wybiera, do którego działu w sklepie należy produkt. Wybór jest zapamiętywany i używany przy każdym sortowaniu dla tego sklepu.",
+      "fields": {
+        "product": {
+          "name": "Produkt",
+          "description": "Produkt, dla którego wybrać dział. Wielkość liter, łączniki i ilości nie mają znaczenia."
+        },
+        "section": {
+          "name": "Dział",
+          "description": "Nazwa działu w sklepie albo „Inne”."
+        },
+        "store": {
+          "name": "Sklep",
+          "description": "Nazwa sklepu. Inne sklepy się nie zmieniają."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Połącz pisownię",
+      "description": "Sprawia, że dana pisownia oznacza produkt, na przykład „pomidory” to „pomidor”, we wszystkich sklepach. Tekst na listach się nie zmienia.",
+      "fields": {
+        "spelling": {
+          "name": "Pisownia",
+          "description": "Pisownia do połączenia. Wielkość liter, łączniki i ilości nie mają znaczenia."
+        },
+        "product": {
+          "name": "Produkt",
+          "description": "Produkt, który oznacza ta pisownia. Jeśli oba mają dział w sklepie, liczy się dział tego produktu."
+        }
+      }
+    },
+    "sort": {
+      "name": "Sortuj listę",
+      "description": "Sortuje listę zadań w kolejności, w jakiej chodzisz po sklepie. Artykuły w tym samym dziale są w kolejności alfabetycznej, a te bez znanego działu na końcu.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "Lista zadań do posortowania."
+        },
+        "store": {
+          "name": "Sklep",
+          "description": "Nazwa sklepu, dla którego sortować. Pozostaw puste, aby użyć tego, dla którego ostatnio sortowano listę."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Zaproponuj działy",
+      "description": "Pyta zadanie AI wybrane w opcjach, do którego działu należy każdy produkt z listy, którego sklep jeszcze nie zna, i czy produkt jest inną pisownią takiego, który już ma swoje miejsce. Odpowiedzi są zapamiętywane, więc o każdy produkt pytamy tylko raz na sklep. Twoje własne wybory zawsze mają pierwszeństwo. Potem lista jest sortowana, jeśli to możliwe.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "Lista zadań z produktami, o które zapytać."
+        },
+        "store": {
+          "name": "Sklep",
+          "description": "Nazwa sklepu, dla którego zapytać. Pozostaw puste, aby użyć tego, dla którego ostatnio sortowano listę."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Cofnij połączenie",
+      "description": "Sprawia, że połączona pisownia znów jest osobnym produktem, we wszystkich sklepach. Działy wybrane w czasie połączenia pozostają dla obu. Cofa też pisownię zaproponowaną przez AI.",
+      "fields": {
+        "spelling": {
+          "name": "Pisownia",
+          "description": "Pisownia, którą połączono, a nie produkt, z którym ją połączono."
+        }
+      }
+    }
+  }
+}

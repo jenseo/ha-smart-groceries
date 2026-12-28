@@ -38,8 +38,8 @@ list is also quicker to scan.
   integration, your list is still there.
 - **Runs in your Home Assistant.** No account, no subscription and no cloud
   service of its own. It sends nothing out of your home unless you turn on AI.
-- **In seven languages:** English, Dutch, French, German, Italian, Spanish and
-  Swedish. It follows the language of each person.
+- **In eight languages:** English, Dutch, French, German, Italian, Polish, Spanish
+  and Swedish. It follows the language of each person.
   Would you like it in your language? Help with translating is welcome, see
   [Contributing](CONTRIBUTING.md#translations).
 

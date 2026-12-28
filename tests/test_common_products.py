@@ -141,6 +141,9 @@ async def test_capitals_in_the_name_of_a_section_do_not_matter(
         ("fr", ("Pain et viennoiseries", "Produits laitiers"), ["baguette", "lait"]),
         ("it", ("Pane e prodotti da forno", "Latticini"), ["pane", "latte"]),
         ("es", ("Panadería", "Lácteos y huevos"), ["pan", "leche"]),
+        ("pl", ("Pieczywo", "Nabiał"), ["bułki", "mleko"]),
+        # Words change after an amount.
+        ("pl", ("Owoce i warzywa", "Nabiał"), ["1 kg pomidorów", "2 l mleka"]),
         # There is no translation, so the suggested sections are in English too.
         ("cy", ("Dairy", "Bread"), ["milk", "bread", "mjölk", "rågbröd"]),
     ],
