@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries trie les listes de tâches que vous avez déjà. Ajoutez ensuite les magasins où vous faites vos courses, puis la carte Smart Groceries à un tableau de bord."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IA",
+        "description": "Choisissez une tâche d’IA pour suggérer des rayons pour les produits qu’un magasin ne connaît pas encore. Elle n’est sollicitée que lorsque quelqu’un appuie sur « Trier avec l’IA » dans la carte, et une seule fois par produit et par magasin. Laissez vide pour ne pas utiliser d’IA.",
+        "data": {
+          "ai_task_entity": "Tâche d’IA"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Magasin",
+      "error": {
+        "section_name_empty": "Chaque rayon doit avoir un nom. Nommez ou supprimez ceux qui sont vides.",
+        "section_name_other": "« Autres » est toujours en dernier dans chaque magasin. Supprimez-le ou choisissez un autre nom.",
+        "section_name_repeated": "Deux rayons ont le même nom. Renommez ou supprimez l’un d’eux.",
+        "store_name_empty": "Le magasin doit avoir un nom.",
+        "store_name_in_use": "Il existe déjà un magasin avec ce nom. Choisissez-en un autre."
+      },
+      "initiate_flow": {
+        "user": "Ajouter un magasin",
+        "reconfigure": "Modifier le magasin"
+      },
+      "step": {
+        "start_from": {
+          "title": "Ajouter un magasin",
+          "description": "Partez des rayons courants ou d’un magasin que vous avez déjà. Dans ce cas, ses rayons et le classement de ses produits sont copiés. Ensuite, les deux magasins se modifient séparément.",
+          "data": {
+            "start_from": "Partir de"
+          }
+        },
+        "user": {
+          "title": "Ajouter un magasin",
+          "description": "Mettez les rayons dans l’ordre où vous parcourez le magasin. Les articles sans rayon connu sont toujours à la fin, sous « Autres ».",
+          "data": {
+            "name": "Nom",
+            "sections": "Rayons"
+          }
+        },
+        "reconfigure": {
+          "title": "Modifier le magasin",
+          "description": "Mettez les rayons dans l’ordre où vous parcourez le magasin. Ce qui a été appris est conservé quand un rayon est renommé ou déplacé. Si vous supprimez un rayon, ses articles passent sous « Autres ».",
+          "data": {
+            "name": "Nom",
+            "sections": "Rayons"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "L’IA n’a pas pu suggérer de rayons, la liste reste donc telle quelle : {error}"
+    },
+    "already_same_product": {
+      "message": "« {spelling} » et « {product} » sont déjà le même produit."
+    },
+    "list_cannot_be_sorted": {
+      "message": "L’ordre des articles de {list} ne peut pas être modifié, la liste ne peut donc pas être triée."
+    },
+    "list_not_available": {
+      "message": "{list} n’est pas disponible pour le moment."
+    },
+    "no_ai": {
+      "message": "Choisissez d’abord une tâche d’IA dans les options de Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Choisissez pour quel magasin trier {list} : {stores}."
+    },
+    "no_stores": {
+      "message": "Il n’y a aucun magasin pour lequel trier. Ajoutez d’abord un magasin à Smart Groceries."
+    },
+    "not_linked": {
+      "message": "« {spelling} » n’est associé à aucun autre produit."
+    },
+    "section_name_empty": {
+      "message": "Chaque rayon doit avoir un nom. Nommez ou supprimez ceux qui sont vides."
+    },
+    "section_name_other": {
+      "message": "« Autres » est toujours en dernier dans chaque magasin. Supprimez-le ou choisissez un autre nom."
+    },
+    "section_name_repeated": {
+      "message": "Deux rayons ont le même nom. Renommez ou supprimez l’un d’eux."
+    },
+    "section_not_found": {
+      "message": "{store} n’a pas de rayon nommé « {section} ». Choisissez l’un de ceux-ci : {sections}."
+    },
+    "section_removed": {
+      "message": "Ce rayon n’existe plus."
+    },
+    "store_not_found": {
+      "message": "Il n’y a pas de magasin nommé « {store} »."
+    },
+    "store_removed": {
+      "message": "Ce magasin n’existe plus."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Fruits et légumes",
+        "bread": "Pain et viennoiseries",
+        "meat_fish": "Viandes et poissons",
+        "dairy": "Produits laitiers",
+        "pantry": "Épicerie",
+        "frozen": "Surgelés",
+        "snacks_drinks": "Snacks et boissons",
+        "household_hygiene": "Maison et hygiène",
+        "other": "Autres"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Nom"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Rayons courants"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Ajouter un article",
+      "description": "Ajoute un article à une liste de tâches, sauf si le même produit, avec la même quantité et sans note, est déjà à acheter. S’il est ajouté, la liste est triée pour le magasin pour lequel elle a été triée en dernier, ou pour le seul qui existe. La réponse indique si l’article a été ajouté et quels articles du même produit étaient déjà là.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "La liste de tâches à laquelle ajouter l’article."
+        },
+        "item": {
+          "name": "Article",
+          "description": "Ce qu’il faut ajouter, avec ou sans quantité, par exemple « lait 2 l »."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Choisir le rayon",
+      "description": "Choisit à quel rayon appartient un produit dans un magasin. Ce choix est mémorisé et utilisé chaque fois que vous triez pour ce magasin.",
+      "fields": {
+        "product": {
+          "name": "Produit",
+          "description": "Le produit pour lequel choisir un rayon. Les majuscules, les traits d’union et les quantités ne comptent pas."
+        },
+        "section": {
+          "name": "Rayon",
+          "description": "Le nom du rayon dans le magasin, ou « Autres »."
+        },
+        "store": {
+          "name": "Magasin",
+          "description": "Le nom du magasin. Les autres magasins ne sont pas concernés."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Associer une variante",
+      "description": "Fait compter une variante comme un produit, par exemple « tomates » comme « tomate », dans tous les magasins. Le texte de vos listes n’est pas modifié.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante à associer. Les majuscules, les traits d’union et les quantités ne comptent pas."
+        },
+        "product": {
+          "name": "Produit",
+          "description": "Le produit que la variante désigne. Si les deux ont un rayon dans un magasin, c’est celui de ce produit qui compte."
+        }
+      }
+    },
+    "sort": {
+      "name": "Trier la liste",
+      "description": "Trie une liste de tâches dans l’ordre où vous parcourez un magasin. Les articles d’un même rayon sont par ordre alphabétique, et ceux sans rayon connu sont à la fin.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "La liste de tâches à trier."
+        },
+        "store": {
+          "name": "Magasin",
+          "description": "Le nom du magasin pour lequel trier. Laissez vide pour utiliser celui pour lequel la liste a été triée en dernier."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Suggérer des rayons",
+      "description": "Demande à la tâche d’IA choisie dans les options à quel rayon appartient chaque produit d’une liste que le magasin ne connaît pas encore, et si un produit est une variante d’un produit que vous avez déjà classé. Les réponses sont mémorisées : chaque produit n’est demandé qu’une fois par magasin. Vos propres choix sont toujours prioritaires. La liste est ensuite triée, si possible.",
+      "fields": {
+        "entity_id": {
+          "name": "Liste",
+          "description": "La liste de tâches avec les produits concernés."
+        },
+        "store": {
+          "name": "Magasin",
+          "description": "Le nom du magasin concerné. Laissez vide pour utiliser celui pour lequel la liste a été triée en dernier."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Annuler l’association",
+      "description": "Refait d’une variante associée un produit à part entière, dans tous les magasins. Les rayons choisis pendant l’association sont conservés pour les deux. Annule aussi une variante suggérée par l’IA.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante qui a été associée, et non le produit auquel elle a été associée."
+        }
+      }
+    }
+  }
+}

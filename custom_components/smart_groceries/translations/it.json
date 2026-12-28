@@ -1,0 +1,221 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Smart Groceries ordina le liste delle cose da fare che hai già. Dopo, aggiungi i negozi in cui fai la spesa e poi la scheda Smart Groceries a una plancia."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IA",
+        "description": "Scegli un’attività di IA che suggerisca i reparti per i prodotti che un negozio non conosce ancora. Viene interpellata solo quando qualcuno preme “Ordina con l’IA” nella scheda, e una sola volta per prodotto e negozio. Lascia vuoto per non usare l’IA.",
+        "data": {
+          "ai_task_entity": "Attività di IA"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "store": {
+      "entry_type": "Negozio",
+      "error": {
+        "section_name_empty": "Ogni reparto deve avere un nome. Dai un nome a quelli vuoti o rimuovili.",
+        "section_name_other": "“Altro” è sempre l’ultimo in ogni negozio. Rimuovilo o scegli un altro nome.",
+        "section_name_repeated": "Due reparti hanno lo stesso nome. Rinominane o rimuovine uno.",
+        "store_name_empty": "Il negozio deve avere un nome.",
+        "store_name_in_use": "Esiste già un negozio con questo nome. Scegline un altro."
+      },
+      "initiate_flow": {
+        "user": "Aggiungi negozio",
+        "reconfigure": "Modifica negozio"
+      },
+      "step": {
+        "start_from": {
+          "title": "Aggiungi negozio",
+          "description": "Parti dai reparti più comuni o da un negozio che hai già. Da un negozio vengono copiati i reparti e la posizione dei prodotti. Dopo, i due negozi si modificano separatamente.",
+          "data": {
+            "start_from": "Parti da"
+          }
+        },
+        "user": {
+          "title": "Aggiungi negozio",
+          "description": "Metti i reparti nell’ordine in cui percorri il negozio. Gli articoli senza un reparto noto sono sempre in fondo, sotto “Altro”.",
+          "data": {
+            "name": "Nome",
+            "sections": "Reparti"
+          }
+        },
+        "reconfigure": {
+          "title": "Modifica negozio",
+          "description": "Metti i reparti nell’ordine in cui percorri il negozio. Ciò che è stato imparato resta anche se rinomini o sposti un reparto. Se rimuovi un reparto, i suoi articoli vanno sotto “Altro”.",
+          "data": {
+            "name": "Nome",
+            "sections": "Reparti"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "ai_failed": {
+      "message": "L’IA non è riuscita a suggerire i reparti, quindi la lista resta com’è: {error}"
+    },
+    "already_same_product": {
+      "message": "“{spelling}” e “{product}” sono già lo stesso prodotto."
+    },
+    "list_cannot_be_sorted": {
+      "message": "L’ordine degli articoli di {list} non si può cambiare, quindi la lista non può essere ordinata."
+    },
+    "list_not_available": {
+      "message": "{list} non è disponibile al momento."
+    },
+    "no_ai": {
+      "message": "Scegli prima un’attività di IA nelle opzioni di Smart Groceries."
+    },
+    "no_current_store": {
+      "message": "Scegli per quale negozio ordinare {list}: {stores}."
+    },
+    "no_stores": {
+      "message": "Non c’è nessun negozio per cui ordinare. Aggiungi prima un negozio a Smart Groceries."
+    },
+    "not_linked": {
+      "message": "“{spelling}” non è collegato a un altro prodotto."
+    },
+    "section_name_empty": {
+      "message": "Ogni reparto deve avere un nome. Dai un nome a quelli vuoti o rimuovili."
+    },
+    "section_name_other": {
+      "message": "“Altro” è sempre l’ultimo in ogni negozio. Rimuovilo o scegli un altro nome."
+    },
+    "section_name_repeated": {
+      "message": "Due reparti hanno lo stesso nome. Rinominane o rimuovine uno."
+    },
+    "section_not_found": {
+      "message": "{store} non ha un reparto chiamato “{section}”. Scegli uno di questi: {sections}."
+    },
+    "section_removed": {
+      "message": "Questo reparto non esiste più."
+    },
+    "store_not_found": {
+      "message": "Non c’è nessun negozio chiamato “{store}”."
+    },
+    "store_removed": {
+      "message": "Questo negozio non esiste più."
+    }
+  },
+  "selector": {
+    "section_names": {
+      "options": {
+        "produce": "Frutta e verdura",
+        "bread": "Pane e prodotti da forno",
+        "meat_fish": "Carne e pesce",
+        "dairy": "Latticini",
+        "pantry": "Dispensa",
+        "frozen": "Surgelati",
+        "snacks_drinks": "Snack e bevande",
+        "household_hygiene": "Casa e igiene",
+        "other": "Altro"
+      }
+    },
+    "sections": {
+      "fields": {
+        "name": {
+          "name": "Nome"
+        }
+      }
+    },
+    "start_from": {
+      "options": {
+        "common": "Reparti più comuni"
+      }
+    }
+  },
+  "services": {
+    "add_item": {
+      "name": "Aggiungi articolo",
+      "description": "Aggiunge un articolo a una lista delle cose da fare, a meno che lo stesso prodotto, con la stessa quantità e senza note, sia già da comprare. Se viene aggiunto, la lista viene ordinata per l’ultimo negozio per cui è stata ordinata, o per l’unico che c’è. La risposta dice se l’articolo è stato aggiunto e quali articoli dello stesso prodotto c’erano già.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista delle cose da fare a cui aggiungere l’articolo."
+        },
+        "item": {
+          "name": "Articolo",
+          "description": "Che cosa aggiungere, con o senza quantità, per esempio “latte 2 l”."
+        }
+      }
+    },
+    "correct_section": {
+      "name": "Scegli reparto",
+      "description": "Sceglie a quale reparto appartiene un prodotto in un negozio. La scelta viene ricordata e usata ogni volta che ordini per quel negozio.",
+      "fields": {
+        "product": {
+          "name": "Prodotto",
+          "description": "Il prodotto per cui scegliere un reparto. Maiuscole, trattini e quantità non contano."
+        },
+        "section": {
+          "name": "Reparto",
+          "description": "Il nome del reparto nel negozio, oppure “Altro”."
+        },
+        "store": {
+          "name": "Negozio",
+          "description": "Il nome del negozio. Per gli altri negozi non cambia nulla."
+        }
+      }
+    },
+    "link_spelling": {
+      "name": "Collega variante",
+      "description": "Fa valere una variante come un prodotto, per esempio “pomodori” come “pomodoro”, in tutti i negozi. Il testo nelle tue liste non cambia.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante da collegare. Maiuscole, trattini e quantità non contano."
+        },
+        "product": {
+          "name": "Prodotto",
+          "description": "Il prodotto che la variante indica. Se entrambi hanno un reparto in un negozio, vale quello di questo prodotto."
+        }
+      }
+    },
+    "sort": {
+      "name": "Ordina lista",
+      "description": "Ordina una lista delle cose da fare nell’ordine in cui percorri un negozio. Gli articoli dello stesso reparto sono in ordine alfabetico, e quelli senza un reparto noto sono in fondo.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista delle cose da fare da ordinare."
+        },
+        "store": {
+          "name": "Negozio",
+          "description": "Il nome del negozio per cui ordinare. Lascia vuoto per usare l’ultimo per cui la lista è stata ordinata."
+        }
+      }
+    },
+    "suggest_sections": {
+      "name": "Suggerisci reparti",
+      "description": "Chiede all’attività di IA scelta nelle opzioni a quale reparto appartiene ogni prodotto di una lista che il negozio non conosce ancora, e se un prodotto è una variante di uno che hai già sistemato. Le risposte vengono ricordate, quindi ogni prodotto viene chiesto una sola volta per negozio. Le tue scelte hanno sempre la precedenza. Poi la lista viene ordinata, se possibile.",
+      "fields": {
+        "entity_id": {
+          "name": "Lista",
+          "description": "La lista delle cose da fare con i prodotti su cui chiedere."
+        },
+        "store": {
+          "name": "Negozio",
+          "description": "Il nome del negozio per cui chiedere. Lascia vuoto per usare l’ultimo per cui la lista è stata ordinata."
+        }
+      }
+    },
+    "unlink_spelling": {
+      "name": "Annulla collegamento",
+      "description": "Fa tornare una variante collegata un prodotto a sé, in tutti i negozi. I reparti scelti durante il collegamento restano validi per entrambi. Annulla anche una variante suggerita dall’IA.",
+      "fields": {
+        "spelling": {
+          "name": "Variante",
+          "description": "La variante che è stata collegata, non il prodotto a cui è stata collegata."
+        }
+      }
+    }
+  }
+}
