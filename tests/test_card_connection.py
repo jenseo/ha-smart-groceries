@@ -991,18 +991,6 @@ async def test_only_those_who_may_change_the_list_can_move_sections(
 
 
 @pytest.mark.usefixtures("stores")
-async def test_correcting_a_section_with_the_action_does_not_sort(
-    hass: HomeAssistant,
-) -> None:
-    """It can be used for many products at once, without the list in mind."""
-    await add(hass, "apples", "bread", "milk")
-
-    await correct(hass, "milk", "Fruit and greens")
-
-    assert await items(hass) == ["apples", "bread", "milk"]
-
-
-@pytest.mark.usefixtures("stores")
 async def test_adding_an_item_sorts_the_list_for_the_store_that_is_shown(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

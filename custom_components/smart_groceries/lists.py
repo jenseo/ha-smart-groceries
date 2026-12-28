@@ -15,6 +15,7 @@ from homeassistant.components.todo import (
 from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.const import CONF_ID, CONF_NAME
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util.hass_dict import HassKey
 
 from .alphabet import alphabetical_key
@@ -64,6 +65,19 @@ async def async_sort_after_change(
             await async_sort_for(hass, entity, store)
         except HomeAssistantError as error:
             _LOGGER.warning("%s could not be sorted: %s", entity.entity_id, error)
+
+
+async def async_sort_lists_with(hass: HomeAssistant, store_id: str) -> None:
+    """
+    Sort the lists that have a store as their current one, after its order changed.
+
+    Only lists used for shopping. Those that cannot be sorted now are left as they are.
+    """
+    for shopping_list in list(hass.data[DATA_KNOWLEDGE]["shopping_lists"]):
+        entity = get_list(hass, entity_id_of(hass, shopping_list))
+        store = entity and get_current_store(hass, entity)
+        if store and store.subentry_id == store_id:
+            await async_sort_after_change(hass, entity, store)
 
 
 async def async_sort_for(
@@ -301,6 +315,12 @@ def get_stores(hass: HomeAssistant) -> list[ConfigSubentry]:
 def list_id(entity: TodoListEntity) -> str:
     """Return an id that stays the same when the list is renamed, if it has one."""
     return entity.registry_entry.id if entity.registry_entry else entity.entity_id
+
+
+def entity_id_of(hass: HomeAssistant, list_id: str) -> str:
+    """Return the entity id that a list has now."""
+    entry = er.async_get(hass).entities.get_entry(list_id)
+    return entry.entity_id if entry else list_id
 
 
 def get_current_store(

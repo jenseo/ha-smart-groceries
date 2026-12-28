@@ -22,6 +22,7 @@ from .lists import (
     can_be_sorted,
     can_delete,
     change_lock,
+    entity_id_of,
     get_current_store,
     get_list,
     list_id,
@@ -55,14 +56,11 @@ def async_follow_shopping_lists(hass: HomeAssistant, entry: ConfigEntry) -> None
     @callback
     def follow_new() -> None:
         """Follow lists that were just used for shopping."""
-        registry = er.async_get(hass)
         for shopping_list in hass.data[DATA_KNOWLEDGE]["shopping_lists"]:
             if shopping_list not in followed:
-                registry_entry = registry.entities.get_entry(shopping_list)
-                entity_id = (
-                    registry_entry.entity_id if registry_entry else shopping_list
+                followed[shopping_list] = _FollowedList(
+                    hass, entity_id_of(hass, shopping_list)
                 )
-                followed[shopping_list] = _FollowedList(hass, entity_id)
 
     @callback
     def follow_renamed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:

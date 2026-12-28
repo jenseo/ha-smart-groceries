@@ -37,6 +37,7 @@ from .links import is_circular
 from .lists import (
     async_sort_after_change,
     async_sort_for,
+    async_sort_lists_with,
     can_be_sorted,
     can_change_notes,
     change_lock,
@@ -273,7 +274,7 @@ async def _async_suggest_sections(call: ServiceCall) -> None:
 
 
 async def _async_correct_section(call: ServiceCall) -> None:
-    """Remember which section a product belongs to in a store."""
+    """Remember the section of a product in a store, and sort the store's lists."""
     hass = call.hass
     store = _find_store(hass, call.data[ATTR_STORE])
     name = call.data[ATTR_SECTION]
@@ -293,7 +294,11 @@ async def _async_correct_section(call: ServiceCall) -> None:
             },
         )
     product = spelling_of(hass, call.data[ATTR_PRODUCT])
-    await async_remember_correction(hass, store.subentry_id, product, section_id)
+    before = await async_remember_correction(
+        hass, store.subentry_id, product, section_id
+    )
+    if any(known_before != section_id for known_before in before.values()):
+        await async_sort_lists_with(hass, store.subentry_id)
 
 
 async def _async_link_spelling(call: ServiceCall) -> None:

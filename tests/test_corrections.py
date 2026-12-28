@@ -4,11 +4,12 @@ from typing import TYPE_CHECKING, Any
 
 import probatio
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.components.local_todo.todo import LocalTodoListEntity
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.smart_groceries.const import DOMAIN
 
-from .helpers import add, correct, items, message, restart, sort
+from .helpers import OTHER_LIST, add, correct, items, message, restart, sort
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -27,6 +28,61 @@ async def test_a_product_is_sorted_into_the_chosen_section(
     await sort(hass)
 
     assert await items(hass) == ["bread", "Oatmilk 1 l", "oat milk", "candles"]
+
+
+@pytest.mark.usefixtures("stores", "other_list")
+async def test_a_correction_sorts_the_lists_in_the_order_of_its_store(
+    hass: HomeAssistant,
+) -> None:
+    """Not lists for another store, or that are not used for shopping."""
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+    await add(hass, "milk", "apples", entity_id=OTHER_LIST)
+
+    await correct(hass, "bread", "Stalls", store="Market")
+    assert await items(hass) == ["apples", "bread", "milk"]
+
+    await correct(hass, "milk", "Fruit and greens")
+    assert await items(hass) == ["apples", "milk", "bread"]
+    assert await items(hass, entity_id=OTHER_LIST) == ["milk", "apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_correction_that_changes_nothing_does_not_sort(
+    hass: HomeAssistant,
+) -> None:
+    """The order is not outdated, so one made by hand is kept."""
+    await add(hass, "bread", "milk")
+    await sort(hass)
+    await add(hass, "apples")
+
+    await correct(hass, "milk", "Dairy and eggs")
+
+    assert await items(hass) == ["bread", "milk", "apples"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_correction_is_remembered_also_if_the_list_cannot_be_sorted_now(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Such as when a list on the internet has no connection."""
+    await add(hass, "apples", "bread", "milk")
+    await sort(hass)
+
+    async def no_connection(*_: Any) -> None:
+        """Fail like a list on the internet can do."""
+        msg = "No connection"
+        raise HomeAssistantError(msg)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(LocalTodoListEntity, "async_move_todo_item", no_connection)
+        await correct(hass, "milk", "Fruit and greens")
+    assert "todo.groceries could not be sorted: No connection" in caplog.text
+
+    await sort(hass)
+    assert await items(hass) == ["apples", "milk", "bread"]
 
 
 @pytest.mark.usefixtures("stores")

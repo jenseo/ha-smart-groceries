@@ -35,15 +35,18 @@ from .const import (
     START_FROM_COMMON,
     SUBENTRY_STORE,
 )
+from .lists import async_sort_lists_with, get_store
 from .person import async_language_of_person
 from .sections import (
     async_names_of_other,
     async_suggested_sections,
     mistake_in_section_names,
 )
+from .storage import async_forget_removed
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+    from homeassistant.core import HomeAssistant
 
 
 class SectionsSelector(ObjectSelector):
@@ -234,15 +237,17 @@ class StoreFlow(ConfigSubentryFlow):
             name, sections, other_stores, await async_names_of_other(self.hass)
         ):
             return self._show_store("reconfigure", user_input, errors)
-        return self.async_update_and_abort(
-            entry,
-            store,
-            title=name,
-            data={
-                **store.data,
-                CONF_SECTIONS: _with_ids(sections, known=store.data[CONF_SECTIONS]),
-            },
+        sections_before = store.data[CONF_SECTIONS]
+        with_ids = _with_ids(sections, known=sections_before)
+        result = self.async_update_and_abort(
+            entry, store, title=name, data={**store.data, CONF_SECTIONS: with_ids}
         )
+        # Not while Smart Groceries is disabled. Not waited for, as it can be slow.
+        if with_ids != sections_before and get_store(self.hass, store.subentry_id):
+            self.hass.async_create_task(
+                _async_sort_after_editing(self.hass, entry, store.subentry_id)
+            )
+        return result
 
     def _stores(self) -> list[ConfigSubentry]:
         """Return the stores that are set up."""
@@ -260,6 +265,15 @@ class StoreFlow(ConfigSubentryFlow):
             data_schema=self.add_suggested_values_to_schema(STORE_SCHEMA, filled_in),
             errors=errors,
         )
+
+
+async def _async_sort_after_editing(
+    hass: HomeAssistant, entry: ConfigEntry, store_id: str
+) -> None:
+    """Sort the lists that follow a store whose sections were changed."""
+    # What is known about removed sections would otherwise still count.
+    await async_forget_removed(hass, entry)
+    await async_sort_lists_with(hass, store_id)
 
 
 def _clean_up(user_input: dict[str, Any]) -> tuple[str, list[dict[str, str]]]:
