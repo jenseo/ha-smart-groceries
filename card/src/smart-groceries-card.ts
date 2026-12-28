@@ -1031,10 +1031,11 @@ export class SmartGroceriesCard extends LitElement {
     const own = store.sections.find(({ id }) => id === item.section) ?? store.sections[0];
     const open = this._menuOpenFor === item.uid;
     const sections = open ? store.sections : [own];
+    const divider = html`<div slot="submenu" role="separator" class="divider"></div>`;
     return html`${sections.map(
       (section) => html`${
         open && section.id === SECTION_NOT_IN_STORE
-          ? html`<div slot="submenu" role="separator" class="divider"></div>`
+          ? divider
           : nothing
       }
         <ha-dropdown-item
@@ -1048,7 +1049,8 @@ export class SmartGroceriesCard extends LitElement {
       `,
     )}${
       open
-        ? html`<ha-dropdown-item slot="submenu" data-action="new-section">
+        ? html`${divider}
+          <ha-dropdown-item slot="submenu" data-action="new-section">
             ${this._texts.new_section_menu}
           </ha-dropdown-item>`
         : nothing
@@ -1800,7 +1802,7 @@ export class SmartGroceriesCard extends LitElement {
       content-visibility: visible;
     }
 
-    /* In Move to, between where things are in the store and what it does not sell. */
+    /* In Move to, around what the store does not sell. */
     .divider {
       border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
       margin-block: var(--ha-space-1, 4px);

@@ -65,7 +65,7 @@ test("all sections can be chosen, also empty ones and Other", async ({
   ]);
 });
 
-test("a divider keeps Not in this store apart from the sections of the store", async ({
+test("dividers keep Not in this store apart from the sections and from New section…", async ({
   dashboard,
   page,
 }) => {
@@ -74,13 +74,16 @@ test("a divider keeps Not in this store apart from the sections of the store", a
   await page.getByRole("button", { name: "Menu for apples" }).tap();
   await page.getByRole("menuitem", { name: "Move to" }).tap();
 
-  const divider = page.getByRole("separator");
-  await expect(divider).toHaveCount(1);
-  const { y } = (await divider.boundingBox())!;
+  const dividers = page.getByRole("separator");
+  await expect(dividers).toHaveCount(2);
+  const above = (await dividers.first().boundingBox())!.y;
+  const below = (await dividers.last().boundingBox())!.y;
   const top = async (name: string) =>
     (await page.getByRole("menuitem", { name, exact: true }).boundingBox())!.y;
-  expect(y).toBeGreaterThan(await top("Other"));
-  expect(y).toBeLessThanOrEqual(await top("Not in this store"));
+  expect(above).toBeGreaterThan(await top("Other"));
+  expect(above).toBeLessThanOrEqual(await top("Not in this store"));
+  expect(below).toBeGreaterThan(await top("Not in this store"));
+  expect(below).toBeLessThanOrEqual(await top("New section…"));
 });
 
 test("moving an item to Not in this store says so, and folds it away", async ({
