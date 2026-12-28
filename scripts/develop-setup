@@ -162,7 +162,7 @@ async def make_fresh_again() -> None:
     """Wait for Home Assistant to start, then make the fresh lists again."""
     async with aiohttp.ClientSession(URL) as session:
         await wait_until_started(session)
-        await make_fresh(session, await log_in(session))
+        await make_fresh(session, await log_in_as_developer(session))
     print(f"Fresh lists are at {URL}/{FRESH_DASHBOARD}")  # noqa: T201
 
 
@@ -170,7 +170,7 @@ async def wait_until_started(session: aiohttp.ClientSession) -> None:
     """Wait until Home Assistant answers and has loaded its integrations."""
     for _ in range(120):
         try:
-            token = await log_in(session)
+            token = await log_in_as_developer(session)
             async with session.get(
                 "/api/config", headers={"Authorization": f"Bearer {token}"}
             ) as response:
@@ -183,9 +183,14 @@ async def wait_until_started(session: aiohttp.ClientSession) -> None:
     sys.exit("Home Assistant did not start, so the fresh lists were not made.")
 
 
-async def log_in(session: aiohttp.ClientSession) -> str:
+async def log_in_as_developer(session: aiohttp.ClientSession) -> str:
     """Log in with the login that was made the first time. Return an access token."""
     login = dict(line.split(": ", 1) for line in LOGIN_FILE.read_text().splitlines())
+    return await log_in(session, login["Username"], login["Password"])
+
+
+async def log_in(session: aiohttp.ClientSession, username: str, password: str) -> str:
+    """Log in. Return an access token."""
     async with session.post(
         "/auth/login_flow",
         json={
@@ -200,8 +205,8 @@ async def log_in(session: aiohttp.ClientSession) -> str:
         f"/auth/login_flow/{flow_id}",
         json={
             "client_id": CLIENT_ID,
-            "username": login["Username"],
-            "password": login["Password"],
+            "username": username,
+            "password": password,
         },
     ) as response:
         response.raise_for_status()
@@ -225,15 +230,7 @@ async def make_fresh(session: aiohttp.ClientSession, token: str) -> None:
         await ws.receive_json()
         await remove_fresh(session, headers, ws, entry_id)
 
-        # A store gets the language of the person who adds it.
-        language = {"type": "frontend/set_user_data", "key": "language"}
-        before = await ask(ws, {"type": "frontend/get_user_data", "key": "language"})
-        try:
-            for fresh in FRESH:
-                await ask(ws, language | {"value": {"language": fresh.language}})
-                await add_store(session, headers, entry_id, fresh.store)
-        finally:
-            await ask(ws, language | {"value": before["value"]})
+        await add_fresh_stores(session, ws, entry_id)
 
         for fresh in FRESH:
             await finish_flow(
@@ -253,6 +250,58 @@ async def make_fresh(session: aiohttp.ClientSession, token: str) -> None:
                 {"entity_id": fresh.entity_id, "store": fresh.store},
             )
         await show_fresh(ws)
+
+
+async def add_fresh_stores(
+    session: aiohttp.ClientSession, ws: aiohttp.ClientWebSocketResponse, entry_id: str
+) -> None:
+    """
+    Add each store as someone who uses its language, since that is what it gets.
+
+    They are a user who is only there meanwhile. Changing the language of the one who
+    is logged in would also change it in their open browser tabs, and stay there.
+    """
+    name, password = "fresh-lists", secrets.token_urlsafe(12)
+    for user in await ask(ws, {"type": "config/auth/list"}):
+        # Left behind if the script was stopped halfway last time.
+        if user["name"] == name:
+            await ask(ws, {"type": "config/auth/delete", "user_id": user["id"]})
+    created = await ask(
+        ws,
+        {"type": "config/auth/create", "name": name, "group_ids": ["system-admin"]},
+    )
+    user_id = created["user"]["id"]
+    try:
+        await ask(
+            ws,
+            {
+                "type": "config/auth_provider/homeassistant/create",
+                "user_id": user_id,
+                "username": name,
+                "password": password,
+            },
+        )
+        token = await log_in(session, name, password)
+        async with session.ws_connect("/api/websocket") as their_ws:
+            await their_ws.receive_json()
+            await their_ws.send_json({"type": "auth", "access_token": token})
+            await their_ws.receive_json()
+            for fresh in FRESH:
+                await ask(
+                    their_ws,
+                    {
+                        "type": "frontend/set_user_data",
+                        "key": "language",
+                        "value": {"language": fresh.language},
+                    },
+                )
+                headers = {"Authorization": f"Bearer {token}"}
+                await add_store(session, headers, entry_id, fresh.store)
+    finally:
+        await ask(ws, {"type": "config/auth/delete", "user_id": user_id})
+        # Home Assistant leaves this behind, and there would be one more each time.
+        settings = CONFIG / ".storage" / f"frontend.user_data_{user_id}"
+        settings.unlink(missing_ok=True)
 
 
 async def remove_fresh(
