@@ -55,9 +55,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          # Comes before the generated notes.
+          NOTES: >-
+            Enjoying Smart Groceries? Please consider giving it a ⭐ on
+            [GitHub](https://github.com/${{ github.repository }}) to help others
+            find it!
         run: >
           gh release create "$TAG" smart_groceries.zip
           --repo "$GITHUB_REPOSITORY"
           --verify-tag
           --title "$TAG"
+          --notes "$NOTES"
           --generate-notes
