@@ -55,13 +55,10 @@ Shopping List, Google Tasks and Mealie. See
 
 Requires Home Assistant 2026.12.2 or later.
 
-[![Open Smart Groceries in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jenseo&repository=ha-smart-groceries&category=integration)
+[![Open Smart Groceries in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jenseo&repository=ha-smart-groceries)
 
-1. Press the button above and select **Install**. Or go to
-   **Settings > Marketplace**, select **Add from link** in the upper-right
-   corner, enter `jenseo/ha-smart-groceries`, select **Add**, and then
-   **Install**. The first time, Marketplace asks you to connect GitHub, which
-   it needs for repositories added by link.
+1. Press the button above, or search for Smart Groceries in
+   **Settings > Marketplace**. Then select **Install**.
 2. Go to **Settings > Devices & services**, select **Add integration**, and
    choose Smart Groceries.
 
