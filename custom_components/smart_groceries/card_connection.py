@@ -151,6 +151,7 @@ async def _async_use_store(
     msg: dict[str, Any],
 ) -> None:
     """Make a store the current one of a list, and sort the list if possible."""
+    _check_may_change(connection, msg)
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     store = _find_store(hass, msg[ATTR_STORE])
     if can_be_sorted(entity):

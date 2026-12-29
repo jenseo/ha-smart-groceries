@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING
 
 import probatio
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.components.todo import TodoItemStatus
 from homeassistant.components.todo.const import (
@@ -20,7 +21,11 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import (
+    ServiceValidationError,
+    Unauthorized,
+    UnknownUser,
+)
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
@@ -152,6 +157,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 async def _async_add_item(call: ServiceCall) -> ServiceResponse:
     """Add an item to a list, unless the same thing is left to buy already."""
     hass = call.hass
+    await _async_check_may_change(call)
     entity = find_list(hass, call.data[CONF_ENTITY_ID])
     result, similar = await async_add_item(
         hass,
@@ -256,6 +262,7 @@ def note_view(item: TodoItem) -> dict[str, str]:
 async def _async_sort(call: ServiceCall) -> None:
     """Sort a list in the order you walk through a store."""
     hass = call.hass
+    await _async_check_may_change(call)
     entity = find_list(hass, call.data[CONF_ENTITY_ID])
     if not can_be_sorted(entity):
         raise ServiceValidationError(
@@ -269,6 +276,7 @@ async def _async_sort(call: ServiceCall) -> None:
 async def _async_suggest_sections(call: ServiceCall) -> None:
     """Ask the AI about products a store does not know, and sort the list."""
     hass = call.hass
+    await _async_check_may_change(call)
     entity = find_list(hass, call.data[CONF_ENTITY_ID])
     store = _chosen_store(call, entity)
     await async_suggest_sections(hass, entity, store, call.context)
@@ -331,6 +339,21 @@ async def async_unlink(hass: HomeAssistant, spelling: str) -> None:
             translation_domain=DOMAIN,
             translation_key="not_linked",
             translation_placeholders={"spelling": spelling},
+        )
+
+
+async def _async_check_may_change(call: ServiceCall) -> None:
+    """Stop those who may not change the list, as Home Assistant's own actions do."""
+    # Automations have no user, and may change everything.
+    if call.context.user_id is None:
+        return
+    user = await call.hass.auth.async_get_user(call.context.user_id)
+    if user is None:
+        raise UnknownUser(context=call.context)
+    entity_id = call.data[CONF_ENTITY_ID]
+    if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
+        raise Unauthorized(
+            context=call.context, entity_id=entity_id, permission=POLICY_CONTROL
         )
 
 
