@@ -568,6 +568,27 @@ async def test_choosing_a_store_makes_a_list_that_cannot_be_reordered_shopping(
 
 
 @pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_choose_a_store(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """Someone who may only see the list can't sort it for everyone."""
+    await add(hass, "milk", "apples")
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: True}}})
+    assert (await card.use_store("market"))["success"]
+    assert await items(hass) == ["apples", "milk"]
+
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+    assert (await card.use_store("corner-shop"))["error"]["code"] == "unauthorized"
+
+    assert (await card.view())["store"] == "market"
+    assert await items(hass) == ["apples", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
 async def test_choosing_a_store_that_was_just_removed_is_explained(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
