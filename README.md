@@ -277,6 +277,11 @@ The provider is sent the store's name, its sections, and the text of the items
 with those products. The AI only chooses among the store's sections. It never
 changes your list, and your own choices always win over the AI's.
 
+## Enjoying Smart Groceries?
+
+Please consider giving it a ⭐ on
+[GitHub](https://github.com/jenseo/ha-smart-groceries) to help others find it!
+
 ## Credits
 
 Started from
