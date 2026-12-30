@@ -227,6 +227,7 @@ can't be used.
 ² Sorting a long list can be slow, since the Mealie integration saves the whole
 list again for each item that moves. In a test, 10 shuffled items took a second
 and 40 took 18 seconds. Once the list is sorted, few items need to move.
+This is [reported to Home Assistant](https://github.com/home-assistant/core/issues/200539).
 
 Mealie can also shorten what you add, such as "minced beef" to "beef". To keep
 items as written, turn off "Recognize food in new items" in the Mealie
