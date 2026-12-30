@@ -58,5 +58,6 @@
   "add_section": "Add section",
   "section_added": "{section} is added to {store}",
   "choose_list": "Choose a to-do list",
-  "no_connection": "There is no connection to Home Assistant."
+  "no_connection": "There is no connection to Home Assistant.",
+  "waiting_for_connection": "Waiting for connection"
 }

@@ -58,5 +58,6 @@
   "add_section": "Ajouter un rayon",
   "section_added": "« {section} » a été ajouté à {store}",
   "choose_list": "Choisissez une liste de tâches",
-  "no_connection": "Il n’y a pas de connexion à Home Assistant."
+  "no_connection": "Il n’y a pas de connexion à Home Assistant.",
+  "waiting_for_connection": "En attente de connexion"
 }

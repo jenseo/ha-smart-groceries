@@ -58,5 +58,6 @@
   "add_section": "Aggiungi reparto",
   "section_added": "“{section}” è stato aggiunto a {store}",
   "choose_list": "Scegli una lista delle cose da fare",
-  "no_connection": "Non c’è connessione a Home Assistant."
+  "no_connection": "Non c’è connessione a Home Assistant.",
+  "waiting_for_connection": "In attesa di connessione"
 }

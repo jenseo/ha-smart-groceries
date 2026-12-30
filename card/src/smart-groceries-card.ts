@@ -5,6 +5,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   mdiChevronDown,
+  mdiCloudOffOutline,
   mdiCreation,
   mdiDeleteSweep,
   mdiDotsVertical,
@@ -15,13 +16,14 @@ import {
   mdiPlus,
   mdiReorderHorizontal,
 } from "@mdi/js";
-import { CheckingOff } from "./checking-off";
+import { CheckingOff, type Outcome } from "./checking-off";
 import { Dragging } from "./dragging";
 import {
   CAN_CREATE_ITEMS,
   CAN_DELETE_ITEMS,
   CAN_SET_NOTES,
   CAN_UPDATE_ITEMS,
+  isConnectionLost,
   type HomeAssistant,
   type HomeAssistantError,
   type Notification,
@@ -313,6 +315,7 @@ export class SmartGroceriesCard extends LitElement {
     if (!this._view && this._config) {
       this._view = this._latestView = rememberedView(this._config.entity);
     }
+    if (this._config && this.isConnected) this._checkingOff.follow(this._config.entity);
     if (this._config && this._collapsedFor !== this._config.entity) {
       this._collapsedFor = this._config.entity;
       this._collapsed = collapsedSections(this._config.entity);
@@ -383,7 +386,7 @@ export class SmartGroceriesCard extends LitElement {
     this._draggingSection.cancel();
     this._editingSections = false;
     this._view = this._latestView = undefined;
-    this._checkingOff.clear();
+    this._checkingOff.stop();
   }
 
   private _showLatestView(): void {
@@ -842,7 +845,8 @@ export class SmartGroceriesCard extends LitElement {
             this._checkedOffOpen ? nothing : html`<span class="count">&nbsp;(${count})</span>`
           }</span
         >
-        <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+        ${this._checkingOff.anyWaiting ? this._renderWaitsForConnection() : nothing}
+        <ha-svg-icon class="arrow" .path=${mdiChevronDown}></ha-svg-icon>
       </summary>
       ${
         !items.length
@@ -923,6 +927,7 @@ export class SmartGroceriesCard extends LitElement {
               ></ha-checkbox>
             </div>
             ${this._renderText(item)}
+            ${this._checkingOff.isWaiting(item.uid) ? this._renderWaitsForConnection() : nothing}
             ${
               store && this._dragging.dragged?.uid === item.uid && !this._dragging.over
                 ? this._renderStaysIn(item, store)
@@ -942,6 +947,18 @@ export class SmartGroceriesCard extends LitElement {
         `,
       )}
     </ul>`;
+  }
+
+  /** For what was checked off without a connection, and is not in the list yet. */
+  private _renderWaitsForConnection() {
+    const label = this._texts.waiting_for_connection;
+    return html`<ha-svg-icon
+      class="waits"
+      role="img"
+      aria-label=${label}
+      title=${label}
+      .path=${mdiCloudOffOutline}
+    ></ha-svg-icon>`;
   }
 
   /** An item's name, with its note under it. Most have none, and get no more elements. */
@@ -1134,7 +1151,7 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  private async _saveCheckedOff(uid: string): Promise<boolean> {
+  private async _saveCheckedOff(uid: string): Promise<Outcome> {
     try {
       await this.hass!.callService(
         "todo",
@@ -1144,10 +1161,11 @@ export class SmartGroceriesCard extends LitElement {
         // Said here instead, in place of the message with Undo.
         false,
       );
-      return true;
+      return "saved";
     } catch (error) {
+      if (isConnectionLost(error)) return "lost";
       await this._explain(error as HomeAssistantError, CHECKED_OFF_MESSAGE);
-      return false;
+      return "failed";
     }
   }
 
@@ -2123,7 +2141,20 @@ export class SmartGroceriesCard extends LitElement {
       display: none;
     }
 
-    details[open] summary ha-svg-icon {
+    .waits {
+      --mdc-icon-size: 20px;
+      color: var(--secondary-text-color);
+      flex: none;
+      height: 20px;
+      width: 20px;
+    }
+
+    /* Beside the arrow. */
+    summary .waits {
+      margin-inline: auto var(--ha-space-2, 8px);
+    }
+
+    details[open] summary .arrow {
       transform: rotate(180deg);
     }
 

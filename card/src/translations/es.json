@@ -58,5 +58,6 @@
   "add_section": "Añadir sección",
   "section_added": "«{section}» se ha añadido a {store}",
   "choose_list": "Elige una lista de tareas pendientes",
-  "no_connection": "No hay conexión con Home Assistant."
+  "no_connection": "No hay conexión con Home Assistant.",
+  "waiting_for_connection": "Esperando conexión"
 }
