@@ -94,14 +94,14 @@ test("a large area around the checkbox checks an item off too", async ({
   page,
 }) => {
   await dashboard.show(list);
-  const row = page.getByRole("listitem").filter({ hasText: "apples" });
-  const { height } = (await row.boundingBox())!;
+  const row = (item: string) => page.getByRole("listitem").filter({ hasText: item });
+  const { height } = (await row("apples").boundingBox())!;
   expect(height).toBeGreaterThanOrEqual(48);
 
   // The corners of 48 by 48 pixels, which is what a thumb needs.
-  await row.tap({ position: { x: 2, y: 2 } });
+  await row("apples").tap({ position: { x: 2, y: 2 } });
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
-  await row.tap({ position: { x: 46, y: height - 2 } });
+  await row("milk").tap({ position: { x: 46, y: height - 2 } });
   await expect.poll(() => dashboard.asked()).toHaveLength(2);
 });
 
@@ -117,7 +117,7 @@ test("tapping the rest of the row does nothing", async ({ dashboard, page }) => 
   await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
 });
 
-test("an item that could not be checked off is not shown as checked off", async ({
+test("an item that could not be checked off goes back, with why", async ({
   dashboard,
   page,
 }) => {
@@ -128,8 +128,14 @@ test("an item that could not be checked off is not shown as checked off", async 
 
   await expect.poll(() => dashboard.asked()).toHaveLength(1);
   await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
-  // Nothing to undo.
-  expect(await dashboard.get("messages")).toEqual([]);
+  await expect
+    .poll(() => dashboard.get("messages"))
+    .toEqual(["apples checked off", "It did not work"]);
+  // In place of the message with Undo, since there is nothing to undo.
+  expect(await dashboard.get("notification")).toEqual({
+    id: "smart-groceries-checked-off",
+    message: "It did not work",
+  });
 });
 
 test("items cannot be checked off if the list does not allow it", async ({

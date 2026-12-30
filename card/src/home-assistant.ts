@@ -28,6 +28,7 @@ export interface HomeAssistant {
     service: string,
     data?: object,
     target?: { entity_id: string },
+    notifyOnError?: boolean,
   ): Promise<unknown>;
 }
 

@@ -15,6 +15,7 @@ import {
   mdiPlus,
   mdiReorderHorizontal,
 } from "@mdi/js";
+import { CheckingOff } from "./checking-off";
 import { Dragging } from "./dragging";
 import {
   CAN_CREATE_ITEMS,
@@ -83,6 +84,9 @@ interface Question {
 
 /** The user chose this when asked about the same product with another amount or note. */
 type Choice = { add_too: true } | { replace: string };
+
+/** The message with Undo after an item is checked off, by the id that replaces it. */
+const CHECKED_OFF_MESSAGE = "smart-groceries-checked-off";
 
 /** How long typing pauses before checked-off items are looked up. */
 const TYPING_PAUSE = 150;
@@ -200,8 +204,10 @@ export class SmartGroceriesCard extends LitElement {
   /** Counts lookups, so that only an answer to the last one is shown. */
   private _lookups = 0;
 
-  /** Items that are being checked off or brought back, by uid. */
-  @state() private _toggling: ReadonlySet<string> = new Set();
+  private readonly _checkingOff = new CheckingOff(this, (uid) => this._saveCheckedOff(uid));
+
+  /** Checked-off items that are being brought back, by uid. */
+  @state() private _bringingBack: ReadonlySet<string> = new Set();
 
   /** See `twoProducts`. Found once each time the card is drawn. */
   private _twoProducts: Item[] = [];
@@ -335,7 +341,10 @@ export class SmartGroceriesCard extends LitElement {
       this._checkedOffOpen,
       (view) => {
         // Not answering, such as while Home Assistant restarts, does not mean it is gone.
-        if (view) rememberView(entity, view);
+        if (view) {
+          rememberView(entity, view);
+          this._checkingOff.settle(view);
+        }
         this._latestView = view ?? "not_available";
         this._showLatestView();
       },
@@ -374,6 +383,7 @@ export class SmartGroceriesCard extends LitElement {
     this._draggingSection.cancel();
     this._editingSections = false;
     this._view = this._latestView = undefined;
+    this._checkingOff.clear();
   }
 
   private _showLatestView(): void {
@@ -383,19 +393,20 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   protected render() {
-    const view = this._view;
-    if (!view) return html`<ha-card></ha-card>`;
-    if (view === "not_available" || !view.items) {
+    if (!this._view) return html`<ha-card></ha-card>`;
+    if (this._view === "not_available" || !this._view.items) {
       return html`<ha-card>
         <ha-alert alert-type="warning">${this._texts.not_available}</ha-alert>
       </ha-card>`;
     }
-    const left = view.items.filter((item) => !item.completed);
+    const view = this._checkingOff.shown(this._view);
+    const items = view.items!;
+    const left = items.filter((item) => !item.completed);
     const checkedOff = this._checkedOffOpen
-      ? view.items.filter((item) => item.completed)
+      ? items.filter((item) => item.completed)
       : [];
     const store = this._shownStore;
-    this._twoProducts = twoProducts(view.items);
+    this._twoProducts = twoProducts(items);
     return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${store ? this._renderHeader(view, store) : this._renderNoStores()}
       <div
@@ -905,7 +916,7 @@ export class SmartGroceriesCard extends LitElement {
               }}
             >
               <ha-checkbox
-                .checked=${live(item.completed !== this._toggling.has(item.uid))}
+                .checked=${live(item.completed && !this._bringingBack.has(item.uid))}
                 .disabled=${disabled}
                 .accessibleLabel=${withNote(item.summary, item.note)}
                 @change=${() => this._toggle(item)}
@@ -1101,17 +1112,42 @@ export class SmartGroceriesCard extends LitElement {
    * a product that is left to buy already is not there twice.
    */
   private async _toggle(item: Item): Promise<void> {
-    if (this._toggling.has(item.uid)) return;
-    this._toggling = new Set(this._toggling).add(item.uid);
+    if (!item.completed) {
+      this._checkingOff.add(item.uid);
+      this._notifyCheckedOff(item);
+      return;
+    }
+    if (this._bringingBack.has(item.uid)) return;
+    this._bringingBack = new Set(this._bringingBack).add(item.uid);
     try {
-      if (item.completed) await this._add(item.summary, undefined, item);
-      else if (await this._callTodo("update_item", { item: item.uid, status: "completed" })) {
-        this._notifyCheckedOff(item);
-      }
+      await this._bringBack(item);
     } finally {
-      const toggling = new Set(this._toggling);
-      toggling.delete(item.uid);
-      this._toggling = toggling;
+      const bringingBack = new Set(this._bringingBack);
+      bringingBack.delete(item.uid);
+      this._bringingBack = bringingBack;
+    }
+  }
+
+  private async _bringBack(item: Item, choice?: Choice): Promise<void> {
+    if (await this._checkingOff.takeBack(item.uid)) {
+      await this._add(item.summary, choice, item);
+    }
+  }
+
+  private async _saveCheckedOff(uid: string): Promise<boolean> {
+    try {
+      await this.hass!.callService(
+        "todo",
+        "update_item",
+        { item: uid, status: "completed" },
+        { entity_id: this._config!.entity },
+        // Said here instead, in place of the message with Undo.
+        false,
+      );
+      return true;
+    } catch (error) {
+      await this._explain(error as HomeAssistantError, CHECKED_OFF_MESSAGE);
+      return false;
     }
   }
 
@@ -1125,14 +1161,14 @@ export class SmartGroceriesCard extends LitElement {
   private _notifyCheckedOff(item: Item): void {
     this._notify({
       // The next one replaces this, so that Undo is always about the last item.
-      id: "smart-groceries-checked-off",
+      id: CHECKED_OFF_MESSAGE,
       message: fill(this._texts.checked_off_item, { item: item.summary }),
       // Short, since it comes after every item checked off in the store.
       duration: 5000,
       action: {
         text: this._texts.undo,
         action: () =>
-          this._keepFocus(item, this._add(item.summary, { add_too: true }, item).then()),
+          this._keepFocus(item, this._bringBack(item, { add_too: true })),
       },
     });
   }
@@ -1554,7 +1590,8 @@ export class SmartGroceriesCard extends LitElement {
       ?.focus({ preventScroll: true });
   }
 
-  private async _explain(error: HomeAssistantError): Promise<void> {
+  /** Say what went wrong, in place of an earlier message if its id is given. */
+  private async _explain(error: HomeAssistantError, id?: string): Promise<void> {
     let message: string | undefined;
     if (error.translation_domain && error.translation_key) {
       const localize = await this.hass!.loadBackendTranslation(
@@ -1566,7 +1603,10 @@ export class SmartGroceriesCard extends LitElement {
         error.translation_placeholders,
       );
     }
-    this._notify({ message: message || error.message || this._texts.no_connection });
+    this._notify({
+      ...(id ? { id } : {}),
+      message: message || error.message || this._texts.no_connection,
+    });
   }
 
   private _notify(detail: Notification): void {
