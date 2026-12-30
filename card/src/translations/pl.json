@@ -58,5 +58,6 @@
   "add_section": "Dodaj dział",
   "section_added": "Dodano „{section}” w sklepie {store}",
   "choose_list": "Wybierz listę zadań",
-  "no_connection": "Brak połączenia z Home Assistant."
+  "no_connection": "Brak połączenia z Home Assistant.",
+  "waiting_for_connection": "Czeka na połączenie"
 }

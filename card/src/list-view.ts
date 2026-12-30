@@ -1,4 +1,4 @@
-import type { Connection } from "./home-assistant";
+import { isConnectionLost, type Connection } from "./home-assistant";
 
 export interface Section {
   id: string;
@@ -154,8 +154,9 @@ export function followList(
       );
       if (thisAttempt === attempt) unsubscribe = stop;
       else await stop();
-    } catch {
-      if (thisAttempt === attempt) {
+    } catch (error) {
+      // What was shown stays until the connection is back, which starts this again.
+      if (thisAttempt === attempt && !isConnectionLost(error)) {
         onChange(undefined);
         timer = window.setTimeout(start, SECONDS_BEFORE_TRYING_AGAIN * 1000);
       }

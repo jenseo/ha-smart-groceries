@@ -58,5 +58,6 @@
   "add_section": "Lägg till avdelning",
   "section_added": "{section} har lagts till i {store}",
   "choose_list": "Välj en att göra-lista",
-  "no_connection": "Det finns ingen anslutning till Home Assistant."
+  "no_connection": "Det finns ingen anslutning till Home Assistant.",
+  "waiting_for_connection": "Väntar på anslutning"
 }

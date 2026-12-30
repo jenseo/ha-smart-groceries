@@ -58,5 +58,6 @@
   "add_section": "Abteilung hinzufügen",
   "section_added": "„{section}“ wurde bei {store} hinzugefügt",
   "choose_list": "Wähle eine To-do-Liste",
-  "no_connection": "Es besteht keine Verbindung zu Home Assistant."
+  "no_connection": "Es besteht keine Verbindung zu Home Assistant.",
+  "waiting_for_connection": "Wartet auf Verbindung"
 }

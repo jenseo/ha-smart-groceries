@@ -58,5 +58,6 @@
   "add_section": "Afdeling toevoegen",
   "section_added": "‘{section}’ is toegevoegd aan {store}",
   "choose_list": "Kies een takenlijst",
-  "no_connection": "Er is geen verbinding met Home Assistant."
+  "no_connection": "Er is geen verbinding met Home Assistant.",
+  "waiting_for_connection": "Wacht op verbinding"
 }
