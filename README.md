@@ -229,8 +229,8 @@ list again for each item that moves. In a test, 10 shuffled items took a second
 and 40 took 18 seconds. Once the list is sorted, few items need to move.
 
 Mealie can also shorten what you add, such as "minced beef" to "beef". To keep
-items as written, turn off parsing of new to-do items in the Mealie integration's
-options.
+items as written, turn off "Recognize food in new items" in the Mealie
+integration's options.
 
 Help is welcome here. If you use one of the lists that is not tested yet, or
 another one, please tell how it went: whether sorting, adding, removing
