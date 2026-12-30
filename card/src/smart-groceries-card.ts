@@ -1134,10 +1134,14 @@ export class SmartGroceriesCard extends LitElement {
       this._notifyCheckedOff(item);
       return;
     }
-    if (this._bringingBack.has(item.uid)) return;
+    if (!this._bringingBack.has(item.uid)) await this._bringBack(item);
+  }
+
+  private async _bringBack(item: Item, choice?: Choice): Promise<void> {
+    if (!(await this._checkingOff.takeBack(item.uid))) return;
     this._bringingBack = new Set(this._bringingBack).add(item.uid);
     try {
-      await this._bringBack(item);
+      await this._add(item.summary, choice, item);
     } finally {
       const bringingBack = new Set(this._bringingBack);
       bringingBack.delete(item.uid);
@@ -1145,13 +1149,8 @@ export class SmartGroceriesCard extends LitElement {
     }
   }
 
-  private async _bringBack(item: Item, choice?: Choice): Promise<void> {
-    if (await this._checkingOff.takeBack(item.uid)) {
-      await this._add(item.summary, choice, item);
-    }
-  }
-
   private async _saveCheckedOff(uid: string): Promise<Outcome> {
+    const { connected } = this.hass!.connection;
     try {
       await this.hass!.callService(
         "todo",
@@ -1163,8 +1162,9 @@ export class SmartGroceriesCard extends LitElement {
       );
       return "saved";
     } catch (error) {
-      if (isConnectionLost(error)) return "lost";
-      await this._explain(error as HomeAssistantError, CHECKED_OFF_MESSAGE);
+      if (isConnectionLost(error)) return connected ? "unanswered" : "unsent";
+      // Not waited for, since what else waits should be sent also if this takes long.
+      this._explain(error as HomeAssistantError, CHECKED_OFF_MESSAGE).catch(() => undefined);
       return "failed";
     }
   }

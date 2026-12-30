@@ -44,6 +44,8 @@ test("an item can be taken back before there is an answer", async ({
     .toMatchObject(["smart_groceries/list/add_item", { item: "apples", add_too: true }]);
 });
 
+const waiting = (page: Page) => page.getByRole("img", { name: "Waiting for connection" });
+
 /** What Home Assistant's connection says when it is lost. */
 const lost = { type: "result", success: false, error: { code: 3, message: "Connection lost" } };
 const APPLES = [
@@ -61,7 +63,7 @@ test("an item checked off without a connection waits, and is sent when it is bac
   await page.getByRole("checkbox", { name: "apples" }).tap();
 
   // The usual message, not that something went wrong.
-  await expect(page.getByRole("img", { name: "Waiting for connection" })).toBeVisible();
+  await expect(waiting(page)).toBeVisible();
   expect(await dashboard.get("messages")).toEqual(["apples checked off"]);
   await expect.poll(() => dashboard.sections()).toEqual([["Dairy", ["milk"]]]);
   expect(await dashboard.asked()).toEqual([APPLES]);
@@ -70,11 +72,9 @@ test("an item checked off without a connection waits, and is sent when it is bac
   await page.evaluate(() => (window as any).reconnect());
 
   await expect.poll(() => dashboard.asked()).toEqual([APPLES, APPLES]);
-  await expect(page.getByRole("img", { name: "Waiting for connection" })).toHaveCount(0);
+  await expect(waiting(page)).toHaveCount(0);
   await expect.poll(() => dashboard.sections()).toEqual([["Dairy", ["milk"]]]);
 });
-
-const waiting = (page: Page) => page.getByRole("img", { name: "Waiting for connection" });
 
 test("what others did meanwhile is left as it is", async ({ dashboard, page }) => {
   await dashboard.show(list);
@@ -242,4 +242,83 @@ test("an item that waited but cannot be checked off goes back, with why", async 
   await expect
     .poll(() => dashboard.get("messages"))
     .toEqual(["apples checked off", "It did not work"]);
+});
+
+test("an item taken back is brought back if only the answer was lost", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await dashboard.fail("todo.update_item", lost);
+  await dashboard.set("answers", {
+    "smart_groceries/list/add_item": { result: "added", similar: [] },
+  });
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect(waiting(page)).toBeVisible();
+  await page.evaluate(() => void (window as any).notification.action.action());
+  await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+  expect(await dashboard.asked()).toEqual([APPLES]);
+
+  // The list had saved it after all.
+  await dashboard.set(
+    "view",
+    view([
+      { summary: "apples", section: "produce", completed: true },
+      { summary: "milk", section: "dairy" },
+    ]),
+  );
+  await page.evaluate(() => (window as any).reconnect());
+
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toMatchObject(["smart_groceries/list/add_item", { item: "apples", add_too: true }]);
+});
+
+test("the rest is sent also if it cannot be told why an item was refused", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await dashboard.fail("todo.update_item", lost);
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await page.getByRole("checkbox", { name: "milk" }).tap();
+  await expect.poll(() => dashboard.asked()).toHaveLength(2);
+  await dashboard.set("asked", []);
+
+  await dashboard.fail("todo.update_item", {
+    translation_domain: "todo",
+    translation_key: "refused",
+  });
+  await page.evaluate(() => {
+    const { card, hass } = window as any;
+    card.hass = {
+      ...hass,
+      loadBackendTranslation: () => Promise.reject(new Error("Connection lost")),
+    };
+    (window as any).reconnect();
+  });
+
+  await expect.poll(() => dashboard.asked()).toHaveLength(2);
+  await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "milk" })).not.toBeChecked();
+});
+
+test("an item taken back is not brought back after someone else checked it off", async ({
+  dashboard,
+  page,
+}) => {
+  await dashboard.show(list);
+  await dashboard.fail("todo.update_item", lost);
+  await page.evaluate(() => ((window as any).hass.connection.connected = false));
+  await page.getByRole("checkbox", { name: "apples" }).tap();
+  await expect(waiting(page)).toBeVisible();
+  await page.evaluate(() => void (window as any).notification.action.action());
+  await expect(page.getByRole("checkbox", { name: "apples" })).not.toBeChecked();
+
+  // It was never sent, so it was not this card that checked it off.
+  await dashboard.set("view", view([{ summary: "milk", section: "dairy" }]));
+  await page.evaluate(() => (window as any).reconnect());
+
+  await expect(page.getByRole("checkbox", { name: "apples" })).toHaveCount(0);
+  expect(await dashboard.asked()).toEqual([APPLES]);
 });

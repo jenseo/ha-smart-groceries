@@ -1,6 +1,7 @@
 /** The parts of Home Assistant that the card uses. */
 
 export interface Connection {
+  readonly connected: boolean;
   addEventListener(type: "ready", listener: () => void): void;
   removeEventListener(type: "ready", listener: () => void): void;
   subscribeMessage<T>(

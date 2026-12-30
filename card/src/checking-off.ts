@@ -31,15 +31,20 @@ function remember(entityId: string, checks: Remembered): void {
   }
 }
 
-/** What came of checking an item off in the list. "lost" is the connection. */
-export type Outcome = "saved" | "failed" | "lost";
+/**
+ * What came of checking an item off in the list. "unsent" is without a connection, and
+ * "unanswered" if it was lost before the answer, so that it may have been saved.
+ */
+export type Outcome = "saved" | "failed" | "unsent" | "unanswered";
 
 /** An item that is checked off in the card, but not yet in what the integration tells. */
 interface Check {
+  uid: string;
+  entityId: string;
   since: number;
   state: "waiting" | "sending" | "saved";
-  /** Whether the list has saved it. Never fails. */
-  saved: Promise<boolean>;
+  /** What came of it the last time it was sent. Never fails. */
+  outcome: Promise<Outcome>;
 }
 
 /**
@@ -53,8 +58,11 @@ export class CheckingOff {
 
   private _entityId?: string;
 
-  /** The items of which those that wait are being sent. */
-  private _sending?: Map<string, Check>;
+  /** The checks that `_sendWaiting` goes through, so that it does so once at a time. */
+  private _goingThrough?: Map<string, Check>;
+
+  /** Wait to know whether an item that was taken back had been saved, by uid. */
+  private _takenBack = new Map<string, (saved: boolean) => void>();
 
   constructor(
     private readonly _host: ReactiveControllerHost,
@@ -69,7 +77,7 @@ export class CheckingOff {
     this._checks = new Map(
       Object.entries(remembered(entityId)).map(([uid, since]) => [
         uid,
-        { since, state: "waiting", saved: Promise.resolve(false) },
+        { uid, entityId, since, state: "waiting", outcome: Promise.resolve("unsent") },
       ]),
     );
     this._dropOld();
@@ -79,44 +87,63 @@ export class CheckingOff {
   stop(): void {
     this._entityId = undefined;
     this._checks = new Map();
+    this._tellTakenBack(() => false);
   }
 
   add(uid: string): void {
+    const entityId = this._entityId!;
     const since = Date.now();
-    const check: Check = { since, state: "sending", saved: Promise.resolve(false) };
-    this._checks.set(uid, check);
     // Before it is sent, since the page can be closed before there is an answer.
-    remember(this._entityId!, { ...remembered(this._entityId!), [uid]: since });
-    this._send(uid, check);
+    remember(entityId, { ...remembered(entityId), [uid]: since });
+    const check: Check = {
+      uid,
+      entityId,
+      since,
+      state: "waiting",
+      outcome: Promise.resolve("unsent"),
+    };
+    this._checks.set(uid, check);
+    this._send(check);
   }
 
-  private _send(uid: string, check: Check): Promise<boolean> {
-    const entityId = this._entityId!;
+  private _send(check: Check): Promise<Outcome> {
     check.state = "sending";
     this._host.requestUpdate();
-    check.saved = this._save(uid).then((outcome) => {
-      // Shown as checked off until the integration tells that it is.
-      if (outcome !== "lost") this._forget(uid, check, entityId);
-      if (outcome === "saved") check.state = "saved";
-      else if (outcome === "lost") check.state = "waiting";
-      else if (this._checks.get(uid) === check) this._checks.delete(uid);
+    check.outcome = this._save(check.uid).then((outcome) => {
+      if (outcome === "unsent" || outcome === "unanswered") check.state = "waiting";
+      else {
+        this._forget(check);
+        // Shown as checked off until the integration tells that it is.
+        if (outcome === "saved") check.state = "saved";
+        else if (this._checks.get(check.uid) === check) this._checks.delete(check.uid);
+      }
       this._host.requestUpdate();
-      return outcome === "saved";
+      return outcome;
     });
-    return check.saved;
+    return check.outcome;
   }
 
   /**
    * Show an item as left to buy again. Returns whether it then has to be brought back in
-   * the list too, which is known once the list has answered.
+   * the list too, which is known once the list has answered, or the connection is back.
    */
   async takeBack(uid: string): Promise<boolean> {
     const check = this._checks.get(uid);
     if (!check) return true;
-    this._drop(uid, check);
+    this._drop(check);
     this._host.requestUpdate();
+    const outcome = await check.outcome;
+    const saved =
+      outcome === "unanswered"
+        ? await new Promise<boolean>((tell) => this._takenBack.set(uid, tell))
+        : outcome === "saved";
     // Not if it has been checked off again meanwhile.
-    return (await check.saved) && !this._checks.has(uid);
+    return saved && !this._checks.has(uid);
+  }
+
+  private _tellTakenBack(wasSaved: (uid: string) => boolean): void {
+    for (const [uid, tell] of this._takenBack) tell(wasSaved(uid));
+    this._takenBack.clear();
   }
 
   /**
@@ -127,8 +154,9 @@ export class CheckingOff {
   settle(view: ListView): void {
     if (!view.items) return;
     const left = new Set(view.items.filter((item) => !item.completed).map(({ uid }) => uid));
-    for (const [uid, check] of this._checks) {
-      if (check.state === "saved" || !left.has(uid)) this._drop(uid, check);
+    this._tellTakenBack((uid) => !left.has(uid));
+    for (const check of this._checks.values()) {
+      if (check.state === "saved" || !left.has(check.uid)) this._drop(check);
     }
     this._dropOld();
     this._sendWaiting();
@@ -136,18 +164,18 @@ export class CheckingOff {
 
   private _dropOld(): void {
     const oldest = Date.now() - LONGEST_WAIT;
-    for (const [uid, check] of this._checks) {
-      if (check.state === "waiting" && check.since < oldest) this._drop(uid, check);
+    for (const check of this._checks.values()) {
+      if (check.state === "waiting" && check.since < oldest) this._drop(check);
     }
   }
 
-  private _drop(uid: string, check: Check): void {
-    this._checks.delete(uid);
-    this._forget(uid, check, this._entityId!);
+  private _drop(check: Check): void {
+    this._checks.delete(check.uid);
+    this._forget(check);
   }
 
   /** Do not send it again. Unless it was checked off once more, which is another time. */
-  private _forget(uid: string, { since }: Check, entityId: string): void {
+  private _forget({ uid, entityId, since }: Check): void {
     const { [uid]: known, ...others } = remembered(entityId);
     if (known === since) remember(entityId, others);
   }
@@ -155,16 +183,16 @@ export class CheckingOff {
   /** One at a time, since there can be many, and some lists are slow. */
   private async _sendWaiting(): Promise<void> {
     const checks = this._checks;
-    if (this._sending === checks) return;
-    this._sending = checks;
-    for (const [uid, check] of checks) {
+    if (this._goingThrough === checks) return;
+    this._goingThrough = checks;
+    for (const check of checks.values()) {
       if (check.state !== "waiting") continue;
-      await this._send(uid, check);
+      const outcome = await this._send(check);
       // The connection was lost again, so the rest waits for the next time, or another
       // list is shown.
-      if ((check.state as Check["state"]) === "waiting" || checks !== this._checks) break;
+      if (outcome === "unsent" || outcome === "unanswered" || checks !== this._checks) break;
     }
-    if (this._sending === checks) this._sending = undefined;
+    if (this._goingThrough === checks) this._goingThrough = undefined;
   }
 
   isWaiting(uid: string): boolean {

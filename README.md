@@ -33,7 +33,8 @@ list is also quicker to scan.
   with or saving for later. While you type, it offers what you checked off
   before, so common items take a tap.
 - **Works where reception is poor.** Check items off without a connection while the
-  card is open. They are sent when the connection is back.
+  card is open. They are sent when the connection is back,
+  within 12 hours.
 - **Your list stays where it is.** Your items stay in your to-do list in Home
   Assistant, and Smart Groceries keeps no copy. Adding by voice, from
   automations or from the to-do dashboard still works, and if you remove the

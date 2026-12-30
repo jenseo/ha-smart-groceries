@@ -175,6 +175,7 @@ const ask = async (name, data) => {
   return window.answers[name];
 };
 const connection = {
+  connected: true,
   addEventListener: (_type, listener) => listeners.add(listener),
   removeEventListener: (_type, listener) => listeners.delete(listener),
   subscribeMessage: async (callback, message, options) => {
@@ -222,6 +223,7 @@ window.send = (view) => {
   }
 };
 window.reconnect = () => {
+  connection.connected = true;
   subscriptions = [];
   for (const listener of listeners) listener();
 };
