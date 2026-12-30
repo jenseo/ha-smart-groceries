@@ -204,7 +204,7 @@ them in their sections.
 | Local To-do                    | Yes     | Yes                | (no app)                 | Yes     |
 | Shopping List                  | Yes     | Yes                | (no app)                 | Yes     |
 | Google Tasks                   | Yes     | Yes                | Within 30 minutes        | Not yet |
-| Mealie                         | Yes     | Yes                | Within 5 minutes         | Not yet |
+| Mealie                         | Yes²    | Yes                | Within 5 minutes         | Yes     |
 | Todoist                        | No      | Yes                | Within a minute          | Not yet |
 | Bring!                         | No      | Yes                | Within 90 seconds        | Not yet |
 | OurGroceries                   | No      | Yes                | Within a minute          | Not yet |
@@ -223,6 +223,14 @@ can't be checked off either. Grocy has no to-do list in Home Assistant, so it
 can't be used.
 
 ¹ Can be changed in the AnyList integration's options.
+
+² Sorting a long list can be slow, since the Mealie integration saves the whole
+list again for each item that moves. In a test, 10 shuffled items took a second
+and 40 took 18 seconds. Once the list is sorted, few items need to move.
+
+Mealie can also shorten what you add, such as "minced beef" to "beef". To keep
+items as written, turn off parsing of new to-do items in the Mealie integration's
+options.
 
 Help is welcome here. If you use one of the lists that is not tested yet, or
 another one, please tell how it went: whether sorting, adding, removing
