@@ -24,7 +24,8 @@ type Field = HTMLElement & { value: string };
  * All meals, to choose those to add, and to make, change and delete them. They are the
  * same for all lists. It stays while the list is shown, so that what is typed is kept.
  *
- * Sends "meals-chosen" with the ticked meals.
+ * Sends "meals-chosen" with the ticked meals. They stay ticked until their items have been
+ * added, when the card unticks them.
  */
 @customElement("smart-groceries-meals")
 export class SmartGroceriesMeals extends LitElement {
@@ -216,9 +217,12 @@ export class SmartGroceriesMeals extends LitElement {
     this._ticked = ticked;
   }
 
+  untick(): void {
+    this._ticked = new Set();
+  }
+
   private _choose(): void {
     const detail = this._meals!.filter(({ id }) => this._ticked.has(id));
-    this._ticked = new Set();
     this.dispatchEvent(new CustomEvent<Meal[]>("meals-chosen", { detail }));
   }
 
