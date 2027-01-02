@@ -11,8 +11,8 @@ through the store.
 
 - **Follows your store.** Items are sorted by section, in the order you pass them.
 - **Learns from you.** Move an item once, and it is remembered for that store.
-- **AI if you want it.** One press places all new items the store does not know
-  yet, so you do not have to move them yourself. It is only asked when you press.
+- **AI if you want it.** One press finds sections for items the store does not
+  know yet, which saves you moving them yourself. It is only asked when you press.
 - **No duplicates.** Milk is not added twice, and "tomato" and "tomatoes" can
   count as the same item.
 - **Meals.** Save what you buy for taco night, and add all of it at once.
