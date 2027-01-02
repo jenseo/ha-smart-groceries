@@ -5,7 +5,6 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   mdiChevronDown,
-  mdiClose,
   mdiCloudOffOutline,
   mdiCreation,
   mdiDeleteSweep,
@@ -591,7 +590,7 @@ export class SmartGroceriesCard extends LitElement {
       ${this._pasting.lines.length ? this._renderPasted() : nothing}`;
   }
 
-  /** The lines that were pasted, to remove some before the rest are added. */
+  /** The lines that were pasted, to untick some before the rest are added. */
   private _renderPasted() {
     const { lines, toAdd, canAdd, adding, tooMany, failed } = this._pasting;
     const title = failed ? this._texts.not_added : this._texts.add_pasted;
@@ -626,9 +625,11 @@ export class SmartGroceriesCard extends LitElement {
     </div>`;
   }
 
-  /** What is not added, since it is there already, is dimmed. */
+  /** What is not added is dimmed. What is there already cannot be ticked. */
   private _renderPastedLine(line: PastedLine) {
     const repeated = this._pasting.isRepeated(line);
+    const disabled = !this._pasting.isNew(line);
+    const ticked = line.ticked && !disabled;
     const mark = line.alreadyThere
       ? this._texts.on_the_list
       : repeated
@@ -638,13 +639,22 @@ export class SmartGroceriesCard extends LitElement {
               items: line.similar.map(({ summary, note }) => withNote(summary, note)).join(", "),
             })
           : undefined;
-    return html`<li class=${classMap({ skipped: line.alreadyThere || repeated })}>
+    return html`<li
+      class=${classMap({ skipped: !ticked, disabled })}
+      @click=${(event: Event) => {
+        // The checkbox takes care of taps on itself.
+        if (!disabled && !(event.target as Element).closest("ha-checkbox")) {
+          this._pasting.toggle(line);
+        }
+      }}
+    >
+      <ha-checkbox
+        .checked=${live(ticked)}
+        .disabled=${disabled}
+        .accessibleLabel=${line.text}
+        @change=${() => this._pasting.toggle(line)}
+      ></ha-checkbox>
       <span>${line.text}${mark ? html` <small>${mark}</small>` : nothing}</span>
-      <ha-icon-button
-        .label=${fill(this._texts.remove_line, { item: line.text })}
-        .path=${mdiClose}
-        @click=${() => this._pasting.remove(line)}
-      ></ha-icon-button>
     </li>`;
   }
 
@@ -2341,15 +2351,18 @@ export class SmartGroceriesCard extends LitElement {
     }
 
     .pasted li {
+      cursor: pointer;
+      gap: var(--ha-space-3, 12px);
+      min-height: 48px;
       padding-inline-end: 0;
+    }
+
+    .pasted li.disabled {
+      cursor: default;
     }
 
     .pasted li + li:not(.lifted)::before {
       inset-inline: 0;
-    }
-
-    .pasted ha-icon-button {
-      color: var(--secondary-text-color);
     }
 
     .pasted li span {

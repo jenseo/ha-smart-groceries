@@ -31,6 +31,9 @@ const paste = (page: Page, text: string) =>
 
 const preview = (page: Page) => page.getByRole("group", { name: "Add these items?" });
 
+const tick = (page: Page, name: string) =>
+  preview(page).getByRole("checkbox", { name, exact: true });
+
 async function show(dashboard: Dashboard, answers: object = {}) {
   await dashboard.set("answers", { [ADD]: { done: 0, error: null }, ...answers });
   await dashboard.show(view([{ summary: "apples", section: "produce" }]));
@@ -91,12 +94,15 @@ test("pasting a single line works as before", async ({ dashboard, page }) => {
   expect(await dashboard.asked()).toEqual([]);
 });
 
-test("one button adds the lines that are not removed", async ({ dashboard, page }) => {
+test("one button adds the lines that are still ticked", async ({ dashboard, page }) => {
   await show(dashboard, { [CHECK]: allNew(3), [ADD]: { done: 2, error: null } });
   await paste(page, "bread\nmilk 2 l\nsalt");
 
-  await preview(page).getByRole("button", { name: "Remove milk 2 l" }).tap();
-  await expect(preview(page).getByRole("listitem")).toHaveText(["bread", "salt"]);
+  await expect(preview(page).getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await tick(page, "milk 2 l").tap();
+  // Still there, to be ticked again.
+  await expect(preview(page).getByRole("listitem")).toHaveText(["bread", "milk 2 l", "salt"]);
+  await expect(tick(page, "milk 2 l")).not.toBeChecked();
   await preview(page).getByRole("button", { name: "Add 2" }).tap();
 
   await expect
@@ -121,14 +127,45 @@ test("cancelling adds nothing, and what was typed is still there", async ({
   expect((await dashboard.asked()).map(([name]) => name)).not.toContain(ADD);
 });
 
-test("removing the last line closes the preview", async ({ dashboard, page }) => {
+test("tapping anywhere on a line unticks it, and ticks it again", async ({
+  dashboard,
+  page,
+}) => {
   await show(dashboard, { [CHECK]: allNew(2) });
   await paste(page, "bread\nmilk");
 
-  await preview(page).getByRole("button", { name: "Remove bread" }).tap();
-  await preview(page).getByRole("button", { name: "Remove milk" }).tap();
+  await preview(page).getByText("milk").tap();
+  await expect(tick(page, "milk")).not.toBeChecked();
+  await expect(preview(page).getByRole("button", { name: "Add 1" })).toBeEnabled();
 
-  await expect(preview(page)).toHaveCount(0);
+  await preview(page).getByText("milk").tap();
+  await expect(tick(page, "milk")).toBeChecked();
+  await expect(preview(page).getByRole("button", { name: "Add 2" })).toBeEnabled();
+});
+
+test("nothing can be added without a ticked line, but the lines stay", async ({
+  dashboard,
+  page,
+}) => {
+  await show(dashboard, { [CHECK]: allNew(2) });
+  await paste(page, "bread\nmilk");
+
+  await tick(page, "bread").tap();
+  await tick(page, "milk").tap();
+
+  await expect(preview(page).getByRole("listitem")).toHaveText(["bread", "milk"]);
+  await expect(preview(page).getByRole("button", { name: "Add 0" })).toBeDisabled();
+});
+
+test("a line stays unticked when more are pasted", async ({ dashboard, page }) => {
+  await show(dashboard, { [CHECK]: allNew(4) });
+  await paste(page, "bread\nmilk");
+  await tick(page, "milk").tap();
+
+  await paste(page, "salt\neggs");
+
+  await expect(preview(page).getByRole("button", { name: "Add 3" })).toBeEnabled();
+  await expect(tick(page, "milk")).not.toBeChecked();
 });
 
 test("what is on the list already is marked, and only added with another amount", async ({
@@ -156,6 +193,11 @@ test("what is on the list already is marked, and only added with another amount"
     /^\s*milk 1 l\s+Already on the list: milk 2 l, milk \(lactose-free\)\s*$/,
     "bread",
   ]);
+  await expect(tick(page, "2L Milk")).toBeDisabled();
+  await expect(tick(page, "2L Milk")).not.toBeChecked();
+  await expect(tick(page, "milk 1 l")).toBeChecked();
+  // Tapping the line does nothing either.
+  await preview(page).getByText("2L Milk").tap();
   await preview(page).getByRole("button", { name: "Add 2" }).tap();
   await expect
     .poll(async () => (await dashboard.asked())[1])
@@ -176,7 +218,7 @@ test("nothing can be added if all lines are on the list already", async ({
   await expect(preview(page).getByRole("button", { name: "Add 0" })).toBeDisabled();
 });
 
-test("a line that is there twice is added once, whichever is removed", async ({
+test("a line that is there twice is added once, and goes with the first", async ({
   dashboard,
   page,
 }) => {
@@ -195,10 +237,11 @@ test("a line that is there twice is added once, whichever is removed", async ({
 
   await expect(lines).toHaveText(["salt", "bread", /^\s*Salt\s+Same as above\s*$/]);
   await expect(preview(page).getByRole("button", { name: "Add 2" })).toBeVisible();
-  await preview(page).getByRole("button", { name: "Remove salt", exact: true }).tap();
+  await expect(tick(page, "Salt")).toBeDisabled();
+  await expect(tick(page, "Salt")).not.toBeChecked();
+  await tick(page, "salt").tap();
 
-  await expect(lines).toHaveText(["bread", "Salt"]);
-  await expect(preview(page).getByRole("button", { name: "Add 2" })).toBeVisible();
+  await expect(preview(page).getByRole("button", { name: "Add 1" })).toBeEnabled();
 });
 
 test("nothing is added before it is known what is on the list", async ({

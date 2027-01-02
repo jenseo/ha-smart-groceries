@@ -173,10 +173,10 @@ off before gets its note back if you tap it, but not if you type it again.
 To add several items at once, such as the ingredients of a recipe, paste them in
 the same field. Each line becomes an item, without bullets, checkboxes and
 headings that end with a colon. The card shows them first, with what is already
-on the list, so that you can remove those you do not need. Up to 50 lines can be
+on the list, so that you can untick those you do not need. Up to 50 lines can be
 added at a time.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/paste.gif" alt="Pasting five ingredients, removing milk, which is on the list already, and adding the rest" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/paste.gif" alt="Pasting five ingredients, unticking milk, which is on the list already, and adding the rest" width="280">
 
 Duplicates that come in another way, such as by voice or from Home Assistant's
 own to-do list, are removed when nothing is lost: the same item with the same
