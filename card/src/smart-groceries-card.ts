@@ -5,6 +5,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   mdiChevronDown,
+  mdiClose,
   mdiCloudOffOutline,
   mdiCreation,
   mdiDeleteSweep,
@@ -46,6 +47,7 @@ import {
   type Store,
 } from "./list-view";
 import { logo, logoInColour } from "./logo";
+import { LINES_AT_ONCE, Pasting, type PastedLine } from "./pasting";
 import { fill, textsIn } from "./texts";
 import { webAddressesToFollow } from "./web-addresses";
 
@@ -208,6 +210,20 @@ export class SmartGroceriesCard extends LitElement {
 
   private readonly _checkingOff = new CheckingOff(this, (uid) => this._saveCheckedOff(uid));
 
+  private readonly _pasting = new Pasting<HomeAssistantError>(
+    this,
+    (what, items) => {
+      const store = what === "add_items" ? this._shownStore?.id : undefined;
+      return this.hass!.callWS({
+        type: `smart_groceries/list/${what}`,
+        entity_id: this._config!.entity,
+        ...(store ? { store } : {}),
+        items,
+      });
+    },
+    (error) => this._explain(error),
+  );
+
   /** Checked-off items that are being brought back, by uid. */
   @state() private _bringingBack: ReadonlySet<string> = new Set();
 
@@ -279,7 +295,10 @@ export class SmartGroceriesCard extends LitElement {
       // Home Assistant has not told the card which language to use yet.
       throw new Error(textsIn(document.documentElement.lang).choose_list);
     }
-    if (config.entity !== this._config?.entity) this._stopFollowingList();
+    if (config.entity !== this._config?.entity) {
+      this._stopFollowingList();
+      this._pasting.cancel();
+    }
     this._config = config;
   }
 
@@ -564,6 +583,7 @@ export class SmartGroceriesCard extends LitElement {
           enterkeyhint="done"
           @input=${this._typed}
           @keydown=${this._keyInField}
+          @paste=${this._pasted}
         >
           <ha-icon-button
             slot="end"
@@ -574,7 +594,65 @@ export class SmartGroceriesCard extends LitElement {
         </ha-input>
         ${this._offered.length ? this._renderOffered() : nothing}
       </div>
-      ${this._question ? this._renderQuestion(this._question) : nothing}`;
+      ${this._question ? this._renderQuestion(this._question) : nothing}
+      ${this._pasting.lines.length ? this._renderPasted() : nothing}`;
+  }
+
+  /** The lines that were pasted, to remove some before the rest are added. */
+  private _renderPasted() {
+    const { lines, toAdd, canAdd, adding, tooMany, failed } = this._pasting;
+    const title = failed ? this._texts.not_added : this._texts.add_pasted;
+    return html`<div class="question pasted" role="group" aria-label=${title}>
+      <div>${title}</div>
+      ${
+        tooMany
+          ? html`<small>
+              ${fill(this._texts.only_first_lines, { count: String(LINES_AT_ONCE) })}
+            </small>`
+          : nothing
+      }
+      <ul ?inert=${adding}>
+        ${lines.map((line) => this._renderPastedLine(line))}
+      </ul>
+      <div class="answers">
+        ${
+          adding
+            ? this._renderWaiting(this._texts.adding)
+            : html`<ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
+                  ${this._texts.cancel}
+                </ha-button>
+                <ha-button
+                  appearance="filled"
+                  .disabled=${!canAdd}
+                  @click=${() => this._pasting.add()}
+                >
+                  ${fill(this._texts.add_count, { count: String(toAdd.length) })}
+                </ha-button>`
+        }
+      </div>
+    </div>`;
+  }
+
+  /** What is not added, since it is there already, is dimmed. */
+  private _renderPastedLine(line: PastedLine) {
+    const repeated = this._pasting.isRepeated(line);
+    const mark = line.there
+      ? this._texts.on_the_list
+      : repeated
+        ? this._texts.same_as_above
+        : line.similar.length
+          ? fill(this._texts.on_the_list_as, {
+              items: line.similar.map(({ summary, note }) => withNote(summary, note)).join(", "),
+            })
+          : undefined;
+    return html`<li class=${classMap({ skipped: line.there || repeated })}>
+      <span>${line.text}${mark ? html` <small>${mark}</small>` : nothing}</span>
+      <ha-icon-button
+        .label=${fill(this._texts.remove_line, { item: line.text })}
+        .path=${mdiClose}
+        @click=${() => this._pasting.remove(line)}
+      ></ha-icon-button>
+    </li>`;
   }
 
   /** Checked-off items that match what is typed, to bring back as they were written. */
@@ -1293,6 +1371,13 @@ export class SmartGroceriesCard extends LitElement {
           ? (this._chosen + 1) % count
           : (this._chosen < 0 ? count : this._chosen) - 1;
     }
+  }
+
+  /** Several lines are shown before they are added. All else is pasted as usual. */
+  private _pasted(event: ClipboardEvent): void {
+    if (!this._pasting.paste(event.clipboardData?.getData("text/plain") ?? "")) return;
+    event.preventDefault();
+    this._closeOffered();
   }
 
   /** Until more is typed, also if an answer is on its way. */
@@ -2260,6 +2345,42 @@ export class SmartGroceriesCard extends LitElement {
 
     .question li span {
       color: var(--secondary-text-color);
+    }
+
+    .pasted li {
+      padding-inline-end: 0;
+    }
+
+    .pasted li::before {
+      inset-inline: 0;
+    }
+
+    .pasted li span {
+      color: var(--primary-text-color);
+      flex-grow: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .pasted li.skipped span {
+      color: var(--secondary-text-color);
+    }
+
+    .pasted small {
+      color: var(--secondary-text-color);
+      font-size: var(--ha-font-size-s, 12px);
+    }
+
+    .pasted li small {
+      display: block;
+    }
+
+    /* Within reach also below many lines. */
+    .pasted .answers {
+      background: var(--ha-card-background, var(--card-background-color, white));
+      bottom: 0;
+      padding-block: var(--ha-space-2, 8px);
+      position: sticky;
     }
 
     .answers {
