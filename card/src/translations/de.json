@@ -28,7 +28,7 @@
   "new_meal": "Neue Mahlzeit",
   "no_meals": "Noch keine Mahlzeiten",
   "about_meals": "Speichere, was du für eine Mahlzeit kaufst, zum Beispiel für Tacos. Dann fügst du alles auf einmal zur Liste hinzu.",
-  "continue": "Weiter",
+  "add_meals": "Hinzufügen…",
   "edit": "Bearbeiten",
   "items": "Artikel",
   "remove_line": "„{item}“ entfernen",

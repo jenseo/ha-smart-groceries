@@ -28,7 +28,7 @@
   "new_meal": "New meal",
   "no_meals": "No meals yet",
   "about_meals": "Save what you usually buy for a meal, such as tacos. Then add all of it to the list at once.",
-  "continue": "Continue",
+  "add_meals": "Add…",
   "edit": "Edit",
   "items": "Items",
   "remove_line": "Remove {item}",

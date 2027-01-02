@@ -101,7 +101,7 @@ export class SmartGroceriesMeals extends LitElement {
         ${
           this._ticked.size
             ? html`<ha-button appearance="filled" @click=${this._choose}>
-                ${this.texts.continue}
+                ${this.texts.add_meals}
               </ha-button>`
             : nothing
         }

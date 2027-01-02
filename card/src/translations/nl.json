@@ -28,7 +28,7 @@
   "new_meal": "Nieuwe maaltijd",
   "no_meals": "Nog geen maaltijden",
   "about_meals": "Bewaar wat je meestal koopt voor een maaltijd, zoals taco’s. Zet daarna alles in één keer op de lijst.",
-  "continue": "Doorgaan",
+  "add_meals": "Toevoegen…",
   "edit": "Bewerken",
   "items": "Producten",
   "remove_line": "‘{item}’ weghalen",

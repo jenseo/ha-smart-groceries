@@ -28,7 +28,7 @@
   "new_meal": "Nueva comida",
   "no_meals": "Aún no hay comidas",
   "about_meals": "Guarda lo que sueles comprar para una comida, por ejemplo tacos. Luego añádelo todo a la lista de una vez.",
-  "continue": "Continuar",
+  "add_meals": "Añadir…",
   "edit": "Editar",
   "items": "Productos",
   "remove_line": "Quitar «{item}»",

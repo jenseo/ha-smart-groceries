@@ -28,7 +28,7 @@
   "new_meal": "Nuovo pasto",
   "no_meals": "Ancora nessun pasto",
   "about_meals": "Salva ciò che compri di solito per un pasto, ad esempio i tacos. Poi aggiungi tutto alla lista in una volta.",
-  "continue": "Continua",
+  "add_meals": "Aggiungi…",
   "edit": "Modifica",
   "items": "Articoli",
   "remove_line": "Togli “{item}”",

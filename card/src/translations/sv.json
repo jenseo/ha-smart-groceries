@@ -28,7 +28,7 @@
   "new_meal": "Ny måltid",
   "no_meals": "Inga måltider än",
   "about_meals": "Spara det du brukar handla till en måltid, till exempel tacos. Sedan lägger du till alla varorna på en gång.",
-  "continue": "Fortsätt",
+  "add_meals": "Lägg till…",
   "edit": "Redigera",
   "items": "Varor",
   "remove_line": "Ta bort {item}",

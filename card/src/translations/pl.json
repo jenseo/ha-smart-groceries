@@ -28,7 +28,7 @@
   "new_meal": "Nowy posiłek",
   "no_meals": "Nie ma jeszcze posiłków",
   "about_meals": "Zapisz to, co zwykle kupujesz na posiłek, na przykład na tacos. Potem dodasz wszystko do listy naraz.",
-  "continue": "Dalej",
+  "add_meals": "Dodaj…",
   "edit": "Edytuj",
   "items": "Produkty",
   "remove_line": "Usuń „{item}”",

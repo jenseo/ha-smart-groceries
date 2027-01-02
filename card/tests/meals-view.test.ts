@@ -274,12 +274,12 @@ test("ticked meals show their items at the list, before they are added", async (
     })),
   });
   await open(dashboard, page, [carbonara, tacos], { [CHECK]: checked(4) });
-  await expect(button(page, "Continue")).toHaveCount(0);
+  await expect(button(page, "Add…")).toHaveCount(0);
 
   await page.getByRole("checkbox", { name: "Carbonara" }).tap();
   // Anywhere on the row.
   await page.getByText("Taco night").tap();
-  await button(page, "Continue").tap();
+  await button(page, "Add…").tap();
 
   const asking = page.getByRole("group", { name: "Add these items?" });
   await expect(asking.getByRole("listitem")).toHaveText(["pasta", "eggs", "tortillas", "salsa"]);
@@ -295,7 +295,7 @@ test("one ticked meal is asked about by its name", async ({ dashboard, page }) =
   await dashboard.hold(CHECK);
 
   await page.getByRole("checkbox", { name: "Taco night" }).tap();
-  await button(page, "Continue").tap();
+  await button(page, "Add…").tap();
 
   await expect(
     page.getByRole("group", { name: "Add Taco night?" }).getByRole("listitem"),

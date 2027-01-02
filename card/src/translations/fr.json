@@ -28,7 +28,7 @@
   "new_meal": "Nouveau repas",
   "no_meals": "Aucun repas pour l’instant",
   "about_meals": "Enregistrez ce que vous achetez pour un repas, par exemple des tacos. Ajoutez ensuite le tout à la liste en une fois.",
-  "continue": "Continuer",
+  "add_meals": "Ajouter…",
   "edit": "Modifier",
   "items": "Articles",
   "remove_line": "Retirer « {item} »",
