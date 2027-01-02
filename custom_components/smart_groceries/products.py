@@ -277,3 +277,36 @@ def _split(text: str, language: str) -> tuple[str, list[str]]:
             product = match["product"]
             amounts.append(match["amount"])
     return product, amounts
+
+
+def times(item: str, count: int, language: str) -> str:
+    """
+    Return an item with its amount bought several times, otherwise as it is written.
+
+    A number alone, or of packs, is counted up, so that "2 avocados" twice is
+    "4 avocados". Others get a number before them, as in "2 x 500 g minced meat".
+    """
+    product, amount = product_key(item, language), amount_key(item, language)
+    number = amount[0] if amount else ""
+    if number.isdecimal() and amount[1:2] in ((), ("x",)):
+        wanted = (str(int(number) * count), *amount[1:])
+        candidates = [
+            f"{item[: match.start()]}{wanted[0]}{item[match.end() :]}"
+            for match in re.finditer(r"\d+", item)
+        ]
+    else:
+        wanted = (str(count), "x", *amount)
+        candidates = [
+            f"{item[: match.start()]}{count} x {item[match.start() :]}"
+            for match in re.finditer(r"(?<!\S)\S", item)
+        ]
+    # The one that is recognised, since an item can have other numbers in its name.
+    return next(
+        (
+            candidate
+            for candidate in candidates
+            if product_key(candidate, language) == product
+            and amount_key(candidate, language) == wanted
+        ),
+        f"{count} x {item}",
+    )

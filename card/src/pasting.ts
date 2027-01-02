@@ -2,24 +2,38 @@ import type { ReactiveControllerHost } from "lit";
 import type { ItemRef, Meal } from "./list-view";
 
 /** How many lines the integration takes at once, ADDED_AT_ONCE there. */
-export const LINES_AT_ONCE = 50;
+export const LINES_AT_ONCE = 100;
 
 export interface PastedLine {
   /** Its own, also if another line has the same text. */
   id: number;
   text: string;
-  /** Whether the user wants it. What is there already is not added anyway. */
+  /** Whether the user wants it, if it is not on the list already. */
   ticked: boolean;
+  /** Whether the user wants more of it, if it is on the list already. */
+  wantsMore: boolean;
   /** What is left to buy of the same product already. */
   similar: ItemRef[];
   /** Whether that includes the same amount, so that the line would not be added. */
   alreadyThere: boolean;
+  /** What to add to buy it once more, if it is there and has an amount. */
+  more?: More;
   /** The id of the first line that says the same, or its own. */
   sameAs: number;
 }
 
+/** What buys an amount once more. Only the new text is shown, the rest is passed on. */
+interface More {
+  item: string;
+  replace: string;
+  otherwise: string;
+}
+
 /** What the integration answers about each line before it is added. */
 interface Checked {
+  /** Only when the items of several meals are combined. */
+  text?: string;
+  more?: More;
   result: "added" | "already_there" | "similar";
   similar: ItemRef[];
   /** The place of the first line that says the same, or its own. */
@@ -70,6 +84,14 @@ export class Pasting<Failure> {
   /** The name of the meal the lines are, unless there are others among them. */
   meal?: string;
 
+  /**
+   * The items of each meal, and those pasted, which count as one. What several of them
+   * need is combined.
+   */
+  private _sources: string[][] = [];
+
+  private _pastedItems?: string[];
+
   private _checking = false;
 
   /** Counts checks, so that only an answer to the last one is used. */
@@ -79,7 +101,10 @@ export class Pasting<Failure> {
 
   constructor(
     private readonly _host: ReactiveControllerHost,
-    private readonly _ask: <T>(what: "check_items" | "add_items", items: string[]) => Promise<T>,
+    private readonly _ask: <T>(
+      what: "check_items" | "combine_items" | "add_items",
+      data: object,
+    ) => Promise<T>,
     private readonly _explain: (error: Failure) => Promise<void>,
   ) {}
 
@@ -87,6 +112,8 @@ export class Pasting<Failure> {
   paste(text: string): boolean {
     const items = itemsInLines(text);
     if (!items.length) return false;
+    if (this._pastedItems) this._pastedItems.push(...items);
+    else this._sources.push((this._pastedItems = [...items]));
     this._show(items);
     return true;
   }
@@ -94,6 +121,7 @@ export class Pasting<Failure> {
   /** Show the items of some meals, after those already shown. */
   showMeals(meals: Meal[]): void {
     const alone = !this.lines.length && meals.length === 1;
+    this._sources.push(...meals.map(({ items }) => [...items]));
     this._show(meals.flatMap(({ items }) => items));
     if (alone) this.meal = meals[0].name;
   }
@@ -101,10 +129,7 @@ export class Pasting<Failure> {
   private _show(items: string[]): void {
     const all = [
       ...this.lines,
-      ...items.map((item) => {
-        const id = ++this._lastId;
-        return { id, text: item, ticked: true, similar: [], alreadyThere: false, sameAs: id };
-      }),
+      ...items.map((item) => this._newLine(item)),
     ];
     this.lines = all.slice(0, LINES_AT_ONCE);
     this.tooMany = all.length > LINES_AT_ONCE;
@@ -114,16 +139,35 @@ export class Pasting<Failure> {
     this._check();
   }
 
+  private _newLine(text: string): PastedLine {
+    const id = ++this._lastId;
+    return {
+      id,
+      text,
+      ticked: true,
+      wantsMore: false,
+      similar: [],
+      alreadyThere: false,
+      sameAs: id,
+    };
+  }
+
   /** Tick a line, or untick it. It stays, so that it is easy to change back. */
   toggle(line: PastedLine): void {
     this.lines = this.lines.map((other) =>
-      other.id === line.id ? { ...other, ticked: !other.ticked } : other,
+      other.id !== line.id
+        ? other
+        : other.alreadyThere
+          ? { ...other, wantsMore: !other.wantsMore }
+          : { ...other, ticked: !other.ticked },
     );
     this._host.requestUpdate();
   }
 
   cancel(): void {
     this.lines = [];
+    this._sources = [];
+    this._pastedItems = undefined;
     this.meal = undefined;
     this.tooMany = this.failed = this._checking = false;
     this._checks++;
@@ -135,14 +179,20 @@ export class Pasting<Failure> {
     return this.lines.find(({ sameAs }) => sameAs === line.sameAs) !== line;
   }
 
-  /** Whether it can be added, since it is not on the list or among the lines already. */
-  isNew(line: PastedLine): boolean {
-    return !line.alreadyThere && !this.isRepeated(line);
+  /**
+   * Whether it can be added. Not if it is among the lines already, or on the list, unless
+   * it has an amount that can be bought once more.
+   */
+  canTick(line: PastedLine): boolean {
+    return (!line.alreadyThere || !!line.more) && !this.isRepeated(line);
   }
 
-  /** The ticked lines that are not on the list already, each once. */
+  isTicked(line: PastedLine): boolean {
+    return this.canTick(line) && (line.alreadyThere ? line.wantsMore : line.ticked);
+  }
+
   get toAdd(): PastedLine[] {
-    return this.lines.filter((line) => line.ticked && this.isNew(line));
+    return this.lines.filter((line) => this.isTicked(line));
   }
 
   /** Not before it is known what is on the list, so that the user has seen it. */
@@ -160,14 +210,16 @@ export class Pasting<Failure> {
     this.adding = true;
     this._host.requestUpdate();
     try {
-      const added = await this._ask<Added<Failure>>(
-        "add_items",
-        sent.map(({ text }) => text),
-      );
+      const added = await this._ask<Added<Failure>>("add_items", {
+        items: sent.map(({ text, alreadyThere, more }) => (alreadyThere ? more : text)),
+      });
       const { done, error } = added;
       // Nothing can be pasted or unticked meanwhile, but the card can show another list.
       if (this.lines === lines) {
         this.lines = error ? sent.slice(done) : [];
+        this._pastedItems = this.lines.map(({ text }) => text);
+        this._sources = this.lines.length ? [this._pastedItems] : [];
+        if (!this.lines.length) this._pastedItems = undefined;
         this.failed = !!error;
         this.tooMany = false;
         this.meal = undefined;
@@ -192,22 +244,30 @@ export class Pasting<Failure> {
     this._checking = true;
     this._host.requestUpdate();
     try {
+      const several = this._sources.length > 1;
       const { items } = await this._ask<{ items: Checked[] }>(
-        "check_items",
-        lines.map(({ text }) => text),
+        several ? "combine_items" : "check_items",
+        several ? { sources: this._sources } : { items: lines.map(({ text }) => text) },
       );
       if (check !== this._checks) return;
-      const checked = new Map(lines.map(({ id }, place) => [id, items[place]]));
-      // Some can have been unticked meanwhile.
-      this.lines = this.lines.map((line) => {
-        const { result, similar, same_as } = checked.get(line.id)!;
+      // As they are now, since some can have been unticked meanwhile.
+      const before = several ? [...this.lines] : this.lines;
+      const shown = items.slice(0, LINES_AT_ONCE).map(({ text }, place) => {
+        if (!several) return before[place];
+        const same = before.findIndex((line) => line.text === text);
+        return same < 0 ? this._newLine(text!) : before.splice(same, 1)[0];
+      });
+      this.lines = shown.map((line, place) => {
+        const { result, similar, same_as, more } = items[place];
         return {
           ...line,
           similar,
+          more,
           alreadyThere: result === "already_there",
-          sameAs: lines[same_as].id,
+          sameAs: shown[same_as].id,
         };
       });
+      if (several) this.tooMany = items.length > LINES_AT_ONCE;
     } catch (error) {
       // They can be added anyway, since the integration does not add the same thing twice.
       if (check === this._checks) await this._explain(error as Failure);

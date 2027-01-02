@@ -17,6 +17,7 @@
   "add_pasted": "Add these items?",
   "add_count": "Add {count}",
   "on_the_list": "Already on the list",
+  "becomes_on_list": "Becomes {item} on the list",
   "on_the_list_as": "Already on the list: {items}",
   "same_as_above": "Same as above",
   "only_first_lines": "Only the first {count} lines are included.",

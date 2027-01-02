@@ -204,6 +204,40 @@ test("what is on the list already is marked, and only added with another amount"
     .toEqual([ADD, { ...request, items: ["milk 1 l", "bread"] }]);
 });
 
+test("what is on the list already can be ticked to buy more, if it has an amount", async ({
+  dashboard,
+  page,
+}) => {
+  const more = {
+    item: "minced meat 2 x 500 g",
+    replace: "uid-1",
+    otherwise: "500 g minced meat",
+  };
+  const similar = [{ uid: "uid-1", summary: "minced meat 500 g" }];
+  await show(dashboard, {
+    [CHECK]: {
+      items: [
+        { result: "already_there", similar, same_as: 0, more },
+        { result: "added", similar: [], same_as: 1 },
+      ],
+    },
+    [ADD]: { done: 2, error: null, undo: null },
+  });
+  await paste(page, "500 g minced meat\nbread");
+  await expect(tick(page, "500 g minced meat")).not.toBeChecked();
+  await expect(preview(page).getByRole("button", { name: "Add 1" })).toBeEnabled();
+
+  await tick(page, "500 g minced meat").tap();
+
+  await expect(preview(page).getByRole("listitem").first()).toHaveText(
+    /^\s*500 g minced meat\s+Becomes minced meat 2 x 500 g on the list\s*$/,
+  );
+  await preview(page).getByRole("button", { name: "Add 2" }).tap();
+  await expect
+    .poll(async () => (await dashboard.asked()).at(-1))
+    .toEqual([ADD, { ...request, items: [more, "bread"] }]);
+});
+
 test("nothing can be added if all lines are on the list already", async ({
   dashboard,
   page,
@@ -293,17 +327,17 @@ test("lines pasted while others are shown come after them", async ({ dashboard, 
 });
 
 test("only so many lines are included, and the card says so", async ({ dashboard, page }) => {
-  await show(dashboard, { [CHECK]: allNew(50) });
-  const lines = Array.from({ length: 51 }, (_, index) => `thing ${index}`);
+  await show(dashboard, { [CHECK]: allNew(100) });
+  const lines = Array.from({ length: 101 }, (_, index) => `thing ${index}`);
 
-  await paste(page, lines.slice(0, 50).join("\n"));
-  await expect(preview(page).getByRole("listitem")).toHaveCount(50);
-  await expect(preview(page).getByText("Only the first 50 lines")).toHaveCount(0);
+  await paste(page, lines.slice(0, 100).join("\n"));
+  await expect(preview(page).getByRole("listitem")).toHaveCount(100);
+  await expect(preview(page).getByText("Only the first 100 lines")).toHaveCount(0);
   await preview(page).getByRole("button", { name: "Cancel" }).tap();
   await paste(page, lines.join("\n"));
 
-  await expect(preview(page).getByRole("listitem")).toHaveCount(50);
-  await expect(preview(page).getByText("Only the first 50 lines are included.")).toBeVisible();
+  await expect(preview(page).getByRole("listitem")).toHaveCount(100);
+  await expect(preview(page).getByText("Only the first 100 lines are included.")).toBeVisible();
 });
 
 test("while lines are added the card says so, and they cannot be changed", async ({

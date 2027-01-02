@@ -157,7 +157,7 @@ class Card:
         )
 
     async def add_all(
-        self, *items: str, store_id: str | None = "corner-shop"
+        self, *items: str | dict[str, str], store_id: str | None = "corner-shop"
     ) -> dict[str, Any]:
         """Add several items at once, as after pasting them."""
         return await self.ask(
@@ -228,6 +228,18 @@ class Card:
         )
         assert answer["success"], answer
         return answer["result"]["meals"]
+
+    async def combine(self, *sources: list[str]) -> list[dict[str, Any]]:
+        """Ask about the items of several meals, before adding them."""
+        answer = await self.ask(
+            {
+                "type": "smart_groceries/list/combine_items",
+                "entity_id": LIST,
+                "sources": list(sources),
+            }
+        )
+        assert answer["success"], answer
+        return answer["result"]["items"]
 
     async def link(self, item: str, same_as: str) -> dict[str, Any]:
         """Choose "Same as" in the menu of an item, and another item."""
@@ -1482,7 +1494,7 @@ async def test_only_so_many_items_can_be_added_at_once(
     """Such as when a whole document is pasted by mistake."""
     card = await show(hass, hass_ws_client)
 
-    answer = await card.add_all(*(f"thing {index}" for index in range(51)))
+    answer = await card.add_all(*(f"thing {index}" for index in range(101)))
 
     assert answer["error"]["code"] == "invalid_format"
     assert await items(hass) == []
@@ -1516,6 +1528,80 @@ async def test_only_those_who_may_change_the_list_can_add_several_items(
 
     assert answer["error"]["code"] == "unauthorized"
     assert await items(hass) == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_the_same_amount_in_several_meals_is_bought_for_each(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Without an amount, one is enough. Other amounts are kept apart."""
+    await link(hass, "mince", "minced meat")
+    card = await show(hass, hass_ws_client)
+
+    combined = await card.combine(
+        ["500 g minced meat", "salt", "tortillas"],
+        ["pasta", "Salt", "mince 500 g"],
+        ["minced meat 400 g", "500g minced meat", "pasta 1 kg"],
+    )
+
+    assert [(item["text"], item["result"]) for item in combined] == [
+        ("3 x 500 g minced meat", "added"),
+        ("salt", "added"),
+        ("tortillas", "added"),
+        ("pasta", "added"),
+        ("minced meat 400 g", "added"),
+        ("pasta 1 kg", "added"),
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_what_is_there_twice_in_one_source_is_not_bought_twice(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Such as in pasted lines, where it is told that it is the same."""
+    card = await show(hass, hass_ws_client)
+
+    combined = await card.combine(["milk 2 l", "bread", "Milk 2 l"], ["salt"])
+
+    assert [(item["text"], item["same_as"]) for item in combined] == [
+        ("milk 2 l", 0),
+        ("bread", 1),
+        ("Milk 2 l", 0),
+        ("salt", 3),
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_more_can_be_bought_of_what_is_on_the_list_already(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """If it has an amount. The item is changed, and Undo changes it back."""
+    await add(hass, "Minced meat 500 g", "salt")
+    card = await show(hass, hass_ws_client)
+    meat, salt = await card.check("500 g minced meat", "salt")
+    assert meat["more"]["item"] == "Minced meat 2 x 500 g"
+    assert "more" not in salt
+
+    added = await card.add_all(meat["more"], "bread")
+    assert sorted(await items(hass)) == ["Minced meat 2 x 500 g", "bread", "salt"]
+
+    assert (await card.undo_add_all(added))["success"]
+    assert sorted(await items(hass)) == ["Minced meat 500 g", "salt"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_more_of_an_item_that_was_checked_off_meanwhile_is_not_added(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Only the amount of the meal is then left to buy."""
+    await add(hass, "minced meat 500 g")
+    card = await show(hass, hass_ws_client)
+    (meat,) = await card.check("500 g minced meat")
+    await check_off(hass, "minced meat 500 g")
+
+    await card.add_all(meat["more"])
+
+    assert await items(hass) == ["500 g minced meat"]
 
 
 @pytest.mark.usefixtures("stores")
@@ -1685,6 +1771,18 @@ async def test_a_deleted_meal_is_gone_until_it_is_undone(
 
     await card.save_meal(tacos["name"], *tacos["items"], meal_id=tacos["id"])
     assert await card.meals() == [tacos]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_meal_has_at_most_fifty_items(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """More can be added at once, for several meals."""
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.save_meal("Feast", *(f"thing {index}" for index in range(51)))
+
+    assert answer["error"]["code"] == "invalid_format"
 
 
 @pytest.mark.usefixtures("stores")

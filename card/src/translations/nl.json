@@ -17,6 +17,7 @@
   "add_pasted": "Deze artikelen toevoegen?",
   "add_count": "{count} toevoegen",
   "on_the_list": "Staat al op de lijst",
+  "becomes_on_list": "Wordt ‘{item}’ op de lijst",
   "on_the_list_as": "Staat al op de lijst: {items}",
   "same_as_above": "Zelfde als hierboven",
   "only_first_lines": "Alleen de eerste {count} regels worden meegenomen.",

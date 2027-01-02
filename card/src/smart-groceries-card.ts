@@ -237,13 +237,13 @@ export class SmartGroceriesCard extends LitElement {
 
   private readonly _pasting = new Pasting<HomeAssistantError>(
     this,
-    (what, items) => {
+    (what, data) => {
       const store = what === "add_items" ? this._shownStore?.id : undefined;
       return this.hass!.callWS({
         type: `smart_groceries/list/${what}`,
         entity_id: this._config!.entity,
         ...(store ? { store } : {}),
-        items,
+        ...data,
       });
     },
     (error) => this._explain(error),
@@ -742,13 +742,18 @@ export class SmartGroceriesCard extends LitElement {
     </div>`;
   }
 
-  /** What is not added is dimmed. What is there already cannot be ticked. */
+  /**
+   * What is not added is dimmed. What is there already can only be ticked to buy more
+   * of it, if it has an amount.
+   */
   private _renderPastedLine(line: PastedLine) {
     const repeated = this._pasting.isRepeated(line);
-    const disabled = !this._pasting.isNew(line);
-    const ticked = line.ticked && !disabled;
+    const disabled = !this._pasting.canTick(line);
+    const ticked = this._pasting.isTicked(line);
     const mark = line.alreadyThere
-      ? this._texts.on_the_list
+      ? ticked
+        ? fill(this._texts.becomes_on_list, { item: line.more!.item })
+        : this._texts.on_the_list
       : repeated
         ? this._texts.same_as_above
         : line.similar.length

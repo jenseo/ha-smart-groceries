@@ -221,8 +221,11 @@ the same field. Untick those you do not need, and add the rest.
 <br>
 
 When you paste, each line becomes an item, without bullets, checkboxes and headings
-that end with a colon. Up to 50 lines can be added at a time. **Undo** takes all of
+that end with a colon. Up to 100 lines can be added at a time. **Undo** takes all of
 them back.
+
+If the same amount is on the list already, tick the line to buy more. "Minced meat
+500 g" then becomes "Minced meat 2 x 500 g".
 
 An item you checked off before gets its [note](#notes) back if you tap it, but not
 if you type it again.
@@ -269,6 +272,12 @@ at home, and add the rest.
 
 <br>
 
+When several meals need the same amount, it is combined: 500 g of minced meat for two
+meals becomes "2 x 500 g minced meat". Without an amount, such as salt, it is added
+once. Different amounts are added as separate items.
+
+A meal can have up to 50 items, and up to 100 can be added at a time.
+
 You can also start to type a meal's name in the field for adding items, and choose
 it there.
 
@@ -276,22 +285,6 @@ Meals are shared by all your lists. Anyone who can change the list can also make
 change and delete meals.
 
 </details>
-
-### Meals
-
-Save what you usually buy for a meal, such as "Taco night", and add all of it to
-the list at once. Press the fork and knife at the top of the card, then **New
-meal**. Give it a name, and type or paste its items.
-
-To add meals, tick one or several, such as those for this week, and press
-**Add…**. The card shows their items first, so that you can untick what you
-already have at home. You can also start to type a meal's name in the field for
-adding items, and choose it there.
-
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/meal.gif" alt="Opening the meals, ticking Taco night, unticking the salsa and adding the rest" width="280">
-
-Meals are shared by all your lists. Anyone who can change the list can also make,
-change and delete meals.
 
 ### Notes
 

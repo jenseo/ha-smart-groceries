@@ -6,7 +6,11 @@ from pathlib import Path
 import pytest
 
 from custom_components.smart_groceries import common_products
-from custom_components.smart_groceries.products import amount_key, product_key
+from custom_components.smart_groceries.products import (
+    amount_key,
+    product_key,
+    times,
+)
 from custom_components.smart_groceries.sections import LANGUAGES
 
 
@@ -400,3 +404,28 @@ def test_an_amount_does_not_move_a_common_product(language: str) -> None:
     }
 
     assert moved - {(system, "rolls") for system in LANGUAGES} == set()
+
+
+@pytest.mark.parametrize(
+    ("item", "count", "combined"),
+    [
+        ("500 g minced meat", 2, "2 x 500 g minced meat"),
+        ("Minced meat 500 g", 3, "Minced meat 3 x 500 g"),
+        ("2 cans of tomatoes", 2, "2 x 2 cans of tomatoes"),
+        ("1,5 l milk", 2, "2 x 1,5 l milk"),
+        ("½ lemon", 2, "2 x ½ lemon"),
+        # A number alone, or of packs, is counted up instead.
+        ("2 avocados", 2, "4 avocados"),
+        ("milk x2", 2, "milk x4"),
+        ("2 x 5 dl cream", 2, "4 x 5 dl cream"),
+        # Not the number in the name.
+        ("omega 3 2 x 60 g", 2, "omega 3 4 x 60 g"),
+        ("7up 1 l", 2, "7up 2 x 1 l"),
+    ],
+)
+def test_an_amount_can_be_bought_several_times(
+    item: str, count: int, combined: str
+) -> None:
+    """The rest is as it was written, and it is still the same product."""
+    assert times(item, count, "en") == combined
+    assert product_key(combined, "en") == product_key(item, "en")
