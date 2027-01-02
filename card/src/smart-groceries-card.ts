@@ -41,6 +41,7 @@ import {
   SECTION_NOT_IN_STORE,
   SECTION_OTHER,
   type Item,
+  type ItemRef,
   type ListView,
   type Section,
   type SpellingQuestion,
@@ -61,14 +62,6 @@ interface Undo {
   store: string;
   /** Section ids by spelling, as the integration told when the item was moved. */
   before: Record<string, string | null>;
-}
-
-/** An item as the integration names it in an answer. */
-interface ItemRef {
-  uid: string;
-  summary: string;
-  /** Only if it has one. */
-  note?: string;
 }
 
 /** What the integration answers when an item is added. */
@@ -577,7 +570,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   private _renderAdd() {
-    return html`<div class="add">
+    return html`<div class="add" ?inert=${this._pasting.adding}>
         <ha-input
           .placeholder=${this._texts.add_item}
           enterkeyhint="done"
@@ -636,7 +629,7 @@ export class SmartGroceriesCard extends LitElement {
   /** What is not added, since it is there already, is dimmed. */
   private _renderPastedLine(line: PastedLine) {
     const repeated = this._pasting.isRepeated(line);
-    const mark = line.there
+    const mark = line.alreadyThere
       ? this._texts.on_the_list
       : repeated
         ? this._texts.same_as_above
@@ -645,7 +638,7 @@ export class SmartGroceriesCard extends LitElement {
               items: line.similar.map(({ summary, note }) => withNote(summary, note)).join(", "),
             })
           : undefined;
-    return html`<li class=${classMap({ skipped: line.there || repeated })}>
+    return html`<li class=${classMap({ skipped: line.alreadyThere || repeated })}>
       <span>${line.text}${mark ? html` <small>${mark}</small>` : nothing}</span>
       <ha-icon-button
         .label=${fill(this._texts.remove_line, { item: line.text })}

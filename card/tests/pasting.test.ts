@@ -40,7 +40,7 @@ test("pasted lines are shown before they are added, without what is not an item"
   dashboard,
   page,
 }) => {
-  await show(dashboard, { [CHECK]: allNew(8) });
+  await show(dashboard, { [CHECK]: allNew(10) });
 
   const left = await paste(
     page,
@@ -54,6 +54,10 @@ test("pasted lines are shown before they are added, without what is not an item"
       "- [x] eggs",
       "☐ butter",
       "☑️ flour  ",
+      "☑\uFE0E rice",
+      "⬜ sugar",
+      "- [ ]",
+      "-",
       "   ",
       "3-grain bread",
       "- To serve:",
@@ -69,6 +73,8 @@ test("pasted lines are shown before they are added, without what is not an item"
     "eggs",
     "butter",
     "flour",
+    "rice",
+    "sugar",
     "3-grain bread",
   ]);
   // Only asked about, so nothing is added yet.
@@ -270,8 +276,55 @@ test("while lines are added the card says so, and they cannot be changed", async
   await expect(preview(page).getByRole("status")).toHaveText("Adding…");
   await expect(preview(page).getByRole("button", { name: /Add|Cancel/ })).toHaveCount(0);
   await expect(preview(page).locator("ul[inert]")).toHaveCount(1);
+  // Nor can more be pasted, which would be mixed up with those on their way.
+  await expect(page.locator(".add[inert]")).toHaveCount(1);
   await dashboard.release(ADD);
   await expect(preview(page)).toHaveCount(0);
+  await expect(page.locator(".add[inert]")).toHaveCount(0);
+});
+
+test("lines pasted after some failed are not said to have failed", async ({
+  dashboard,
+  page,
+}) => {
+  await show(dashboard, {
+    [CHECK]: allNew(3),
+    [ADD]: { done: 1, error: { message: "It is full" } },
+  });
+  await paste(page, "bread\nmilk");
+  await preview(page).getByRole("button", { name: "Add 2" }).tap();
+  const failed = page.getByRole("group", { name: "These were not added:" });
+  await expect(failed.getByRole("listitem")).toHaveText(["milk"]);
+
+  await paste(page, "salt\neggs");
+
+  await expect(failed).toHaveCount(0);
+  await expect(preview(page).getByRole("listitem")).toHaveText(["milk", "salt", "eggs"]);
+});
+
+test("lines on their way do not come back in a card that shows another list", async ({
+  dashboard,
+  page,
+}) => {
+  await show(dashboard, {
+    [CHECK]: allNew(2),
+    [ADD]: { done: 0, error: { message: "It is full" } },
+  });
+  await dashboard.hold(ADD);
+  await paste(page, "bread\nmilk");
+  await preview(page).getByRole("button", { name: "Add 2" }).tap();
+  await expect(preview(page).getByRole("status")).toBeVisible();
+
+  await page.evaluate(() =>
+    (window as any).card.setConfig({
+      type: "custom:smart-groceries-card",
+      entity: "todo.summer_house",
+    }),
+  );
+  await dashboard.release(ADD);
+
+  await expect.poll(() => dashboard.get("messages")).toEqual(["It is full"]);
+  await expect(page.getByRole("group")).toHaveCount(0);
 });
 
 test("lines that were not added stay, to be tried again", async ({ dashboard, page }) => {

@@ -237,7 +237,7 @@ def check_items(
     for index, text in enumerate(texts):
         product, kind = product_of(hass, text), kind_of(hass, text, "")
         similar = left_to_buy.get(product, [])
-        if any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar):
+        if _is_there(hass, kind, similar):
             result = ALREADY_THERE
         else:
             result = SIMILAR if similar else ADDED
@@ -301,7 +301,7 @@ async def _async_add_unsorted(  # noqa: PLR0913
     if checked_off and checked_off.uid == uncheck:
         note = note_of(checked_off)
     kind = kind_of(hass, text, note)
-    if any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar):
+    if _is_there(hass, kind, similar):
         return ALREADY_THERE, similar
     # An item that is gone or checked off since the user chose it is not replaced.
     replaced = next((item for item in similar if item.uid == replace), None)
@@ -333,6 +333,13 @@ async def _async_add_unsorted(  # noqa: PLR0913
         context=context,
     )
     return (REPLACED if replaced else ADDED), similar
+
+
+def _is_there(
+    hass: HomeAssistant, kind: tuple[tuple[str, ...], str], similar: list[TodoItem]
+) -> bool:
+    """Return whether an item of the product has the same amount and note."""
+    return any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar)
 
 
 async def _async_use_for_shopping(hass: HomeAssistant, entity: TodoListEntity) -> None:

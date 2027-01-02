@@ -23,6 +23,14 @@ export interface Store {
   sections: Section[];
 }
 
+/** An item as the integration names it in an answer. */
+export interface ItemRef {
+  uid: string;
+  summary: string;
+  /** Only if it has one. */
+  note?: string;
+}
+
 export interface Item {
   uid: string;
   summary: string;

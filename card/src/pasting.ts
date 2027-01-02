@@ -1,14 +1,8 @@
 import type { ReactiveControllerHost } from "lit";
+import type { ItemRef } from "./list-view";
 
-/** How many lines the integration takes at once. */
+/** How many lines the integration takes at once, ADDED_AT_ONCE there. */
 export const LINES_AT_ONCE = 50;
-
-/** An item on the list, as the integration names it in an answer. */
-interface ItemRef {
-  uid: string;
-  summary: string;
-  note?: string;
-}
 
 export interface PastedLine {
   /** Its own, also if another line has the same text. */
@@ -17,9 +11,9 @@ export interface PastedLine {
   /** What is left to buy of the same product already. */
   similar: ItemRef[];
   /** Whether that includes the same amount, so that the line would not be added. */
-  there: boolean;
-  /** The same for lines that say the same. */
-  says: number;
+  alreadyThere: boolean;
+  /** The id of the first line that says the same, or its own. */
+  sameAs: number;
 }
 
 /** What the integration answers about each line before it is added. */
@@ -38,10 +32,10 @@ interface Added<Failure> {
 
 /**
  * Bullets and checkboxes at the start of a line, in any number, as copied from notes and
- * messages. A dash or an asterisk only counts with a space after it. Some checkboxes are
- * followed by an invisible character that makes them colourful.
+ * messages. A dash or an asterisk only counts with a space or nothing after it. Some
+ * checkboxes are followed by an invisible character that says if they are colourful.
  */
-const MARKERS = /^(?:\s|[-–—*+](?=\s)|[•◦‣⁃▪▫●○·]|[☐☑☒✓✔✅□■]\uFE0F?|\[[ xX]?\](?=\s))+/u;
+const MARKERS = /^(?:\s|[-–—*+](?=\s|$)|[•◦‣⁃▪▫●○·]|[☐☑☒✓✔✅□■⬜⬛][\uFE0E\uFE0F]?|\[[ xX]?\](?=\s|$))+/u;
 
 const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 
@@ -90,11 +84,13 @@ export class Pasting<Failure> {
       ...this.lines,
       ...items.map((item) => {
         const id = ++this._lastId;
-        return { id, text: item, similar: [], there: false, says: id };
+        return { id, text: item, similar: [], alreadyThere: false, sameAs: id };
       }),
     ];
     this.lines = all.slice(0, LINES_AT_ONCE);
     this.tooMany = all.length > LINES_AT_ONCE;
+    // The new ones have not been tried.
+    this.failed = false;
     this._check();
     return true;
   }
@@ -114,12 +110,12 @@ export class Pasting<Failure> {
 
   /** Whether an earlier line says the same, so that only that one is added. */
   isRepeated(line: PastedLine): boolean {
-    return this.lines.find(({ says }) => says === line.says) !== line;
+    return this.lines.find(({ sameAs }) => sameAs === line.sameAs) !== line;
   }
 
   /** The lines that are not on the list already, each once. */
   get toAdd(): PastedLine[] {
-    return this.lines.filter((line) => !line.there && !this.isRepeated(line));
+    return this.lines.filter((line) => !line.alreadyThere && !this.isRepeated(line));
   }
 
   /** Not before it is known what is on the list, so that the user has seen it. */
@@ -130,8 +126,7 @@ export class Pasting<Failure> {
   /** Add the lines. Those that could not be added stay, so that they can be tried again. */
   async add(): Promise<void> {
     if (!this.canAdd) return;
-    const shown = new Set(this.lines.map(({ id }) => id));
-    const sent = this.toAdd;
+    const { lines, toAdd: sent } = this;
     this.adding = true;
     this._host.requestUpdate();
     try {
@@ -139,12 +134,13 @@ export class Pasting<Failure> {
         "add_items",
         sent.map(({ text }) => text),
       );
-      const left = new Set(error ? sent.slice(done).map(({ id }) => id) : []);
-      // More can have been pasted meanwhile.
-      this.lines = this.lines.filter(({ id }) => left.has(id) || !shown.has(id));
-      this.failed = !!error;
-      this.tooMany = false;
-      if (this.lines.length) this._check();
+      // Nothing can be pasted or removed meanwhile, but the card can show another list.
+      if (this.lines === lines) {
+        this.lines = error ? sent.slice(done) : [];
+        this.failed = !!error;
+        this.tooMany = false;
+        if (this.lines.length) this._check();
+      }
       if (error) await this._explain(error);
     } catch (error) {
       // All stay. Those that were added after all are not added twice.
@@ -171,7 +167,12 @@ export class Pasting<Failure> {
       // Some can have been removed meanwhile.
       this.lines = this.lines.map((line) => {
         const { result, similar, same_as } = checked.get(line.id)!;
-        return { ...line, similar, there: result === "already_there", says: lines[same_as].id };
+        return {
+          ...line,
+          similar,
+          alreadyThere: result === "already_there",
+          sameAs: lines[same_as].id,
+        };
       });
     } catch (error) {
       // They can be added anyway, since the integration does not add the same thing twice.
