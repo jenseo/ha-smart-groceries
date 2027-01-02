@@ -71,6 +71,9 @@
     "list_not_available": {
       "message": "{list} is not available right now."
     },
+    "meal_exists": {
+      "message": "There is already a meal called {meal}."
+    },
     "no_ai": {
       "message": "Choose an AI Task in the options of Smart Groceries first."
     },

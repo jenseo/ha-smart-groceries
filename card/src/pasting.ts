@@ -1,5 +1,5 @@
 import type { ReactiveControllerHost } from "lit";
-import type { ItemRef } from "./list-view";
+import type { ItemRef, Meal } from "./list-view";
 
 /** How many lines the integration takes at once, ADDED_AT_ONCE there. */
 export const LINES_AT_ONCE = 50;
@@ -30,6 +30,8 @@ interface Checked {
 interface Added<Failure> {
   done: number;
   error: Failure | null;
+  /** What takes them back, which is only passed on. None if it is not possible. */
+  undo?: object[] | null;
 }
 
 /**
@@ -53,7 +55,7 @@ export function itemsInLines(text: string): string[] {
     .filter((line) => line && !line.endsWith(":"));
 }
 
-/** Lines pasted in the field for adding, which are shown before they are added. */
+/** Lines pasted in the field for adding, or a meal's, which are shown before they are added. */
 export class Pasting<Failure> {
   lines: PastedLine[] = [];
 
@@ -64,6 +66,9 @@ export class Pasting<Failure> {
   failed = false;
 
   adding = false;
+
+  /** The name of the meal the lines are, unless there are others among them. */
+  meal?: string;
 
   private _checking = false;
 
@@ -82,6 +87,18 @@ export class Pasting<Failure> {
   paste(text: string): boolean {
     const items = itemsInLines(text);
     if (!items.length) return false;
+    this._show(items);
+    return true;
+  }
+
+  /** Show the items of a meal, after those already shown. */
+  showMeal({ name, items }: Meal): void {
+    const alone = !this.lines.length;
+    this._show(items);
+    if (alone) this.meal = name;
+  }
+
+  private _show(items: string[]): void {
     const all = [
       ...this.lines,
       ...items.map((item) => {
@@ -93,8 +110,19 @@ export class Pasting<Failure> {
     this.tooMany = all.length > LINES_AT_ONCE;
     // The new ones have not been tried.
     this.failed = false;
+    this.meal = undefined;
     this._check();
-    return true;
+  }
+
+  /** What to save as a meal: each once, also what is not added this time. */
+  get itemsOfMeal(): string[] {
+    return this.lines.filter((line) => !this.isRepeated(line)).map(({ text }) => text);
+  }
+
+  savedAs(name: string): void {
+    if (!this.lines.length) return;
+    this.meal = name;
+    this._host.requestUpdate();
   }
 
   /** Tick a line, or untick it. It stays, so that it is easy to change back. */
@@ -107,6 +135,7 @@ export class Pasting<Failure> {
 
   cancel(): void {
     this.lines = [];
+    this.meal = undefined;
     this.tooMany = this.failed = this._checking = false;
     this._checks++;
     this._host.requestUpdate();
@@ -132,25 +161,31 @@ export class Pasting<Failure> {
     return !this._checking && !this.adding && this.toAdd.length > 0;
   }
 
-  /** Add the lines. Those that could not be added stay, so that they can be tried again. */
-  async add(): Promise<void> {
-    if (!this.canAdd) return;
+  /**
+   * Add the lines. Those that could not be added stay, so that they can be tried again.
+   * Returns what was done if all were added.
+   */
+  async add(): Promise<Added<Failure> | undefined> {
+    if (!this.canAdd) return undefined;
     const { lines, toAdd: sent } = this;
     this.adding = true;
     this._host.requestUpdate();
     try {
-      const { done, error } = await this._ask<Added<Failure>>(
+      const added = await this._ask<Added<Failure>>(
         "add_items",
         sent.map(({ text }) => text),
       );
+      const { done, error } = added;
       // Nothing can be pasted or unticked meanwhile, but the card can show another list.
       if (this.lines === lines) {
         this.lines = error ? sent.slice(done) : [];
         this.failed = !!error;
         this.tooMany = false;
+        this.meal = undefined;
         if (this.lines.length) this._check();
       }
-      if (error) await this._explain(error);
+      if (!error) return added;
+      await this._explain(error);
     } catch (error) {
       // All stay. Those that were added after all are not added twice.
       await this._explain(error as Failure);
@@ -158,6 +193,7 @@ export class Pasting<Failure> {
       this.adding = false;
       this._host.requestUpdate();
     }
+    return undefined;
   }
 
   /** Ask what is on the list already. The lines are shown meanwhile. */

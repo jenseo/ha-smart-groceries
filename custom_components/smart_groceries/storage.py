@@ -7,6 +7,7 @@ from homeassistant.helpers.singleton import singleton
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.signal_type import SignalType
+from homeassistant.util.ulid import ulid_now
 
 from .const import CONF_COPY_FROM, CONF_SECTIONS, DOMAIN, SUBENTRY_STORE
 from .links import all_spellings, is_circular, section_of
@@ -43,6 +44,15 @@ class StoreKnowledge(TypedDict):
 
     Corrections always count before these.
     """
+
+
+class Meal(TypedDict):
+    """Items saved under a name, to add all of them at once."""
+
+    name: str
+
+    items: list[str]
+    """As they were written."""
 
 
 class Knowledge(TypedDict):
@@ -87,6 +97,9 @@ class Knowledge(TypedDict):
 
     By registry id, as the current stores.
     """
+
+    meals: dict[str, Meal]
+    """By an id of their own, for all lists."""
 
 
 DATA_KNOWLEDGE: HassKey[Knowledge] = HassKey(DOMAIN)
@@ -184,7 +197,14 @@ def _nothing() -> Knowledge:
         suggested_spellings={},
         not_same={},
         shopping_lists=[],
+        meals={},
     )
+
+
+async def async_remember_meal(hass: HomeAssistant, name: str, items: list[str]) -> None:
+    """Remember a new meal."""
+    hass.data[DATA_KNOWLEDGE]["meals"][ulid_now()] = Meal(name=name, items=items)
+    await _async_save(hass)
 
 
 async def async_remember_shopping_list(hass: HomeAssistant, list_id: str) -> None:

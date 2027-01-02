@@ -23,6 +23,13 @@ export interface Store {
   sections: Section[];
 }
 
+/** Items saved under a name, to add all of them at once. */
+export interface Meal {
+  id: string;
+  name: string;
+  items: string[];
+}
+
 /** An item as the integration names it in an answer. */
 export interface ItemRef {
   uid: string;

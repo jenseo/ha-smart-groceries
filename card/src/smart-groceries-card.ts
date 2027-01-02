@@ -15,6 +15,7 @@ import {
   mdiPencil,
   mdiPlus,
   mdiReorderHorizontal,
+  mdiSilverwareForkKnife,
 } from "@mdi/js";
 import { CheckingOff, type Outcome } from "./checking-off";
 import { Dragging } from "./dragging";
@@ -42,6 +43,7 @@ import {
   type Item,
   type ItemRef,
   type ListView,
+  type Meal,
   type Section,
   type SpellingQuestion,
   type Store,
@@ -188,10 +190,16 @@ export class SmartGroceriesCard extends LitElement {
 
   @state() private _question?: Question;
 
+  /** Meals that match what is typed. Choosing one shows its items. */
+  @state() private _offeredMeals: Meal[] = [];
+
   /** Checked-off items that match what is typed, which one tap brings back. */
   @state() private _offered: ItemRef[] = [];
 
-  /** The offered item that Enter adds, chosen with the arrow keys. None is -1. */
+  /**
+   * The offered meal or item that Enter takes, chosen with the arrow keys. The meals come
+   * first. None is -1.
+   */
   @state() private _chosen = -1;
 
   /** Waits for typing to pause before checked-off items are looked up. */
@@ -584,16 +592,20 @@ export class SmartGroceriesCard extends LitElement {
             @click=${this._addFromField}
           ></ha-icon-button>
         </ha-input>
-        ${this._offered.length ? this._renderOffered() : nothing}
+        ${this._offeredCount ? this._renderOffered() : nothing}
       </div>
       ${this._question ? this._renderQuestion(this._question) : nothing}
       ${this._pasting.lines.length ? this._renderPasted() : nothing}`;
   }
 
-  /** The lines that were pasted, to untick some before the rest are added. */
+  /** The lines that were pasted, or those of a meal, to untick some before the rest are added. */
   private _renderPasted() {
-    const { lines, toAdd, canAdd, adding, tooMany, failed } = this._pasting;
-    const title = failed ? this._texts.not_added : this._texts.add_pasted;
+    const { lines, toAdd, canAdd, adding, tooMany, failed, meal } = this._pasting;
+    const title = failed
+      ? this._texts.not_added
+      : meal === undefined
+        ? this._texts.add_pasted
+        : fill(this._texts.add_meal, { meal });
     return html`<div class="question pasted" role="group" aria-label=${title}>
       <div>${title}</div>
       ${
@@ -610,13 +622,24 @@ export class SmartGroceriesCard extends LitElement {
         ${
           adding
             ? this._renderWaiting(this._texts.adding)
-            : html`<ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
+            : html`${
+                  meal === undefined
+                    ? html`<ha-button
+                        class="save-meal"
+                        appearance="plain"
+                        @click=${() => this._saveMeal()}
+                      >
+                        ${this._texts.save_as_meal}
+                      </ha-button>`
+                    : nothing
+                }
+                <ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
                   ${this._texts.cancel}
                 </ha-button>
                 <ha-button
                   appearance="filled"
                   .disabled=${!canAdd}
-                  @click=${() => this._pasting.add()}
+                  @click=${() => this._addLines()}
                 >
                   ${fill(this._texts.add_count, { count: String(toAdd.length) })}
                 </ha-button>`
@@ -658,22 +681,54 @@ export class SmartGroceriesCard extends LitElement {
     </li>`;
   }
 
-  /** Checked-off items that match what is typed, to bring back as they were written. */
+  private get _offeredCount(): number {
+    return this._offeredMeals.length + this._offered.length;
+  }
+
+  /** What matches what is typed: meals, and checked-off items to bring back as written. */
   private _renderOffered() {
-    return html`<div class="offered" role="group" aria-label=${this._texts.checked_off_before}>
-      ${this._offered.map(
-        (item, index) => html`<ha-button
-          appearance="plain"
-          variant="neutral"
-          class=${classMap({ chosen: index === this._chosen })}
-          aria-current=${index === this._chosen ? "true" : nothing}
-          @click=${() => this._addOffered(item)}
-        >
-          <ha-svg-icon slot="start" .path=${mdiHistory}></ha-svg-icon>
-          ${item.summary} ${this._renderNote(item)}
-        </ha-button>`,
-      )}
+    const meals = this._offeredMeals;
+    return html`<div class="offered">
+      ${
+        meals.length
+          ? html`<div role="group" aria-label=${this._texts.meals}>
+              ${meals.map((meal, index) =>
+                this._renderOffer(
+                  index,
+                  mdiSilverwareForkKnife,
+                  html`${meal.name} <span class="count">(${meal.items.length})</span>`,
+                ),
+              )}
+            </div>`
+          : nothing
+      }
+      ${
+        this._offered.length
+          ? html`<div role="group" aria-label=${this._texts.checked_off_before}>
+              ${this._offered.map((item, index) =>
+                this._renderOffer(
+                  meals.length + index,
+                  mdiHistory,
+                  html`${item.summary} ${this._renderNote(item)}`,
+                ),
+              )}
+            </div>`
+          : nothing
+      }
     </div>`;
+  }
+
+  private _renderOffer(index: number, icon: string, text: unknown) {
+    return html`<ha-button
+      appearance="plain"
+      variant="neutral"
+      class=${classMap({ chosen: index === this._chosen })}
+      aria-current=${index === this._chosen ? "true" : nothing}
+      @click=${() => this._takeOffered(index)}
+    >
+      <ha-svg-icon slot="start" .path=${icon}></ha-svg-icon>
+      ${text}
+    </ha-button>`;
   }
 
   /** As plain text, so that it costs little in long lists. */
@@ -1330,7 +1385,7 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * Look up checked-off items once typing pauses. The integration does it, since the
+   * Look up meals and checked-off items once typing pauses. The integration does it, since the
    * card only has the checked-off items while they are shown. Late answers are left out.
    */
   private _typed(): void {
@@ -1340,12 +1395,16 @@ export class SmartGroceriesCard extends LitElement {
     const lookup = this._lookups;
     this._typingTimer = setTimeout(async () => {
       try {
-        const { items } = await this.hass!.callWS<{ items: ItemRef[] }>({
+        const { meals, items } = await this.hass!.callWS<{
+          meals?: Meal[];
+          items: ItemRef[];
+        }>({
           type: "smart_groceries/list/find_checked_off",
           entity_id: this._config!.entity,
           text,
         });
         if (lookup === this._lookups) {
+          this._offeredMeals = meals ?? [];
           this._offered = items;
           this._chosen = -1;
         }
@@ -1356,14 +1415,14 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /**
-   * Enter adds what is typed, or the offered item chosen with the arrow keys. Down goes
+   * Enter adds what is typed, or takes what is offered and chosen with the arrow keys. Down goes
    * round from the last to the first, and Up from the first back to what is typed.
    */
   private _keyInField(event: KeyboardEvent): void {
     if (event.isComposing) return;
-    const count = this._offered.length;
+    const count = this._offeredCount;
     if (event.key === "Enter") {
-      if (this._chosen >= 0) this._addOffered(this._offered[this._chosen]);
+      if (this._chosen >= 0) this._takeOffered(this._chosen);
       else this._addFromField();
     } else if (event.key === "Escape") this._closeOffered();
     else if (count && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
@@ -1387,6 +1446,7 @@ export class SmartGroceriesCard extends LitElement {
   private _closeOffered(): void {
     clearTimeout(this._typingTimer);
     this._lookups++;
+    this._offeredMeals = [];
     this._offered = [];
     this._chosen = -1;
   }
@@ -1394,7 +1454,7 @@ export class SmartGroceriesCard extends LitElement {
   /** It lies over the list, so touching anything else closes it. */
   private _closeOfferedOutside(event: PointerEvent): void {
     const adding = this.renderRoot.querySelector(".add");
-    if (this._offered.length && !event.composedPath().includes(adding!)) {
+    if (this._offeredCount && !event.composedPath().includes(adding!)) {
       this._closeOffered();
     }
   }
@@ -1402,6 +1462,69 @@ export class SmartGroceriesCard extends LitElement {
   private _clearField(): void {
     this._field.value = "";
     this._closeOffered();
+  }
+
+  /** Show the items of an offered meal, or bring back an offered item. */
+  private _takeOffered(index: number): void {
+    const meal = this._offeredMeals[index];
+    if (meal) {
+      this._clearField();
+      this._pasting.showMeal(meal);
+    } else this._addOffered(this._offered[index - this._offeredMeals.length]);
+  }
+
+  /** Add the ticked lines, and say so with Undo, since a meal is many items at once. */
+  private async _addLines(): Promise<void> {
+    const entity_id = this._config!.entity;
+    const added = await this._pasting.add();
+    const undo = added?.undo;
+    const count = undo ? undo.length : added?.done;
+    if (!count) return;
+    this._notify({
+      message: fill(this._texts.added_count, { count: String(count) }),
+      duration: 8000,
+      ...(undo
+        ? { action: { text: this._texts.undo, action: () => this._undoLines(entity_id, undo) } }
+        : {}),
+    });
+  }
+
+  private async _undoLines(entity_id: string, undo: object[]): Promise<void> {
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/list/undo_add_items",
+        entity_id,
+        undo,
+      });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+    }
+  }
+
+  /** Save the lines that are shown under a name, for all lists. They can still be added. */
+  private async _saveMeal(): Promise<void> {
+    const items = this._pasting.itemsOfMeal;
+    const helpers = await window.loadCardHelpers();
+    const typed = await helpers.showPromptDialog(this, {
+      title: this._texts.save_as_meal,
+      inputLabel: this._texts.name_label,
+      confirmText: this._texts.save,
+      dismissText: this._texts.cancel,
+    });
+    const name = typed?.trim();
+    if (!name) return;
+    try {
+      await this.hass!.callWS({
+        type: "smart_groceries/meal/save",
+        entity_id: this._config!.entity,
+        name,
+        items,
+      });
+      this._pasting.savedAs(name);
+      this._notify({ message: fill(this._texts.meal_saved, { meal: name }) });
+    } catch (error) {
+      await this._explain(error as HomeAssistantError);
+    }
   }
 
   /** Bring back a checked-off item as it was written, as unchecking it would. */
@@ -2302,7 +2425,6 @@ export class SmartGroceriesCard extends LitElement {
       z-index: 2;
       display: flex;
       flex-direction: column;
-      align-items: stretch;
       padding-block: var(--ha-space-1, 4px);
       background: var(--secondary-background-color);
       border-radius: 0 0 var(--ha-border-radius-md, 8px) var(--ha-border-radius-md, 8px);
@@ -2311,6 +2433,11 @@ export class SmartGroceriesCard extends LitElement {
         0 4px 8px rgba(0, 0, 0, 0.16),
         0 2px 4px rgba(0, 0, 0, 0.12)
       );
+    }
+
+    .offered > div {
+      display: flex;
+      flex-direction: column;
     }
 
     .offered ha-button::part(base) {
@@ -2395,8 +2522,14 @@ export class SmartGroceriesCard extends LitElement {
 
     .answers {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--ha-space-2, 8px);
       justify-content: flex-end;
+    }
+
+    /* Apart from the answers to the question, at the other side. */
+    .save-meal {
+      margin-inline-end: auto;
     }
   `;
 }

@@ -71,6 +71,9 @@
     "list_not_available": {
       "message": "{list} is nu niet beschikbaar."
     },
+    "meal_exists": {
+      "message": "Er is al een maaltijd die {meal} heet."
+    },
     "no_ai": {
       "message": "Kies eerst een AI-taak in de opties van Smart Groceries."
     },

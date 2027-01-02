@@ -37,6 +37,7 @@ from .lists import (
     section_of_item,
     spelling_of,
 )
+from .meals import async_save_meal, find_meals_matching
 from .sections import (
     BUILT_IN_SECTIONS,
     SECTION_OTHER,
@@ -48,6 +49,7 @@ from .services import (
     async_add_item,
     async_add_items,
     async_link,
+    async_undo_add_items,
     async_unlink,
     check_items,
     item_refs,
@@ -93,10 +95,15 @@ ATTR_TEXT = "text"
 
 ATTR_ITEMS = "items"
 
+ATTR_UNDO = "undo"
+"""What undoes adding several items. The card sends it back."""
+
 ADDED_AT_ONCE = 50
 """Items that can be added together at most, such as the lines of a recipe."""
 
 SEVERAL_ITEMS = probatio.All([NOT_EMPTY], probatio.Length(min=1, max=ADDED_AT_ONCE))
+
+MEALS_OFFERED_WHILE_TYPING = 2
 
 OFFERED_WHILE_TYPING = 5
 """Checked-off items offered at most, so that they fit above a phone's keyboard."""
@@ -114,7 +121,9 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_move_section)
     websocket_api.async_register_command(hass, _async_add_item)
     websocket_api.async_register_command(hass, _async_add_items)
+    websocket_api.async_register_command(hass, _async_undo_add_items)
     websocket_api.async_register_command(hass, _async_check_items)
+    websocket_api.async_register_command(hass, _async_save_meal)
     websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
     websocket_api.async_register_command(hass, _async_link_item)
@@ -433,7 +442,7 @@ async def _async_add_items(
     _check_may_change(connection, msg)
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
-    done, error = await async_add_items(
+    done, error, undo = await async_add_items(
         hass,
         entity,
         msg[ATTR_ITEMS],
@@ -453,8 +462,61 @@ async def _async_add_items(
                 "translation_key": error.translation_key,
                 "translation_placeholders": error.translation_placeholders,
             },
+            # None if it cannot be undone.
+            ATTR_UNDO: undo,
         },
     )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/undo_add_items",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_UNDO): [
+            {
+                probatio.Required("uid"): cv.string,
+                # Only of items that were checked off before.
+                probatio.Optional("was"): {
+                    probatio.Required("uid"): cv.string,
+                    probatio.Required("summary"): cv.string,
+                    probatio.Optional(ATTR_NOTE): cv.string,
+                },
+            }
+        ],
+    }
+)
+@websocket_api.async_response
+async def _async_undo_add_items(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Take back several items that were added at once."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    await async_undo_add_items(hass, entity, msg[ATTR_UNDO], connection.context(msg))
+    connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/meal/save",
+        # The list that is shown. Meals are for all lists, as stores are.
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(CONF_NAME): NOT_EMPTY,
+        probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
+    }
+)
+@websocket_api.async_response
+async def _async_save_meal(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Save items as a meal. Anyone who may change the list shown can."""
+    _check_may_change(connection, msg)
+    await async_save_meal(hass, msg[CONF_NAME], msg[ATTR_ITEMS])
+    connection.send_result(msg[CONF_ID])
 
 
 @websocket_api.websocket_command(
@@ -471,19 +533,23 @@ def _async_find_checked_off(
     msg: dict[str, Any],
 ) -> None:
     """
-    Offer the checked-off items that match what is typed in the field for adding.
+    Offer the meals and checked-off items that match what is typed when adding.
 
     Looked up here, since the card only has the checked-off items while they are shown.
+    Named after those, since cards that were opened before an update still ask for it.
     """
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     connection.send_result(
         msg[CONF_ID],
         {
+            "meals": find_meals_matching(
+                hass, msg[ATTR_TEXT], MEALS_OFFERED_WHILE_TYPING
+            ),
             "items": item_refs(
                 find_checked_off_matching(
                     hass, entity, msg[ATTR_TEXT], OFFERED_WHILE_TYPING
                 )
-            )
+            ),
         },
     )
 
