@@ -6,6 +6,7 @@ const SAVE = "smart_groceries/meal/save";
 const DELETE = "smart_groceries/meal/delete";
 const CHECK = "smart_groceries/list/check_items";
 const COMBINE = "smart_groceries/list/combine_items";
+const ADD = "smart_groceries/list/add_items";
 const entity_id = "todo.groceries";
 
 const carbonara = { id: "1", name: "Carbonara", items: ["pasta", "eggs"] };
@@ -263,7 +264,7 @@ test("deleting a meal can be undone", async ({ dashboard, page }) => {
   ]);
 });
 
-test("ticked meals show their items at the list, before they are added", async ({
+test("ticked meals show their items in place of the meals, before they are added", async ({
   dashboard,
   page,
 }) => {
@@ -282,14 +283,67 @@ test("ticked meals show their items at the list, before they are added", async (
 
   const asking = page.getByRole("group", { name: "Add these items?" });
   await expect(asking.getByRole("listitem")).toHaveText(texts);
-  await expect(tab(page, "List")).toHaveAttribute("aria-selected", "true");
+  await expect(tab(page, "Meals")).toHaveAttribute("aria-selected", "true");
+  await expect(meals(page)).toHaveCount(0);
+  await expect(page.getByText("apples")).toHaveCount(0);
   await expect(button(page, "Add 4")).toBeEnabled();
   expect(await asked(dashboard, COMBINE)).toEqual([
     { entity_id, sources: [carbonara.items, tacos.items] },
   ]);
-  // For the next time.
+
+  // They are not among what is added at the list, and are kept while it is shown.
+  await tab(page, "List").tap();
+  await expect(page.getByText("apples")).toBeVisible();
+  await expect(asking).toHaveCount(0);
   await tab(page, "Meals").tap();
-  await expect(page.getByRole("checkbox", { name: "Carbonara" })).not.toBeChecked();
+  await expect(asking.getByRole("listitem")).toHaveText(texts);
+
+  // Back to the meals, to choose others.
+  await button(page, "Cancel").tap();
+  await expect(asking).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Carbonara" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Taco night" })).toBeChecked();
+});
+
+test("the list is shown when the items of the meals have been added", async ({
+  dashboard,
+  page,
+}) => {
+  const added = { result: "added", similar: [] };
+  await open(dashboard, page, [carbonara, tacos], {
+    [CHECK]: { items: [{ ...added, same_as: 0 }, { ...added, same_as: 1 }] },
+    [ADD]: { done: 2, error: null, undo: null },
+  });
+  await page.getByText("Taco night").tap();
+  await button(page, "Add…").tap();
+
+  await button(page, "Add 2").tap();
+
+  await expect(tab(page, "List")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("apples")).toBeVisible();
+  await expect.poll(() => dashboard.get("messages")).toEqual(["Added to the list: 2"]);
+  // Ready for the next time.
+  await tab(page, "Meals").tap();
+  await expect(page.getByRole("checkbox", { name: "Taco night" })).not.toBeChecked();
+});
+
+test("items of meals that could not be added stay, with the meals", async ({
+  dashboard,
+  page,
+}) => {
+  const added = { result: "added", similar: [] };
+  await open(dashboard, page, [tacos], {
+    [CHECK]: { items: [{ ...added, same_as: 0 }, { ...added, same_as: 1 }] },
+    [ADD]: { done: 1, error: { code: "unknown_error", message: "It is full" }, undo: null },
+  });
+  await page.getByText("Taco night").tap();
+  await button(page, "Add…").tap();
+
+  await button(page, "Add 2").tap();
+
+  await expect(button(page, "Add 1")).toBeVisible();
+  await expect(tab(page, "Meals")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("salsa")).toBeVisible();
 });
 
 test("meals can be added also if they could not be combined", async ({ dashboard, page }) => {

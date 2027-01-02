@@ -235,19 +235,27 @@ export class SmartGroceriesCard extends LitElement {
 
   private readonly _checkingOff = new CheckingOff(this, (uid) => this._saveCheckedOff(uid));
 
-  private readonly _pasting = new Pasting<HomeAssistantError>(
-    this,
-    (what, data) => {
-      const store = what === "add_items" ? this._shownStore?.id : undefined;
-      return this.hass!.callWS({
-        type: `smart_groceries/list/${what}`,
-        entity_id: this._config!.entity,
-        ...(store ? { store } : {}),
-        ...data,
-      });
-    },
-    (error) => this._explain(error),
-  );
+  /** What is pasted at the list, or a meal that is chosen while typing there. */
+  private readonly _pasting = this._newPasting();
+
+  /** The items of the meals chosen in the Meals view, which are shown there. */
+  private readonly _choosing = this._newPasting();
+
+  private _newPasting() {
+    return new Pasting<HomeAssistantError>(
+      this,
+      (what, data) => {
+        const store = what === "add_items" ? this._shownStore?.id : undefined;
+        return this.hass!.callWS({
+          type: `smart_groceries/list/${what}`,
+          entity_id: this._config!.entity,
+          ...(store ? { store } : {}),
+          ...data,
+        });
+      },
+      (error) => this._explain(error),
+    );
+  }
 
   /** Checked-off items that are being brought back, by uid. */
   @state() private _bringingBack: ReadonlySet<string> = new Set();
@@ -323,6 +331,7 @@ export class SmartGroceriesCard extends LitElement {
     if (config.entity !== this._config?.entity) {
       this._stopFollowingList();
       this._pasting.cancel();
+      this._choosing.cancel();
       this._tab = "list";
     }
     this._config = config;
@@ -452,25 +461,25 @@ export class SmartGroceriesCard extends LitElement {
     }
     const canAdd = this._supports(CAN_CREATE_ITEMS);
     const shownTab = canAdd && !this._editingSections ? this._tab : "list";
+    const choosing = this._choosing.lines.length > 0;
     return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
       ${this._renderHeader(this._view, this._shownStore, shownTab, canAdd)}
       ${shownTab === "list" ? this._renderList(this._view) : nothing}
       ${
         this._mealsOpened
           ? html`<smart-groceries-meals
-              ?hidden=${shownTab !== "meals"}
+              ?hidden=${shownTab !== "meals" || choosing}
               .active=${shownTab === "meals"}
               .hass=${this.hass}
               .entity=${this._config!.entity}
               .texts=${this._texts}
               .explain=${this._explainError}
-              @meals-chosen=${(event: CustomEvent<Meal[]>) => {
-                this._tab = "list";
-                this._pasting.showMeals(event.detail);
-              }}
+              @meals-chosen=${(event: CustomEvent<Meal[]>) =>
+                this._choosing.showMeals(event.detail)}
             ></smart-groceries-meals>`
           : nothing
       }
+      ${shownTab === "meals" && choosing ? this._renderPasted(this._choosing) : nothing}
     </ha-card>`;
   }
 
@@ -700,18 +709,23 @@ export class SmartGroceriesCard extends LitElement {
         ${this._offeredCount ? this._renderOffered() : nothing}
       </div>
       ${this._question ? this._renderQuestion(this._question) : nothing}
-      ${this._pasting.lines.length ? this._renderPasted() : nothing}`;
+      ${this._pasting.lines.length ? this._renderPasted(this._pasting) : nothing}`;
   }
 
   /** The lines that were pasted, or those of a meal, to untick some before the rest are added. */
-  private _renderPasted() {
-    const { lines, toAdd, canAdd, adding, tooMany, failed, meal } = this._pasting;
+  private _renderPasted(pasting: Pasting<HomeAssistantError>) {
+    const { lines, toAdd, canAdd, adding, tooMany, failed, meal } = pasting;
     const title = failed
       ? this._texts.not_added
       : meal === undefined
         ? this._texts.add_pasted
         : fill(this._texts.add_meal, { meal });
-    return html`<div class="question pasted" role="group" aria-label=${title}>
+    const alone = pasting === this._choosing;
+    return html`<div
+      class=${classMap({ question: true, pasted: true, alone })}
+      role="group"
+      aria-label=${title}
+    >
       <div>${title}</div>
       ${
         tooMany
@@ -721,19 +735,19 @@ export class SmartGroceriesCard extends LitElement {
           : nothing
       }
       <ul ?inert=${adding}>
-        ${lines.map((line) => this._renderPastedLine(line))}
+        ${lines.map((line) => this._renderPastedLine(pasting, line))}
       </ul>
       <div class="answers">
         ${
           adding
             ? this._renderWaiting(this._texts.adding)
-            : html`<ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
+            : html`<ha-button appearance="plain" @click=${() => pasting.cancel()}>
                   ${this._texts.cancel}
                 </ha-button>
                 <ha-button
                   appearance="filled"
                   .disabled=${!canAdd}
-                  @click=${() => this._addLines()}
+                  @click=${() => this._addLines(pasting)}
                 >
                   ${fill(this._texts.add_count, { count: String(toAdd.length) })}
                 </ha-button>`
@@ -746,10 +760,10 @@ export class SmartGroceriesCard extends LitElement {
    * What is not added is dimmed. What is there already can only be ticked to buy more
    * of it, if it has an amount.
    */
-  private _renderPastedLine(line: PastedLine) {
-    const repeated = this._pasting.isRepeated(line);
-    const disabled = !this._pasting.canTick(line);
-    const ticked = this._pasting.isTicked(line);
+  private _renderPastedLine(pasting: Pasting<HomeAssistantError>, line: PastedLine) {
+    const repeated = pasting.isRepeated(line);
+    const disabled = !pasting.canTick(line);
+    const ticked = pasting.isTicked(line);
     const mark = line.alreadyThere
       ? ticked
         ? fill(this._texts.becomes_on_list, { item: line.more!.item })
@@ -766,7 +780,7 @@ export class SmartGroceriesCard extends LitElement {
       @click=${(event: Event) => {
         // The checkbox takes care of taps on itself.
         if (!disabled && !(event.target as Element).closest("ha-checkbox")) {
-          this._pasting.toggle(line);
+          pasting.toggle(line);
         }
       }}
     >
@@ -774,7 +788,7 @@ export class SmartGroceriesCard extends LitElement {
         .checked=${live(ticked)}
         .disabled=${disabled}
         .accessibleLabel=${line.text}
-        @change=${() => this._pasting.toggle(line)}
+        @change=${() => pasting.toggle(line)}
       ></ha-checkbox>
       <span>${line.text}${mark ? html` <small>${mark}</small>` : nothing}</span>
     </li>`;
@@ -1573,9 +1587,14 @@ export class SmartGroceriesCard extends LitElement {
   }
 
   /** Add the ticked lines, and say so with Undo, since a meal is many items at once. */
-  private async _addLines(): Promise<void> {
+  private async _addLines(pasting: Pasting<HomeAssistantError>): Promise<void> {
     const entity_id = this._config!.entity;
-    const added = await this._pasting.add();
+    const added = await pasting.add();
+    // Those that could not be added stay where they are, to be tried again.
+    if (added && pasting === this._choosing && !pasting.lines.length) {
+      this._tab = "list";
+      this.renderRoot.querySelector("smart-groceries-meals")?.untick();
+    }
     const undo = added?.undo;
     const count = undo ? undo.length : added?.done;
     if (!count) return;
@@ -2626,6 +2645,13 @@ export class SmartGroceriesCard extends LitElement {
 
     .pasted li small {
       display: block;
+    }
+
+    /* In the Meals view, where there is nothing else to keep them apart from. */
+    .pasted.alone {
+      border: none;
+      margin: 0;
+      padding-inline: var(--ha-space-4, 16px);
     }
 
     /* Within reach also below many lines. */
