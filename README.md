@@ -265,12 +265,14 @@ knife at the top of the card, then **New meal**, and type or paste its items.
 To add meals, tick one or several and press **Add…**. Untick what you already have
 at home, and add the rest.
 
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/meal.gif" alt="Opening the meals and ticking Taco night and Bolognese, which both need minced meat, so that it becomes 2 x 500 g, then unticking the salsa and adding the rest" width="280">
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/meal.gif" alt="Opening the meals, looking at what is in Taco night, and ticking it and Bolognese, which both need minced meat, so that it becomes 2 x 500 g, then unticking the salsa and adding the rest" width="280">
 
 <details>
 <summary>More about meals</summary>
 
 <br>
+
+Tap a meal's name to see what is in it, and to change or delete it.
 
 When several meals need the same amount, it is combined: 500 g of minced meat for two
 meals becomes "2 x 500 g minced meat". Without an amount, such as salt, it is added

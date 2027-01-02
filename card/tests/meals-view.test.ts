@@ -15,8 +15,16 @@ const tacos = { id: "2", name: "Taco night", items: ["tortillas", "salsa"] };
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
-const meals = (page: Page) => page.getByRole("list", { name: "Meals" }).getByRole("listitem");
+const meals = (page: Page) => page.getByRole("list", { name: "Meals" }).locator("> li");
+/** The name of a meal, which opens it. */
+const name = (page: Page, meal: string) => page.getByRole("button", { name: new RegExp(`^${meal}`) });
 const items = (page: Page) => page.getByRole("list", { name: "Items" }).getByRole("listitem");
+const written = (page: Page) =>
+  expect.poll(() =>
+    items(page)
+      .getByRole("textbox")
+      .evaluateAll((fields) => fields.map((each) => (each as HTMLInputElement).value)),
+  );
 
 async function open(dashboard: Dashboard, page: Page, saved: object[], answers: object = {}) {
   await dashboard.set("answers", { [LIST]: { meals: saved }, ...answers });
@@ -37,7 +45,7 @@ test("tabs switch between the list and the meals", async ({ dashboard, page }) =
   await tab(page, "Meals").tap();
 
   await expect(tab(page, "Meals")).toHaveAttribute("aria-selected", "true");
-  await expect(meals(page).locator("span")).toHaveText(["Carbonara (2)", "Taco night (2)"]);
+  await expect(meals(page)).toHaveText([/^\s*Carbonara \(2\)\s*$/, /^\s*Taco night \(2\)\s*$/]);
   await expect(page.getByText("apples")).toHaveCount(0);
 
   await tab(page, "List").tap();
@@ -136,11 +144,14 @@ test("without meals, the view says what they are for, and a new one can be made"
   await field(page, "Name").fill(" Taco night ");
   await field(page, "Add item").fill("tortillas");
   await field(page, "Add item").press("Enter");
-  await field(page, "Add item").fill("salsa");
-  await button(page, "Add item").tap();
+  // Ready for the next one.
+  await expect(field(page, "Add item")).toBeFocused();
+  await expect(field(page, "Add item")).toHaveValue("");
+  await page.keyboard.type("salsa");
+  await page.keyboard.press("Enter");
   // Left in the field, as is easy to do with the last one.
   await field(page, "Add item").fill("minced meat 500 g");
-  await expect(items(page)).toHaveText(["tortillas", "salsa"]);
+  await written(page).toEqual(["tortillas", "salsa"]);
   await dashboard.set("answers", { [LIST]: { meals: [tacos] } });
   await button(page, "Save").tap();
 
@@ -161,11 +172,28 @@ test("items can be pasted in a meal, and removed", async ({ dashboard, page }) =
       new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true, composed: true }),
     );
   });
-  await expect(items(page)).toHaveText(["Serves 4", "pasta", "eggs"]);
+  await written(page).toEqual(["Serves 4", "pasta", "eggs"]);
   await button(page, "Remove Serves 4").tap();
 
-  await expect(items(page)).toHaveText(["pasta", "eggs"]);
+  await written(page).toEqual(["pasta", "eggs"]);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("an item can be added with the plus too, as at the list", async ({
+  dashboard,
+  page,
+}) => {
+  await open(dashboard, page, []);
+  await button(page, "New meal").tap();
+
+  await field(page, "Add item").tap();
+  await page.keyboard.type("salsa");
+  await button(page, "Add item").tap();
+
+  await written(page).toEqual(["salsa"]);
+  // The keyboard stays, for the next one.
+  await expect(field(page, "Add item")).toBeFocused();
+  await expect(field(page, "Add item")).toHaveValue("");
 });
 
 test("a meal needs a name and an item to be saved", async ({ dashboard, page }) => {
@@ -187,8 +215,8 @@ test("only so many items are included in a meal, and the view says so", async ({
   await open(dashboard, page, [
     { ...tacos, items: Array.from({ length: 50 }, (_, index) => `thing ${index}`) },
   ]);
-  await button(page, "Menu for Taco night").tap();
-  await page.getByRole("menuitem", { name: "Edit" }).tap();
+  await name(page, "Taco night").tap();
+  await button(page, "Edit").tap();
   await expect(page.getByText("Only the first 50 lines")).toHaveCount(0);
 
   await field(page, "Add item").fill("one more");
@@ -198,11 +226,52 @@ test("only so many items are included in a meal, and the view says so", async ({
   await expect(page.getByText("Only the first 50 lines are included.")).toBeVisible();
 });
 
+test("tapping a meal's name shows what is in it, and does not choose it", async ({
+  dashboard,
+  page,
+}) => {
+  await open(dashboard, page, [carbonara, tacos]);
+  await expect(name(page, "Taco night")).toHaveAttribute("aria-expanded", "false");
+  await expect(button(page, "Edit")).toHaveCount(0);
+
+  await name(page, "Taco night").tap();
+
+  await expect(name(page, "Taco night")).toHaveAttribute("aria-expanded", "true");
+  await expect(items(page)).toHaveText(["tortillas", "salsa"]);
+  await expect(page.getByRole("checkbox", { name: "Taco night" })).not.toBeChecked();
+
+  // One at a time, so that the others stay near.
+  await name(page, "Carbonara").tap();
+  await expect(items(page)).toHaveText(["pasta", "eggs"]);
+
+  await name(page, "Carbonara").tap();
+  await expect(items(page)).toHaveCount(0);
+});
+
+test("the text of an item in a meal can be changed", async ({ dashboard, page }) => {
+  await open(dashboard, page, [{ ...tacos, items: ["tortillas", "salsa", "cheese"] }]);
+  await name(page, "Taco night").tap();
+  await button(page, "Edit").tap();
+
+  await items(page).getByRole("textbox").nth(0).fill(" 8 tortillas ");
+  // Nothing is left of an item without text, or of one that is there already.
+  await items(page).getByRole("textbox").nth(1).fill("");
+  await items(page).getByRole("textbox").nth(2).fill("cheddar");
+  await items(page).getByRole("textbox").nth(2).press("Enter");
+  await expect(field(page, "Add item")).toBeFocused();
+  await page.keyboard.type("cheddar");
+  await button(page, "Save").tap();
+
+  await expect
+    .poll(() => asked(dashboard, SAVE))
+    .toEqual([{ entity_id, meal: "2", name: "Taco night", items: ["8 tortillas", "cheddar"] }]);
+});
+
 test("a meal can be changed", async ({ dashboard, page }) => {
   await open(dashboard, page, [carbonara, tacos]);
 
-  await button(page, "Menu for Taco night").tap();
-  await page.getByRole("menuitem", { name: "Edit" }).tap();
+  await name(page, "Taco night").tap();
+  await button(page, "Edit").tap();
   await expect(field(page, "Name")).toHaveValue("Taco night");
   await field(page, "Name").fill("Tacos");
   await button(page, "Remove salsa").tap();
@@ -241,7 +310,7 @@ test("a meal that cannot be saved stays, with why", async ({ dashboard, page }) 
 
   await expect.poll(() => dashboard.get("messages")).toEqual(["It did not work"]);
   await expect(field(page, "Name")).toHaveValue("Taco night");
-  await expect(items(page)).toHaveText(["salsa"]);
+  await written(page).toEqual(["salsa"]);
   await expect(button(page, "Save")).toBeEnabled();
 });
 
@@ -249,8 +318,8 @@ test("deleting a meal can be undone", async ({ dashboard, page }) => {
   await open(dashboard, page, [carbonara, tacos]);
   await dashboard.set("answers", { [LIST]: { meals: [carbonara] } });
 
-  await button(page, "Menu for Taco night").tap();
-  await page.getByRole("menuitem", { name: "Delete" }).tap();
+  await name(page, "Taco night").tap();
+  await button(page, "Delete").tap();
 
   await expect(meals(page)).toHaveText([/Carbonara/]);
   expect(await asked(dashboard, DELETE)).toEqual([{ entity_id, meal: "2" }]);
@@ -277,8 +346,7 @@ test("ticked meals show their items in place of the meals, before they are added
   await expect(button(page, "Add…")).toHaveCount(0);
 
   await page.getByRole("checkbox", { name: "Carbonara" }).tap();
-  // Anywhere on the row.
-  await page.getByText("Taco night").tap();
+  await page.getByRole("checkbox", { name: "Taco night" }).tap();
   await button(page, "Add…").tap();
 
   const asking = page.getByRole("group", { name: "Add these items?" });
@@ -314,7 +382,7 @@ test("the list is shown when the items of the meals have been added", async ({
     [CHECK]: { items: [{ ...added, same_as: 0 }, { ...added, same_as: 1 }] },
     [ADD]: { done: 2, error: null, undo: null },
   });
-  await page.getByText("Taco night").tap();
+  await page.getByRole("checkbox", { name: "Taco night" }).tap();
   await button(page, "Add…").tap();
 
   await button(page, "Add 2").tap();
@@ -336,7 +404,7 @@ test("items of meals that could not be added stay, with the meals", async ({
     [CHECK]: { items: [{ ...added, same_as: 0 }, { ...added, same_as: 1 }] },
     [ADD]: { done: 1, error: { code: "unknown_error", message: "It is full" }, undo: null },
   });
-  await page.getByText("Taco night").tap();
+  await page.getByRole("checkbox", { name: "Taco night" }).tap();
   await button(page, "Add…").tap();
 
   await button(page, "Add 2").tap();
@@ -349,8 +417,8 @@ test("items of meals that could not be added stay, with the meals", async ({
 test("meals can be added also if they could not be combined", async ({ dashboard, page }) => {
   await open(dashboard, page, [carbonara, tacos]);
   await dashboard.fail(COMBINE);
-  await page.getByText("Carbonara").tap();
-  await page.getByText("Taco night").tap();
+  await page.getByRole("checkbox", { name: "Carbonara" }).tap();
+  await page.getByRole("checkbox", { name: "Taco night" }).tap();
 
   await button(page, "Add…").tap();
 
