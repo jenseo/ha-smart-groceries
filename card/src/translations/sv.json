@@ -10,7 +10,7 @@
   "add_item": "Lägg till vara",
   "checked_off_before": "Avbockat tidigare",
   "already_there": "{item} finns redan på listan",
-  "add_question": "Lägga till {item} också? Listan har redan:",
+  "add_question": "Vill du lägga till {item} också? Listan har redan:",
   "replace": "Byt ut",
   "replace_item": "Byt ut {item}",
   "add_too": "Lägg till också",
