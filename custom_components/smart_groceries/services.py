@@ -48,6 +48,7 @@ from .lists import (
     async_sort_lists_with,
     can_be_sorted,
     can_change_notes,
+    can_delete,
     change_lock,
     find_checked_off,
     find_current_store,
@@ -251,18 +252,20 @@ async def async_add_items(
     texts: list[str],
     store: ConfigSubentry | None,
     context: Context,
-) -> tuple[int, HomeAssistantError | None]:
+) -> tuple[int, HomeAssistantError | None, list[dict[str, Any]] | None]:
     """
     Add several items, and then sort once for a store.
 
     Each is added as with add_too. Stops at the first that fails, since the rest
     probably would too, and each can take long to. Returns how many were done, which
-    includes those that were there already, and why it stopped if it did.
+    includes those that were there already, why it stopped if it did, and what undoes
+    it, or none if it cannot be undone.
     """
     done = 0
-    added = False
+    added = 0
     failure = None
     async with change_lock(hass, entity):
+        before = list(entity.todo_items or ())
         for text in texts:
             try:
                 result, _ = await _async_add_unsorted(
@@ -277,11 +280,95 @@ async def async_add_items(
                 failure = HomeAssistantError(str(error) or repr(error))
                 break
             done += 1
-            added = added or result == ADDED
+            added += result == ADDED
+        undo = _what_undoes(hass, entity, before, texts[:done])
+        # Such as when a list does not show what was added until later.
+        if len(undo) != added or not _can_undo(entity, undo):
+            undo = None
         await _async_use_for_shopping(hass, entity)
         if added:
             await async_sort_after_change(hass, entity, store)
-    return done, failure
+    return done, failure, undo
+
+
+def _what_undoes(
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    before: list[TodoItem],
+    added: list[str],
+) -> list[dict[str, Any]]:
+    """
+    Return the items that adding made left to buy, with what each was before.
+
+    That is nothing for new items, and the text and note of checked-off ones. Only of
+    the products added, since someone else can add items at the same time.
+    """
+    was = {item.uid: item for item in before}
+    products = {product_of(hass, text) for text in added}
+    undo = []
+    for item in filter(is_left_to_buy, entity.todo_items or ()):
+        earlier = was.get(item.uid)
+        if (earlier and is_left_to_buy(earlier)) or (
+            product_of(hass, item.summary) not in products
+        ):
+            continue
+        undo.append(
+            {"uid": item.uid, **({"was": item_refs([earlier])[0]} if earlier else {})}
+        )
+    return undo
+
+
+def _can_undo(entity: TodoListEntity, undo: list[dict[str, Any]]) -> bool:
+    """Return whether the list lets new items be removed again, if there are any."""
+    return can_delete(entity) or all("was" in item for item in undo)
+
+
+async def async_undo_add_items(
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    undo: list[dict[str, Any]],
+    context: Context,
+) -> None:
+    """
+    Remove the items that were added, and check off those that were unchecked.
+
+    Items that were checked off or removed meanwhile are left as they are.
+    """
+    async with change_lock(hass, entity):
+        left = {item.uid for item in filter(is_left_to_buy, entity.todo_items or ())}
+        undo = [item for item in undo if item["uid"] in left]
+        if new := [item["uid"] for item in undo if "was" not in item]:
+            await _async_change(
+                hass, entity, TodoServices.REMOVE_ITEM, {ATTR_ITEM: new}, context
+            )
+        for item in undo:
+            if (was := item.get("was")) is None:
+                continue
+            data = {
+                ATTR_ITEM: item["uid"],
+                ATTR_RENAME: was["summary"],
+                ATTR_STATUS: TodoItemStatus.COMPLETED,
+            }
+            if can_change_notes(entity):
+                data[ATTR_DESCRIPTION] = was.get(ATTR_NOTE) or None
+            await _async_change(hass, entity, TodoServices.UPDATE_ITEM, data, context)
+
+
+async def _async_change(
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    service: str,
+    data: dict[str, Any],
+    context: Context,
+) -> None:
+    """Change a list with Home Assistant's own actions, which check what is allowed."""
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        service,
+        {CONF_ENTITY_ID: entity.entity_id, **data},
+        blocking=True,
+        context=context,
+    )
 
 
 async def _async_add_unsorted(  # noqa: PLR0913
@@ -325,13 +412,7 @@ async def _async_add_unsorted(  # noqa: PLR0913
     # Some lists have notes that only their own app can change.
     if note != note_before and can_change_notes(entity):
         data[ATTR_DESCRIPTION] = note or None
-    await hass.services.async_call(
-        TODO_DOMAIN,
-        service,
-        {CONF_ENTITY_ID: entity.entity_id, **data},
-        blocking=True,
-        context=context,
-    )
+    await _async_change(hass, entity, service, data, context)
     return (REPLACED if replaced else ADDED), similar
 
 

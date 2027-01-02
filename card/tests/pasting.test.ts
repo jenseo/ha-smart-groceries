@@ -109,7 +109,7 @@ test("one button adds the lines that are still ticked", async ({ dashboard, page
     .poll(async () => (await dashboard.asked()).slice(1))
     .toEqual([[ADD, { ...request, items: ["bread", "salt"] }]]);
   await expect(preview(page)).toHaveCount(0);
-  expect(await dashboard.get("messages")).toEqual([]);
+  expect(await dashboard.get("messages")).toEqual(["Added to the list: 2"]);
 });
 
 test("cancelling adds nothing, and what was typed is still there", async ({

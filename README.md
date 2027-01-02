@@ -178,6 +178,8 @@ added at a time.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/paste.gif" alt="Pasting five ingredients, unticking milk, which is on the list already, and adding the rest" width="280">
 
+After you add several items at once, **Undo** takes all of them back.
+
 Duplicates that come in another way, such as by voice or from Home Assistant's
 own to-do list, are removed when nothing is lost: the same item with the same
 amount and note twice, extra checked-off copies of a product (the last one

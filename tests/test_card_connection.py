@@ -22,6 +22,7 @@ from .helpers import (
     items,
     link,
     notes,
+    restart,
     set_up_list,
     sort,
     unlink,
@@ -179,6 +180,39 @@ class Card:
         )
         assert answer["success"], answer
         return answer["result"]["items"]
+
+    async def undo_add_all(self, added: dict[str, Any]) -> dict[str, Any]:
+        """Undo adding several items, with what the card was told when they were."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/undo_add_items",
+                "entity_id": LIST,
+                "undo": added["result"]["undo"],
+            }
+        )
+
+    async def save_meal(self, name: str, *items: str) -> dict[str, Any]:
+        """Save items as a meal."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/meal/save",
+                "entity_id": LIST,
+                "name": name,
+                "items": list(items),
+            }
+        )
+
+    async def offered_meals(self, text: str) -> list[dict[str, Any]]:
+        """Type in the field for adding, and return the meals offered."""
+        answer = await self.ask(
+            {
+                "type": "smart_groceries/list/find_checked_off",
+                "entity_id": LIST,
+                "text": text,
+            }
+        )
+        assert answer["success"], answer
+        return answer["result"]["meals"]
 
     async def link(self, item: str, same_as: str) -> dict[str, Any]:
         """Choose "Same as" in the menu of an item, and another item."""
@@ -1375,7 +1409,7 @@ async def test_several_items_are_added_at_once_and_then_sorted_once(
 
     answer = await card.add_all("bread", "2 apples", "cheese")
 
-    assert answer["result"] == {"done": 3, "error": None}
+    assert (answer["result"]["done"], answer["result"]["error"]) == (3, None)
     assert await items(hass) == ["2 apples", "bread", "milk", "cheese"]
     assert done[:3] == ["async_create_todo_item"] * 3
     assert set(done[3:]) == {"async_move_todo_item"}
@@ -1392,7 +1426,7 @@ async def test_of_several_items_the_same_thing_is_not_added_again(
 
     answer = await card.add_all("2L Milk", "milk 1 l", "Bread", "salt", "Salt")
 
-    assert answer["result"] == {"done": 5, "error": None}
+    assert (answer["result"]["done"], answer["result"]["error"]) == (5, None)
     assert sorted(await items(hass)) == ["Bread", "milk 1 l", "milk 2 l", "salt"]
     assert await items(hass, "completed") == []
 
@@ -1467,6 +1501,146 @@ async def test_only_those_who_may_change_the_list_can_add_several_items(
 
     assert answer["error"]["code"] == "unauthorized"
     assert await items(hass) == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_adding_several_items_can_be_undone(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """New ones are removed, and checked-off ones are as before. Others are left."""
+    await add(hass, "milk 2 l", "cheese")
+    await add_with_note(hass, "Bread", "for Saturday")
+    await check_off(hass, "Bread")
+    card = await show(hass, hass_ws_client)
+
+    added = await card.add_all("bread 2 st", "apples", "milk 1 l", "Cheese")
+    assert sorted(await items(hass)) == [
+        "apples",
+        "bread 2 st",
+        "cheese",
+        "milk 1 l",
+        "milk 2 l",
+    ]
+    answer = await card.undo_add_all(added)
+
+    assert answer["success"], answer
+    await hass.async_block_till_done()
+    assert sorted(await items(hass)) == ["cheese", "milk 2 l"]
+    assert await notes(hass, "completed") == [("Bread", "for Saturday")]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_undoing_leaves_what_was_checked_off_or_removed_meanwhile(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Someone else can already be in the store."""
+    card = await show(hass, hass_ws_client)
+    added = await card.add_all("bread", "apples", "milk")
+    await check_off(hass, "bread")
+    await hass.services.async_call(
+        "todo", "remove_item", {"entity_id": LIST, "item": "apples"}, blocking=True
+    )
+
+    answer = await card.undo_add_all(added)
+
+    assert answer["success"], answer
+    assert await items(hass) == []
+    assert await items(hass, "completed") == ["bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_adding_cannot_be_undone_on_lists_that_cannot_delete(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The card then does not offer it, unless items were only unchecked."""
+    await add(hass, "bread")
+    await check_off(hass, "bread")
+    monkeypatch.setattr(
+        LocalTodoListEntity,
+        "supported_features",
+        property(
+            lambda _: (
+                TodoListEntityFeature.CREATE_TODO_ITEM
+                | TodoListEntityFeature.UPDATE_TODO_ITEM
+            )
+        ),
+    )
+    card = await show(hass, hass_ws_client)
+
+    assert (await card.add_all("apples"))["result"]["undo"] is None
+    assert len((await card.add_all("bread"))["result"]["undo"]) == 1
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_undo_or_save_meals(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """As with adding."""
+    card = await show(hass, hass_ws_client)
+    added = await card.add_all("bread", "milk")
+    hass_admin_user.groups = []
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+
+    assert (await card.undo_add_all(added))["error"]["code"] == "unauthorized"
+    answer = await card.save_meal("Taco night", "tortillas")
+    assert answer["error"]["code"] == "unauthorized"
+    assert await items(hass) == ["bread", "milk"]
+    assert await card.offered_meals("taco") == []
+
+
+async def test_a_saved_meal_is_offered_while_typing_also_after_a_restart(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """With its items as they were written."""
+    card = await show(hass, hass_ws_client)
+    answer = await card.save_meal(" Taco night ", "tortillas", "Minced meat 500 g")
+    assert answer["success"], answer
+
+    await restart(hass, stores)
+
+    card = await show(hass, hass_ws_client)
+    (meal,) = await card.offered_meals("tac")
+    assert meal["name"] == "Taco night"
+    assert meal["items"] == ["tortillas", "Minced meat 500 g"]
+    assert await items(hass) == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_two_meals_are_offered_those_that_start_with_the_text_first(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Then alphabetically, regardless of capitals. Nothing typed offers nothing."""
+    card = await show(hass, hass_ws_client)
+    for name in ("Fish tacos", "Tacos with beans", "tacos", "Crème soup"):
+        await card.save_meal(name, "salt")
+
+    async def names(text: str) -> list[str]:
+        return [meal["name"] for meal in await card.offered_meals(text)]
+
+    assert await names("TACO") == ["tacos", "Tacos with beans"]
+    assert await names("fish") == ["Fish tacos"]
+    assert await names("creme") == ["Crème soup"]
+    assert await names("pizza") == []
+    assert await names(" ") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_two_meals_cannot_have_the_same_name(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Regardless of capitals. The first is kept as it was."""
+    card = await show(hass, hass_ws_client)
+    await card.save_meal("Taco night", "tortillas")
+
+    answer = await card.save_meal("taco Night", "salt")
+
+    assert answer["error"]["translation_key"] == "meal_exists"
+    (meal,) = await card.offered_meals("taco")
+    assert meal["items"] == ["tortillas"]
 
 
 @pytest.mark.usefixtures("stores")

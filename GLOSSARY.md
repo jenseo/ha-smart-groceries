@@ -32,6 +32,10 @@ _Avoid_: Item, article
 A separate number first in an item, or last with a unit or an "x", such as "2 l" in "milk 2 l". It is not part of the product. Numbers in a name, as in "7up" and "omega 3", are not an amount, and neither is a percentage.
 _Avoid_: Quantity
 
+**Meal**:
+Items saved under a name, such as "Taco night", to add all of them to a list at once. Shared by all lists.
+_Avoid_: Recipe, collection, template
+
 **Note**:
 What an item's description says, such as "lactose-free". Items of the same product with different notes are not duplicates.
 _Avoid_: Description, comment

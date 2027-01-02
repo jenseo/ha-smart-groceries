@@ -71,6 +71,9 @@
     "list_not_available": {
       "message": "{list} är inte tillgänglig just nu."
     },
+    "meal_exists": {
+      "message": "Det finns redan en måltid som heter {meal}."
+    },
     "no_ai": {
       "message": "Välj först en AI-uppgift i inställningarna för Smart Groceries."
     },
