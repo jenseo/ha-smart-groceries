@@ -618,22 +618,24 @@ export class SmartGroceriesCard extends LitElement {
       <ul ?inert=${adding}>
         ${lines.map((line) => this._renderPastedLine(line))}
       </ul>
+      ${
+        meal === undefined && !adding
+          ? html`<ha-button
+              class="save-meal"
+              appearance="plain"
+              size="s"
+              @click=${() => this._saveMeal()}
+            >
+              <ha-svg-icon slot="start" .path=${mdiSilverwareForkKnife}></ha-svg-icon>
+              ${this._texts.save_as_meal}
+            </ha-button>`
+          : nothing
+      }
       <div class="answers">
         ${
           adding
             ? this._renderWaiting(this._texts.adding)
-            : html`${
-                  meal === undefined
-                    ? html`<ha-button
-                        class="save-meal"
-                        appearance="plain"
-                        @click=${() => this._saveMeal()}
-                      >
-                        ${this._texts.save_as_meal}
-                      </ha-button>`
-                    : nothing
-                }
-                <ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
+            : html`<ha-button appearance="plain" @click=${() => this._pasting.cancel()}>
                   ${this._texts.cancel}
                 </ha-button>
                 <ha-button
@@ -2522,14 +2524,14 @@ export class SmartGroceriesCard extends LitElement {
 
     .answers {
       display: flex;
-      flex-wrap: wrap;
       gap: var(--ha-space-2, 8px);
       justify-content: flex-end;
     }
 
-    /* Apart from the answers to the question, at the other side. */
+    /* On a row of its own, since three buttons do not fit beside each other on a phone. */
     .save-meal {
-      margin-inline-end: auto;
+      margin-inline-start: calc(-1 * var(--ha-space-3, 12px));
+      margin-top: var(--ha-space-1, 4px);
     }
   `;
 }
