@@ -109,17 +109,20 @@ define("ha-input", function () {
   if (this.shadowRoot) return;
   const input = document.createElement("input");
   input.placeholder = this.placeholder ?? "";
+  input.value = this._valueBefore ?? "";
   this.attachShadow({ mode: "open", delegatesFocus: true }).append(
     input,
-    document.createElement("slot"),
+    Object.assign(document.createElement("slot"), { name: "end" }),
   );
 });
 Object.defineProperty(customElements.get("ha-input").prototype, "value", {
   get() {
-    return this.shadowRoot.querySelector("input").value;
+    return this.shadowRoot?.querySelector("input").value ?? this._valueBefore;
   },
   set(value) {
-    this.shadowRoot.querySelector("input").value = value;
+    // It can be given one before it is on the page.
+    if (this.shadowRoot) this.shadowRoot.querySelector("input").value = value;
+    else this._valueBefore = value;
   },
 });
 

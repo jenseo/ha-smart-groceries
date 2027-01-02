@@ -201,10 +201,19 @@ def _nothing() -> Knowledge:
     )
 
 
-async def async_remember_meal(hass: HomeAssistant, name: str, items: list[str]) -> None:
-    """Remember a new meal."""
-    hass.data[DATA_KNOWLEDGE]["meals"][ulid_now()] = Meal(name=name, items=items)
+async def async_remember_meal(
+    hass: HomeAssistant, name: str, items: list[str], meal_id: str | None = None
+) -> None:
+    """Remember a new meal, or what one is now, by its id."""
+    meals = hass.data[DATA_KNOWLEDGE]["meals"]
+    meals[meal_id or ulid_now()] = Meal(name=name, items=items)
     await _async_save(hass)
+
+
+async def async_forget_meal(hass: HomeAssistant, meal_id: str) -> None:
+    """Forget a meal, unless someone else already did."""
+    if hass.data[DATA_KNOWLEDGE]["meals"].pop(meal_id, None):
+        await _async_save(hass)
 
 
 async def async_remember_shopping_list(hass: HomeAssistant, list_id: str) -> None:

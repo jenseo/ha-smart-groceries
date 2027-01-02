@@ -11,6 +11,7 @@ import {
   mdiDotsVertical,
   mdiDragHorizontalVariant,
   mdiDragVertical,
+  mdiFormatListBulleted,
   mdiHistory,
   mdiPencil,
   mdiPlus,
@@ -49,6 +50,7 @@ import {
   type Store,
 } from "./list-view";
 import { logo, logoInColour } from "./logo";
+import "./meals-view";
 import { LINES_AT_ONCE, Pasting, type PastedLine } from "./pasting";
 import { fill, textsIn } from "./texts";
 import { webAddressesToFollow } from "./web-addresses";
@@ -88,6 +90,9 @@ const CHECKED_OFF_MESSAGE = "smart-groceries-checked-off";
 
 /** How long typing pauses before checked-off items are looked up. */
 const TYPING_PAUSE = 150;
+
+/** How long in the background before the card shows the list again, and not the meals. */
+const LONG_AWAY = 10 * 60 * 1000;
 
 /** Where stores are added and edited. Only administrators can open it. */
 const SETUP_SCREENS = "/config/integrations/integration/smart_groceries";
@@ -166,6 +171,26 @@ export class SmartGroceriesCard extends LitElement {
 
   /** Whether the card shows the store's sections to reorder and add to, without items. */
   @state() private _editingSections = false;
+
+  @state() private _tab: "list" | "meals" = "list";
+
+  /** When the page went to the background, if it is there. */
+  private _awaySince?: number;
+
+  /**
+   * The app is often left open, and the list is what someone wants in the store. Not
+   * after a short while, such as to copy a recipe.
+   */
+  private readonly _visibilityChanged = () => {
+    if (document.visibilityState === "hidden") this._awaySince = Date.now();
+    else if (this._awaySince !== undefined) {
+      if (Date.now() - this._awaySince >= LONG_AWAY) this._tab = "list";
+      this._awaySince = undefined;
+    }
+  };
+
+  /** The Meals view stays once it has been opened, with what is typed in it. */
+  private _mealsOpened = false;
 
   private get _waiting(): boolean {
     return this._suggesting || this._switching !== undefined;
@@ -298,6 +323,7 @@ export class SmartGroceriesCard extends LitElement {
     if (config.entity !== this._config?.entity) {
       this._stopFollowingList();
       this._pasting.cancel();
+      this._tab = "list";
     }
     this._config = config;
   }
@@ -312,12 +338,15 @@ export class SmartGroceriesCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    document.addEventListener("visibilitychange", this._visibilityChanged);
     // Follow the list again if the card was removed and put back.
     this.requestUpdate();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
+    this._tab = "list";
     this._stopFollowingList();
   }
 
@@ -421,7 +450,34 @@ export class SmartGroceriesCard extends LitElement {
         <ha-alert alert-type="warning">${this._texts.not_available}</ha-alert>
       </ha-card>`;
     }
-    const view = this._checkingOff.shown(this._view);
+    const canAdd = this._supports(CAN_CREATE_ITEMS);
+    const shownTab = canAdd && !this._editingSections ? this._tab : "list";
+    return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
+      ${this._renderHeader(this._view, this._shownStore, shownTab, canAdd)}
+      ${shownTab === "list" ? this._renderList(this._view) : nothing}
+      ${
+        this._mealsOpened
+          ? html`<smart-groceries-meals
+              ?hidden=${shownTab !== "meals"}
+              .active=${shownTab === "meals"}
+              .hass=${this.hass}
+              .entity=${this._config!.entity}
+              .texts=${this._texts}
+              .explain=${this._explainError}
+              @meals-chosen=${(event: CustomEvent<Meal[]>) => {
+                this._tab = "list";
+                this._pasting.showMeals(event.detail);
+              }}
+            ></smart-groceries-meals>`
+          : nothing
+      }
+    </ha-card>`;
+  }
+
+  private readonly _explainError = (error: HomeAssistantError) => this._explain(error);
+
+  private _renderList(shown: ListView) {
+    const view = this._checkingOff.shown(shown);
     const items = view.items!;
     const left = items.filter((item) => !item.completed);
     const checkedOff = this._checkedOffOpen
@@ -429,8 +485,7 @@ export class SmartGroceriesCard extends LitElement {
       : [];
     const store = this._shownStore;
     this._twoProducts = twoProducts(items);
-    return html`<ha-card @pointerdown=${this._closeOfferedOutside}>
-      ${store ? this._renderHeader(view, store) : this._renderNoStores()}
+    return html`${store ? nothing : this._renderNoStores()}
       <div
         class=${classMap({ waiting: this._waiting })}
         ?inert=${this._waiting}
@@ -447,8 +502,65 @@ export class SmartGroceriesCard extends LitElement {
               ${view.checked_off ? this._renderCheckedOff(view.checked_off, checkedOff, store) : nothing}
             `
         }
-      </div>
-    </ha-card>`;
+      </div>`;
+  }
+
+  /**
+   * The store, or the name of the view if it is the meals, which are for all stores. Then
+   * the tabs, unless something else is going on, and the button for asking the AI last,
+   * on a row of its own, since they do not fit beside each other on a phone.
+   */
+  private _renderHeader(
+    view: ListView,
+    store: Store | undefined,
+    tab: "list" | "meals",
+    canAdd: boolean,
+  ) {
+    if (!store && !canAdd) return nothing;
+    return html`<header>
+      ${
+        tab === "meals"
+          ? html`<h2 class="view-name">${this._texts.meals}</h2>`
+          : store
+            ? this._renderStoreMenu(view, store)
+            : nothing
+      }
+      ${
+        this._editingSections
+          ? html`<ha-button
+              appearance="filled"
+              @click=${() => (this._editingSections = false)}
+            >
+              ${this._texts.done}
+            </ha-button>`
+          : this._switching !== undefined && store
+            ? this._renderSwitching(view, store)
+            : canAdd
+              ? this._renderTabs(tab)
+              : nothing
+      }
+      ${store && tab === "list" && !this._editingSections ? this._renderSuggest(view, store) : nothing}
+    </header>`;
+  }
+
+  private _renderTabs(shown: "list" | "meals") {
+    const render = (tab: "list" | "meals", name: string, icon: string) => html`<button
+      role="tab"
+      aria-label=${name}
+      aria-selected=${tab === shown ? "true" : "false"}
+      title=${name}
+      @click=${() => {
+        this._closeOffered();
+        this._mealsOpened ||= tab === "meals";
+        this._tab = tab;
+      }}
+    >
+      <ha-svg-icon .path=${icon}></ha-svg-icon>
+    </button>`;
+    return html`<div class="tabs" role="tablist" ?inert=${this._waiting}>
+      ${render("list", this._texts.list, mdiFormatListBulleted)}
+      ${render("meals", this._texts.meals, mdiSilverwareForkKnife)}
+    </div>`;
   }
 
   /**
@@ -456,10 +568,9 @@ export class SmartGroceriesCard extends LitElement {
    * stops those who may not change the list. Only administrators can open the setup
    * screens, to edit the stores or add one.
    */
-  private _renderHeader(view: ListView, store: Store) {
+  private _renderStoreMenu(view: ListView, store: Store) {
     const canAddStore = !!this.hass?.user?.is_admin;
-    return html`<header>
-      <ha-dropdown
+    return html`<ha-dropdown
         @wa-select=${(
           event: CustomEvent<{ item: HTMLElement & { value: string } }>,
         ) => {
@@ -505,43 +616,37 @@ export class SmartGroceriesCard extends LitElement {
                 </ha-dropdown-item>`
             : nothing
         }
-      </ha-dropdown>
-      ${
-        this._editingSections
-          ? html`<ha-button
-              appearance="filled"
-              @click=${() => (this._editingSections = false)}
-            >
-              ${this._texts.done}
-            </ha-button>`
-          : this._renderWaitingOrSuggest(view, store)
-      }
-    </header>`;
+      </ha-dropdown>`;
+  }
+
+  /** What the list waits for, in place of the tabs, so that the list does not move. */
+  private _renderSwitching(view: ListView, store: Store) {
+    const to = view.stores.find(({ id }) => id === this._switching);
+    return this._renderWaiting(
+      this._switching === store.id || !to
+        ? this._texts.sorting
+        : fill(this._texts.switching_to, { store: to.name }),
+    );
   }
 
   /**
-   * What the list waits for, or else the button for asking the AI, while there is
-   * something new to ask it about. Its answers sort the list. The label says that the AI
-   * is asked, since that can cost something.
+   * The button for asking the AI, while there is something new to ask it about, or that
+   * it is asked now. Its answers sort the list. The label says that the AI is asked,
+   * since that can cost something.
    */
-  private _renderWaitingOrSuggest(view: ListView, store: Store) {
-    if (this._suggesting) return this._renderWaiting(this._texts.sorting_with_ai);
-    if (this._switching !== undefined) {
-      const to = view.stores.find(({ id }) => id === this._switching);
-      return this._renderWaiting(
-        this._switching === store.id || !to
-          ? this._texts.sorting
-          : fill(this._texts.switching_to, { store: to.name }),
-      );
+  private _renderSuggest(view: ListView, store: Store) {
+    if (this._suggesting) {
+      return html`<div class="with-ai">${this._renderWaiting(this._texts.sorting_with_ai)}</div>`;
     }
     return view.can_suggest
-      ? html`<ha-button
+      ? html`<div class="with-ai"><ha-button
           appearance="filled"
+          .disabled=${this._waiting}
           @click=${() => this._suggest(store.id)}
         >
           <ha-svg-icon slot="start" .path=${mdiCreation}></ha-svg-icon>
           ${this._texts.sort_with_ai}
-        </ha-button>`
+        </ha-button></div>`
       : nothing;
   }
 
@@ -1458,7 +1563,7 @@ export class SmartGroceriesCard extends LitElement {
     const meal = this._offeredMeals[index];
     if (meal) {
       this._clearField();
-      this._pasting.showMeal(meal);
+      this._pasting.showMeals([meal]);
     } else this._addOffered(this._offered[index - this._offeredMeals.length]);
   }
 
@@ -1868,6 +1973,49 @@ export class SmartGroceriesCard extends LitElement {
     .no-stores {
       min-height: 40px;
       padding-inline: var(--ha-space-4, 16px);
+    }
+
+    .view-name {
+      color: var(--primary-text-color);
+      font-size: var(--ha-font-size-l, 16px);
+      padding: 0 var(--ha-space-2, 8px);
+    }
+
+    .with-ai {
+      flex-basis: 100%;
+    }
+
+    .tabs {
+      background: var(--secondary-background-color);
+      border-radius: 20px;
+      display: flex;
+      flex: none;
+      margin-inline-start: auto;
+      padding: 2px;
+    }
+
+    .tabs button {
+      align-items: center;
+      background: none;
+      border: none;
+      border-radius: 18px;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+      display: flex;
+      height: 36px;
+      justify-content: center;
+      padding: 0;
+      width: 48px;
+    }
+
+    .tabs ha-svg-icon {
+      --mdc-icon-size: 20px;
+    }
+
+    .tabs [aria-selected="true"] {
+      background: var(--ha-card-background, var(--card-background-color, white));
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      color: var(--primary-color);
     }
 
     .waiting-for {

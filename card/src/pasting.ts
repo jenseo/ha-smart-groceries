@@ -91,11 +91,11 @@ export class Pasting<Failure> {
     return true;
   }
 
-  /** Show the items of a meal, after those already shown. */
-  showMeal({ name, items }: Meal): void {
-    const alone = !this.lines.length;
-    this._show(items);
-    if (alone) this.meal = name;
+  /** Show the items of some meals, after those already shown. */
+  showMeals(meals: Meal[]): void {
+    const alone = !this.lines.length && meals.length === 1;
+    this._show(meals.flatMap(({ items }) => items));
+    if (alone) this.meal = meals[0].name;
   }
 
   private _show(items: string[]): void {

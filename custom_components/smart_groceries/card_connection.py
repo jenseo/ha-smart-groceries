@@ -37,7 +37,7 @@ from .lists import (
     section_of_item,
     spelling_of,
 )
-from .meals import async_save_meal, find_meals_matching
+from .meals import all_meals, async_save_meal, find_meals_matching
 from .sections import (
     BUILT_IN_SECTIONS,
     SECTION_OTHER,
@@ -58,6 +58,7 @@ from .services import (
 from .storage import (
     DATA_KNOWLEDGE,
     SIGNAL_KNOWLEDGE_CHANGED,
+    async_forget_meal,
     async_remember_correction,
     async_remember_current_store,
     async_remember_shopping_list,
@@ -95,6 +96,9 @@ ATTR_TEXT = "text"
 
 ATTR_ITEMS = "items"
 
+ATTR_MEAL = "meal"
+"""The id of a meal."""
+
 ATTR_UNDO = "undo"
 """What undoes adding several items. The card sends it back."""
 
@@ -123,7 +127,9 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_add_items)
     websocket_api.async_register_command(hass, _async_undo_add_items)
     websocket_api.async_register_command(hass, _async_check_items)
+    websocket_api.async_register_command(hass, _async_list_meals)
     websocket_api.async_register_command(hass, _async_save_meal)
+    websocket_api.async_register_command(hass, _async_delete_meal)
     websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
     websocket_api.async_register_command(hass, _async_link_item)
@@ -503,6 +509,8 @@ async def _async_undo_add_items(
         probatio.Required(CONF_TYPE): f"{DOMAIN}/meal/save",
         # The list that is shown. Meals are for all lists, as stores are.
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        # Only when one is changed.
+        probatio.Optional(ATTR_MEAL): cv.string,
         probatio.Required(CONF_NAME): NOT_EMPTY,
         probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
     }
@@ -513,10 +521,40 @@ async def _async_save_meal(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Save items as a meal. Anyone who may change the list shown can."""
+    """Save a new meal or change one. Anyone who may change the list shown can."""
     _check_may_change(connection, msg)
-    await async_save_meal(hass, msg[CONF_NAME], msg[ATTR_ITEMS])
+    await async_save_meal(hass, msg[CONF_NAME], msg[ATTR_ITEMS], msg.get(ATTR_MEAL))
     connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/meal/delete",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_MEAL): cv.string,
+    }
+)
+@websocket_api.async_response
+async def _async_delete_meal(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Delete a meal. What was added from it stays on the lists."""
+    _check_may_change(connection, msg)
+    await async_forget_meal(hass, msg[ATTR_MEAL])
+    connection.send_result(msg[CONF_ID])
+
+
+@websocket_api.websocket_command({probatio.Required(CONF_TYPE): f"{DOMAIN}/meal/list"})
+@callback
+def _async_list_meals(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Tell which meals there are, only when the Meals view is opened."""
+    connection.send_result(msg[CONF_ID], {"meals": all_meals(hass)})
 
 
 @websocket_api.websocket_command(
