@@ -52,6 +52,7 @@ from .services import (
     async_undo_add_items,
     async_unlink,
     check_items,
+    combine_items,
     item_refs,
     note_view,
 )
@@ -102,10 +103,21 @@ ATTR_MEAL = "meal"
 ATTR_UNDO = "undo"
 """What undoes adding several items. The card sends it back."""
 
-ADDED_AT_ONCE = 50
-"""Items that can be added together at most, such as the lines of a recipe."""
+ADDED_AT_ONCE = 100
+"""Items that can be added together at most, such as those of several meals."""
+
+ITEMS_IN_MEAL = 50
 
 SEVERAL_ITEMS = probatio.All([NOT_EMPTY], probatio.Length(min=1, max=ADDED_AT_ONCE))
+
+MORE_OF_ITEM = {
+    probatio.Required(ATTR_ITEM): NOT_EMPTY,
+    # The uid of the item on the list with the same amount.
+    probatio.Required(ATTR_REPLACE): cv.string,
+    # What to add if that is no longer left to buy.
+    probatio.Required("otherwise"): NOT_EMPTY,
+}
+"""What to add to buy an amount once more, as told when the items were checked."""
 
 MEALS_OFFERED_WHILE_TYPING = 2
 
@@ -127,6 +139,7 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_add_items)
     websocket_api.async_register_command(hass, _async_undo_add_items)
     websocket_api.async_register_command(hass, _async_check_items)
+    websocket_api.async_register_command(hass, _async_combine_items)
     websocket_api.async_register_command(hass, _async_list_meals)
     websocket_api.async_register_command(hass, _async_save_meal)
     websocket_api.async_register_command(hass, _async_delete_meal)
@@ -415,15 +428,34 @@ def _async_check_items(
     entity = find_list(hass, msg[CONF_ENTITY_ID])
     connection.send_result(
         msg[CONF_ID],
+        {"items": check_items(hass, entity, msg[ATTR_ITEMS])},
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/combine_items",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        # The items of each meal, and those pasted beside them if any.
+        probatio.Required("sources"): [[NOT_EMPTY]],
+    }
+)
+@callback
+def _async_combine_items(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Combine the items of several meals, and tell the same as when checking them."""
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    texts = combine_items(hass, msg["sources"])
+    checked = check_items(hass, entity, texts)
+    connection.send_result(
+        msg[CONF_ID],
         {
             "items": [
-                {
-                    "result": result,
-                    "similar": item_refs(similar),
-                    # The place of the first that says the same, or its own.
-                    ATTR_SAME_AS: first,
-                }
-                for result, similar, first in check_items(hass, entity, msg[ATTR_ITEMS])
+                {"text": text, **answer}
+                for text, answer in zip(texts, checked, strict=True)
             ]
         },
     )
@@ -435,7 +467,10 @@ def _async_check_items(
         probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
         # The store that is shown. None without stores.
         probatio.Optional(ATTR_STORE): cv.string,
-        probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
+        probatio.Required(ATTR_ITEMS): probatio.All(
+            [probatio.Any(NOT_EMPTY, MORE_OF_ITEM)],
+            probatio.Length(min=1, max=ADDED_AT_ONCE),
+        ),
     }
 )
 @websocket_api.async_response
@@ -481,7 +516,9 @@ async def _async_add_items(
         probatio.Required(ATTR_UNDO): [
             {
                 probatio.Required("uid"): cv.string,
-                # Only of items that were checked off before.
+                # If it was left to buy before too, with another amount.
+                probatio.Optional("left"): True,
+                # Only of items that were on the list before.
                 probatio.Optional("was"): {
                     probatio.Required("uid"): cv.string,
                     probatio.Required("summary"): cv.string,
@@ -512,7 +549,9 @@ async def _async_undo_add_items(
         # Only when one is changed.
         probatio.Optional(ATTR_MEAL): cv.string,
         probatio.Required(CONF_NAME): NOT_EMPTY,
-        probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
+        probatio.Required(ATTR_ITEMS): probatio.All(
+            [NOT_EMPTY], probatio.Length(min=1, max=ITEMS_IN_MEAL)
+        ),
     }
 )
 @websocket_api.async_response

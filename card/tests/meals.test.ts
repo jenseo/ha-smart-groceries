@@ -3,6 +3,7 @@ import { expect, test, view, type Dashboard } from "./card";
 
 const FIND = "smart_groceries/list/find_checked_off";
 const CHECK = "smart_groceries/list/check_items";
+const COMBINE = "smart_groceries/list/combine_items";
 const ADD = "smart_groceries/list/add_items";
 const UNDO = "smart_groceries/list/undo_add_items";
 const entity_id = "todo.groceries";
@@ -123,10 +124,24 @@ test("a meal chosen while lines are shown comes after them", async ({
 }) => {
   await show(dashboard, { [CHECK]: allNew(2) });
   await paste(page, "beans\nrice");
-  await dashboard.set("answers", { [FIND]: { meals: [tacos], items: [] }, [CHECK]: allNew(5) });
+  await page.getByRole("checkbox", { name: "rice" }).tap();
+  const texts = ["beans", "rice", "tortillas", "2 x 500 g minced meat", "salsa"];
+  await dashboard.set("answers", {
+    [FIND]: { meals: [tacos], items: [] },
+    [COMBINE]: {
+      items: texts.map((text, place) => ({ text, result: "added", similar: [], same_as: place })),
+    },
+  });
 
   await field(page).fill("tac");
   await meals(page).getByRole("button").tap();
 
-  await expect(lines(page, "Add these items?")).toHaveText(["beans", "rice", ...tacos.items]);
+  // With the amounts that both need combined, and unticked lines as they were.
+  await expect(lines(page, "Add these items?")).toHaveText(texts);
+  await expect(page.getByRole("checkbox", { name: "rice" })).not.toBeChecked();
+  await expect(button(page, "Add 4")).toBeEnabled();
+  expect((await dashboard.asked()).at(-1)).toEqual([
+    COMBINE,
+    { entity_id, sources: [["beans", "rice"], tacos.items] },
+  ]);
 });

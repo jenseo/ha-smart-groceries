@@ -5,8 +5,11 @@ import { repeat } from "lit/directives/repeat.js";
 import { mdiClose, mdiDotsVertical, mdiPlus, mdiSilverwareForkKnife } from "@mdi/js";
 import type { HomeAssistant, HomeAssistantError, Notification } from "./home-assistant";
 import type { Meal } from "./list-view";
-import { LINES_AT_ONCE, itemsInLines } from "./pasting";
+import { itemsInLines } from "./pasting";
 import { fill, type Texts } from "./texts";
+
+/** How many items a meal can have, ITEMS_IN_MEAL in the integration. */
+const ITEMS_IN_MEAL = 50;
 
 /** A meal that is made or changed, which has no id until it is saved. */
 interface Draft {
@@ -171,7 +174,7 @@ export class SmartGroceriesMeals extends LitElement {
       ${
         this._tooMany
           ? html`<small class="too-many">
-              ${fill(this.texts.only_first_lines, { count: String(LINES_AT_ONCE) })}
+              ${fill(this.texts.only_first_lines, { count: String(ITEMS_IN_MEAL) })}
             </small>`
           : nothing
       }
@@ -247,8 +250,8 @@ export class SmartGroceriesMeals extends LitElement {
   /** What is written the same as another is left out. */
   private _addItems(added: string[]): void {
     const items = [...new Set([...this._draft!.items, ...added])];
-    this._tooMany = items.length > LINES_AT_ONCE;
-    this._draft = { ...this._draft!, items: items.slice(0, LINES_AT_ONCE) };
+    this._tooMany = items.length > ITEMS_IN_MEAL;
+    this._draft = { ...this._draft!, items: items.slice(0, ITEMS_IN_MEAL) };
   }
 
   private async _save(): Promise<void> {

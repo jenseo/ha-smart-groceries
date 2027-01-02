@@ -64,6 +64,7 @@ from .lists import (
     product_of,
     spelling_of,
 )
+from .products import times
 from .sections import SECTION_OTHER, async_built_in_ids_by_name, async_built_in_names
 from .storage import (
     DATA_KNOWLEDGE,
@@ -221,13 +222,14 @@ async def async_add_item(  # noqa: PLR0913
 @callback
 def check_items(
     hass: HomeAssistant, entity: TodoListEntity, texts: list[str]
-) -> list[tuple[str, list[TodoItem], int]]:
+) -> list[dict[str, Any]]:
     """
     Tell what adding each of several items would do, without adding any.
 
     Returns for each what would be done if the user were asked about other amounts and
     notes, what is left to buy of the product, and the place of the first of the texts
-    that says the same, which is its own if there is none before it.
+    that says the same, which is its own if there is none before it. If the same amount
+    is there already, it is also told what to add to buy it once more.
     """
     # Once for all, since both the list and what is added can be long.
     left_to_buy: defaultdict[str, list[TodoItem]] = defaultdict(list)
@@ -242,34 +244,88 @@ def check_items(
             result = ALREADY_THERE
         else:
             result = SIMILAR if similar else ADDED
-        checked.append((result, similar, first.setdefault((product, kind), index)))
+        answer: dict[str, Any] = {
+            "result": result,
+            "similar": item_refs(similar),
+            "same_as": first.setdefault((product, kind), index),
+        }
+        amount, _ = kind
+        if result == ALREADY_THERE and amount:
+            there = next(
+                item
+                for item in similar
+                if kind_of(hass, item.summary, note_of(item)) == kind
+            )
+            answer["more"] = {
+                "item": times(there.summary or "", 2, hass.config.language),
+                "replace": there.uid,
+                "otherwise": text,
+            }
+        checked.append(answer)
     return checked
+
+
+@callback
+def combine_items(hass: HomeAssistant, sources: list[list[str]]) -> list[str]:
+    """
+    Return the items of several meals, with what more than one of them needs combined.
+
+    The same amount is bought for each. Without an amount, one is enough. What is there
+    twice in the same source is left, since it is probably the same thing.
+    """
+    needed_by: defaultdict[tuple[str, Any], set[int]] = defaultdict(set)
+    for index, source in enumerate(sources):
+        for text in source:
+            needed_by[_same(hass, text)].add(index)
+    combined = []
+    for index, source in enumerate(sources):
+        for text in source:
+            same = _same(hass, text)
+            if len(needed_by[same]) == 1:
+                combined.append(text)
+            elif index == min(needed_by[same]):
+                _, (amount, _) = same
+                count = len(needed_by[same]) if amount else 1
+                combined.append(
+                    times(text, count, hass.config.language) if count > 1 else text
+                )
+    return combined
+
+
+def _same(hass: HomeAssistant, text: str) -> tuple[str, Any]:
+    """Return what is the same for items that say the same, without notes."""
+    return product_of(hass, text), kind_of(hass, text, "")
 
 
 async def async_add_items(
     hass: HomeAssistant,
     entity: TodoListEntity,
-    texts: list[str],
+    wanted: list[str | dict[str, str]],
     store: ConfigSubentry | None,
     context: Context,
 ) -> tuple[int, HomeAssistantError | None, list[dict[str, Any]] | None]:
     """
     Add several items, and then sort once for a store.
 
-    Each is added as with add_too. Stops at the first that fails, since the rest
-    probably would too, and each can take long to. Returns how many were done, which
-    includes those that were there already, why it stopped if it did, and what undoes
-    it, or none if it cannot be undone.
+    Each is added as with add_too. One that the user wants more of replaces the item on
+    the list, or is added as it is if that is no longer left to buy.
+
+    Stops at the first that fails, since the rest probably would too, and each can take
+    long to. Returns how many were done, which includes those that were there already,
+    why it stopped if it did, and what undoes it, or none if it cannot be undone.
     """
     done = 0
     added = 0
     failure = None
     async with change_lock(hass, entity):
         before = list(entity.todo_items or ())
-        for text in texts:
+        texts = []
+        replaced = set()
+        for item in wanted:
+            text, replace = _text_to_add(entity, item)
             try:
                 result, _ = await _async_add_unsorted(
-                    hass, entity, text, context, add_too=True
+                    hass, entity, text, context, add_too=True, replace=replace
                 )
             except HomeAssistantError as error:
                 failure = error
@@ -280,8 +336,11 @@ async def async_add_items(
                 failure = HomeAssistantError(str(error) or repr(error))
                 break
             done += 1
-            added += result == ADDED
-        undo = _what_undoes(hass, entity, before, texts[:done])
+            texts.append(text)
+            added += result in (ADDED, REPLACED)
+            if result == REPLACED:
+                replaced.add(replace)
+        undo = _what_undoes(hass, entity, before, texts, replaced)
         # Such as when a list does not show what was added until later.
         if len(undo) != added or not _can_undo(entity, undo):
             undo = None
@@ -291,23 +350,42 @@ async def async_add_items(
     return done, failure, undo
 
 
+def _text_to_add(
+    entity: TodoListEntity, item: str | dict[str, str]
+) -> tuple[str, str | None]:
+    """Return the text to add, and the uid of the item it replaces if it is there."""
+    if isinstance(item, str):
+        return item, None
+    if any(
+        there.uid == item["replace"]
+        for there in filter(is_left_to_buy, entity.todo_items or ())
+    ):
+        return item["item"], item["replace"]
+    return item["otherwise"], None
+
+
 def _what_undoes(
     hass: HomeAssistant,
     entity: TodoListEntity,
     before: list[TodoItem],
     added: list[str],
+    replaced: set[str | None],
 ) -> list[dict[str, Any]]:
     """
     Return the items that adding made left to buy, with what each was before.
 
-    That is nothing for new items, and the text and note of checked-off ones. Only of
-    the products added, since someone else can add items at the same time.
+    That is nothing for new items, and the text and note of others, which were checked
+    off or are replaced. Only of the products added, since someone else can add items at
+    the same time.
     """
     was = {item.uid: item for item in before}
     products = {product_of(hass, text) for text in added}
     undo = []
     for item in filter(is_left_to_buy, entity.todo_items or ()):
         earlier = was.get(item.uid)
+        if earlier and item.uid in replaced:
+            undo.append({"uid": item.uid, "was": item_refs([earlier])[0], "left": True})
+            continue
         if (earlier and is_left_to_buy(earlier)) or (
             product_of(hass, item.summary) not in products
         ):
@@ -330,7 +408,9 @@ async def async_undo_add_items(
     context: Context,
 ) -> None:
     """
-    Remove the items that were added, and check off those that were unchecked.
+    Remove the items that were added, and make the others as they were.
+
+    That is checked off, unless they were left to buy.
 
     Items that were checked off or removed meanwhile are left as they are.
     """
@@ -347,8 +427,9 @@ async def async_undo_add_items(
             data = {
                 ATTR_ITEM: item["uid"],
                 ATTR_RENAME: was["summary"],
-                ATTR_STATUS: TodoItemStatus.COMPLETED,
             }
+            if not item.get("left"):
+                data[ATTR_STATUS] = TodoItemStatus.COMPLETED
             if can_change_notes(entity):
                 data[ATTR_DESCRIPTION] = was.get(ATTR_NOTE) or None
             await _async_change(hass, entity, TodoServices.UPDATE_ITEM, data, context)

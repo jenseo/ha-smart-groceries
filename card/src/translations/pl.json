@@ -17,6 +17,7 @@
   "add_pasted": "Dodać te artykuły?",
   "add_count": "Dodaj {count}",
   "on_the_list": "Już jest na liście",
+  "becomes_on_list": "Na liście będzie „{item}”",
   "on_the_list_as": "Już jest na liście: {items}",
   "same_as_above": "To samo co wyżej",
   "only_first_lines": "Uwzględniono tylko pierwsze {count} wierszy.",

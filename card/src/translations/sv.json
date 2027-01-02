@@ -17,6 +17,7 @@
   "add_pasted": "Vill du lägga till de här varorna?",
   "add_count": "Lägg till {count}",
   "on_the_list": "Finns redan på listan",
+  "becomes_on_list": "Blir {item} på listan",
   "on_the_list_as": "Finns redan på listan: {items}",
   "same_as_above": "Samma som ovan",
   "only_first_lines": "Bara de första {count} raderna är med.",

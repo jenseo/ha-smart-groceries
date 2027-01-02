@@ -17,6 +17,7 @@
   "add_pasted": "¿Añadir estos artículos?",
   "add_count": "Añadir {count}",
   "on_the_list": "Ya está en la lista",
+  "becomes_on_list": "Pasa a ser «{item}» en la lista",
   "on_the_list_as": "Ya está en la lista: {items}",
   "same_as_above": "Igual que arriba",
   "only_first_lines": "Solo se incluyen las primeras {count} líneas.",

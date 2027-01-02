@@ -5,6 +5,7 @@ const LIST = "smart_groceries/meal/list";
 const SAVE = "smart_groceries/meal/save";
 const DELETE = "smart_groceries/meal/delete";
 const CHECK = "smart_groceries/list/check_items";
+const COMBINE = "smart_groceries/list/combine_items";
 const entity_id = "todo.groceries";
 
 const carbonara = { id: "1", name: "Carbonara", items: ["pasta", "eggs"] };
@@ -266,14 +267,12 @@ test("ticked meals show their items at the list, before they are added", async (
   dashboard,
   page,
 }) => {
-  const checked = (count: number) => ({
-    items: Array.from({ length: count }, (_, place) => ({
-      result: "added",
-      similar: [],
-      same_as: place,
-    })),
+  const texts = ["pasta", "eggs", "tortillas", "salsa"];
+  await open(dashboard, page, [carbonara, tacos], {
+    [COMBINE]: {
+      items: texts.map((text, place) => ({ text, result: "added", similar: [], same_as: place })),
+    },
   });
-  await open(dashboard, page, [carbonara, tacos], { [CHECK]: checked(4) });
   await expect(button(page, "Add…")).toHaveCount(0);
 
   await page.getByRole("checkbox", { name: "Carbonara" }).tap();
@@ -282,12 +281,27 @@ test("ticked meals show their items at the list, before they are added", async (
   await button(page, "Add…").tap();
 
   const asking = page.getByRole("group", { name: "Add these items?" });
-  await expect(asking.getByRole("listitem")).toHaveText(["pasta", "eggs", "tortillas", "salsa"]);
+  await expect(asking.getByRole("listitem")).toHaveText(texts);
   await expect(tab(page, "List")).toHaveAttribute("aria-selected", "true");
-  expect(await asked(dashboard, CHECK)).toHaveLength(1);
+  await expect(button(page, "Add 4")).toBeEnabled();
+  expect(await asked(dashboard, COMBINE)).toEqual([
+    { entity_id, sources: [carbonara.items, tacos.items] },
+  ]);
   // For the next time.
   await tab(page, "Meals").tap();
   await expect(page.getByRole("checkbox", { name: "Carbonara" })).not.toBeChecked();
+});
+
+test("meals can be added also if they could not be combined", async ({ dashboard, page }) => {
+  await open(dashboard, page, [carbonara, tacos]);
+  await dashboard.fail(COMBINE);
+  await page.getByText("Carbonara").tap();
+  await page.getByText("Taco night").tap();
+
+  await button(page, "Add…").tap();
+
+  await expect.poll(() => dashboard.get("messages")).toEqual(["It did not work"]);
+  await expect(button(page, "Add 4")).toBeEnabled();
 });
 
 test("one ticked meal is asked about by its name", async ({ dashboard, page }) => {
