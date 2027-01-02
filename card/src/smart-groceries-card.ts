@@ -2351,8 +2351,12 @@ export class SmartGroceriesCard extends LitElement {
       padding-inline-end: 0;
     }
 
-    .pasted li::before {
+    .pasted li + li:not(.lifted)::before {
       inset-inline: 0;
+    }
+
+    .pasted ha-icon-button {
+      color: var(--secondary-text-color);
     }
 
     .pasted li span {
