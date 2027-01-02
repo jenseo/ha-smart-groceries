@@ -1,6 +1,8 @@
 """Actions."""
 
-from typing import TYPE_CHECKING
+import logging
+from collections import defaultdict
+from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.auth.permissions.const import POLICY_CONTROL
@@ -22,6 +24,7 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import (
+    HomeAssistantError,
     ServiceValidationError,
     Unauthorized,
     UnknownUser,
@@ -52,10 +55,12 @@ from .lists import (
     find_similar,
     get_current_store,
     get_stores,
+    is_left_to_buy,
     kind_of,
     known_section,
     list_id,
     note_of,
+    product_of,
     spelling_of,
 )
 from .sections import SECTION_OTHER, async_built_in_ids_by_name, async_built_in_names
@@ -72,6 +77,8 @@ if TYPE_CHECKING:
     from homeassistant.components.todo import TodoItem, TodoListEntity
     from homeassistant.config_entries import ConfigSubentry
     from homeassistant.core import Context
+
+_LOGGER = logging.getLogger(__name__)
 
 ADDED = "added"
 REPLACED = "replaced"
@@ -192,48 +199,147 @@ async def async_add_item(  # noqa: PLR0913
     gone. Returns what was done, and what was left to buy of the product.
     """
     async with change_lock(hass, entity):
-        similar = find_similar(hass, entity, text)
-        checked_off = find_checked_off(hass, entity, text, uncheck)
-        if checked_off and checked_off.uid == uncheck:
-            note = note_of(checked_off)
-        kind = kind_of(hass, text, note)
-        if any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar):
-            # Such as a checked-off item of it that the user unchecked.
-            await _async_use_for_shopping(hass, entity)
-            return ALREADY_THERE, similar
-        # An item that is gone or checked off since the user chose it is not replaced.
-        replaced = next((item for item in similar if item.uid == replace), None)
-        if similar and not replaced and not add_too:
-            await _async_use_for_shopping(hass, entity)
-            return SIMILAR, similar
-        # The actions check what the list supports and what the user may change.
-        if replaced:
-            service = TodoServices.UPDATE_ITEM
-            data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
-        elif checked_off:
-            service = TodoServices.UPDATE_ITEM
-            data = {
-                ATTR_ITEM: checked_off.uid,
-                ATTR_RENAME: text,
-                ATTR_STATUS: TodoItemStatus.NEEDS_ACTION,
-            }
-        else:
-            service, data = TodoServices.ADD_ITEM, {ATTR_ITEM: text}
-        changed = replaced or checked_off
-        note_before = note_of(changed) if changed else ""
-        # Some lists have notes that only their own app can change.
-        if note != note_before and can_change_notes(entity):
-            data[ATTR_DESCRIPTION] = note or None
-        await hass.services.async_call(
-            TODO_DOMAIN,
-            service,
-            {CONF_ENTITY_ID: entity.entity_id, **data},
-            blocking=True,
-            context=context,
+        result, similar = await _async_add_unsorted(
+            hass,
+            entity,
+            text,
+            context,
+            add_too=add_too,
+            replace=replace,
+            uncheck=uncheck,
+            note=note,
         )
+        # Also if nothing was added, such as a checked-off item of something that is
+        # there, which the user unchecked.
         await _async_use_for_shopping(hass, entity)
-        await async_sort_after_change(hass, entity, store)
+        if result in (ADDED, REPLACED):
+            await async_sort_after_change(hass, entity, store)
+    return result, similar
+
+
+@callback
+def check_items(
+    hass: HomeAssistant, entity: TodoListEntity, texts: list[str]
+) -> list[tuple[str, list[TodoItem], int]]:
+    """
+    Tell what adding each of several items would do, without adding any.
+
+    Returns for each what would be done if the user were asked about other amounts and
+    notes, what is left to buy of the product, and the place of the first of the texts
+    that says the same, which is its own if there is none before it.
+    """
+    # Once for all, since both the list and what is added can be long.
+    left_to_buy: defaultdict[str, list[TodoItem]] = defaultdict(list)
+    for item in filter(is_left_to_buy, entity.todo_items or ()):
+        left_to_buy[product_of(hass, item.summary)].append(item)
+    first: dict[tuple[str, Any], int] = {}
+    checked = []
+    for index, text in enumerate(texts):
+        product, kind = product_of(hass, text), kind_of(hass, text, "")
+        similar = left_to_buy.get(product, [])
+        if _is_there(hass, kind, similar):
+            result = ALREADY_THERE
+        else:
+            result = SIMILAR if similar else ADDED
+        checked.append((result, similar, first.setdefault((product, kind), index)))
+    return checked
+
+
+async def async_add_items(
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    texts: list[str],
+    store: ConfigSubentry | None,
+    context: Context,
+) -> tuple[int, HomeAssistantError | None]:
+    """
+    Add several items, and then sort once for a store.
+
+    Each is added as with add_too. Stops at the first that fails, since the rest
+    probably would too, and each can take long to. Returns how many were done, which
+    includes those that were there already, and why it stopped if it did.
+    """
+    done = 0
+    added = False
+    failure = None
+    async with change_lock(hass, entity):
+        for text in texts:
+            try:
+                result, _ = await _async_add_unsorted(
+                    hass, entity, text, context, add_too=True
+                )
+            except HomeAssistantError as error:
+                failure = error
+                break
+            except Exception as error:
+                # Some lists let the errors of what they connect to through.
+                _LOGGER.exception("%s could not be added to", entity.entity_id)
+                failure = HomeAssistantError(str(error) or repr(error))
+                break
+            done += 1
+            added = added or result == ADDED
+        await _async_use_for_shopping(hass, entity)
+        if added:
+            await async_sort_after_change(hass, entity, store)
+    return done, failure
+
+
+async def _async_add_unsorted(  # noqa: PLR0913
+    hass: HomeAssistant,
+    entity: TodoListEntity,
+    text: str,
+    context: Context,
+    *,
+    add_too: bool,
+    replace: str | None = None,
+    uncheck: str | None = None,
+    note: str = "",
+) -> tuple[str, list[TodoItem]]:
+    """Add an item as async_add_item does, only while holding the change lock."""
+    similar = find_similar(hass, entity, text)
+    checked_off = find_checked_off(hass, entity, text, uncheck)
+    if checked_off and checked_off.uid == uncheck:
+        note = note_of(checked_off)
+    kind = kind_of(hass, text, note)
+    if _is_there(hass, kind, similar):
+        return ALREADY_THERE, similar
+    # An item that is gone or checked off since the user chose it is not replaced.
+    replaced = next((item for item in similar if item.uid == replace), None)
+    if similar and not replaced and not add_too:
+        return SIMILAR, similar
+    # The actions check what the list supports and what the user may change.
+    if replaced:
+        service = TodoServices.UPDATE_ITEM
+        data = {ATTR_ITEM: replaced.uid, ATTR_RENAME: text}
+    elif checked_off:
+        service = TodoServices.UPDATE_ITEM
+        data = {
+            ATTR_ITEM: checked_off.uid,
+            ATTR_RENAME: text,
+            ATTR_STATUS: TodoItemStatus.NEEDS_ACTION,
+        }
+    else:
+        service, data = TodoServices.ADD_ITEM, {ATTR_ITEM: text}
+    changed = replaced or checked_off
+    note_before = note_of(changed) if changed else ""
+    # Some lists have notes that only their own app can change.
+    if note != note_before and can_change_notes(entity):
+        data[ATTR_DESCRIPTION] = note or None
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        service,
+        {CONF_ENTITY_ID: entity.entity_id, **data},
+        blocking=True,
+        context=context,
+    )
     return (REPLACED if replaced else ADDED), similar
+
+
+def _is_there(
+    hass: HomeAssistant, kind: tuple[tuple[str, ...], str], similar: list[TodoItem]
+) -> bool:
+    """Return whether an item of the product has the same amount and note."""
+    return any(kind_of(hass, item.summary, note_of(item)) == kind for item in similar)
 
 
 async def _async_use_for_shopping(hass: HomeAssistant, entity: TodoListEntity) -> None:
