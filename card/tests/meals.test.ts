@@ -5,7 +5,6 @@ const FIND = "smart_groceries/list/find_checked_off";
 const CHECK = "smart_groceries/list/check_items";
 const ADD = "smart_groceries/list/add_items";
 const UNDO = "smart_groceries/list/undo_add_items";
-const SAVE = "smart_groceries/meal/save";
 const entity_id = "todo.groceries";
 
 const tacos = { id: "1", name: "Taco night", items: ["tortillas", "minced meat 500 g", "salsa"] };
@@ -118,58 +117,7 @@ test("there is no Undo if the list cannot undo it", async ({ dashboard, page }) 
   expect(await dashboard.get("notification")).not.toHaveProperty("action");
 });
 
-test("pasted lines can be saved as a meal, also those that are not added now", async ({
-  dashboard,
-  page,
-}) => {
-  const [first, second, third] = allNew(3).items;
-  await show(dashboard, {
-    [CHECK]: {
-      items: [{ ...first, result: "already_there" }, second, third, { ...third, same_as: 1 }],
-    },
-  });
-  await dashboard.set("typed", " Taco night ");
-  await paste(page, "salsa\ntortillas\ncheese\nTortillas");
-  await page.getByRole("checkbox", { name: "cheese" }).tap();
-
-  await button(page, "Save as meal").tap();
-
-  // Each once, and the lines are still there to be added.
-  await expect
-    .poll(async () => (await dashboard.asked()).at(-1))
-    .toEqual([SAVE, { entity_id, name: "Taco night", items: ["salsa", "tortillas", "cheese"] }]);
-  await expect.poll(() => dashboard.get("messages")).toEqual(["Taco night is saved as a meal"]);
-  await expect(lines(page, "Add Taco night?")).toHaveCount(4);
-  await expect(button(page, "Add 1")).toBeEnabled();
-  // It is saved already.
-  await expect(button(page, "Save as meal")).toHaveCount(0);
-});
-
-test("nothing is saved without a name", async ({ dashboard, page }) => {
-  await show(dashboard);
-  await dashboard.set("typed", null);
-  await paste(page, "salsa\ntortillas\ncheese");
-
-  await button(page, "Save as meal").tap();
-
-  await expect.poll(() => dashboard.get("dialog")).toMatchObject({ title: "Save as meal" });
-  expect((await dashboard.asked()).map(([name]) => name)).toEqual([CHECK]);
-  await expect(button(page, "Save as meal")).toBeVisible();
-});
-
-test("a meal that could not be saved can be saved again", async ({ dashboard, page }) => {
-  await show(dashboard);
-  await dashboard.set("typed", "Taco night");
-  await dashboard.fail(SAVE);
-  await paste(page, "salsa\ntortillas\ncheese");
-
-  await button(page, "Save as meal").tap();
-
-  await expect.poll(() => dashboard.get("messages")).toEqual(["It did not work"]);
-  await expect(button(page, "Save as meal")).toBeVisible();
-});
-
-test("a meal chosen while lines are shown comes after them, to save them together", async ({
+test("a meal chosen while lines are shown comes after them", async ({
   dashboard,
   page,
 }) => {
@@ -181,5 +129,4 @@ test("a meal chosen while lines are shown comes after them, to save them togethe
   await meals(page).getByRole("button").tap();
 
   await expect(lines(page, "Add these items?")).toHaveText(["beans", "rice", ...tacos.items]);
-  await expect(button(page, "Save as meal")).toBeVisible();
 });

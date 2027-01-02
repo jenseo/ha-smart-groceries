@@ -25,8 +25,6 @@
   "added_count": "Added to the list: {count}",
   "meals": "Meals",
   "add_meal": "Add {meal}?",
-  "save_as_meal": "Save as meal",
-  "meal_saved": "{meal} is saved as a meal",
   "menu_for": "Menu for {item}",
   "rename": "Rename",
   "add_note": "Add note",

@@ -192,7 +192,7 @@ class Card:
         )
 
     async def save_meal(self, name: str, *items: str) -> dict[str, Any]:
-        """Save items as a meal, as from pasted lines."""
+        """Save items as a meal."""
         return await self.ask(
             {
                 "type": "smart_groceries/meal/save",

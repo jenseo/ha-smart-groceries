@@ -178,13 +178,6 @@ added at a time.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/paste.gif" alt="Pasting five ingredients, unticking milk, which is on the list already, and adding the rest" width="280">
 
-To add the same items again some other time, press **Save as meal** before you
-add them, and give the meal a name, such as "Taco night". When you then start to
-type its name in the field, the meal is offered. Choose it, untick what you
-already have at home, and add the rest. Meals are shared by all your lists.
-
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/meal.gif" alt="Typing tac, choosing Taco night, unticking the salsa and adding the rest" width="280">
-
 After you add several items at once, **Undo** takes all of them back.
 
 Duplicates that come in another way, such as by voice or from Home Assistant's

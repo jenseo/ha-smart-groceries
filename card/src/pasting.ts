@@ -114,17 +114,6 @@ export class Pasting<Failure> {
     this._check();
   }
 
-  /** What to save as a meal: each once, also what is not added this time. */
-  get itemsOfMeal(): string[] {
-    return this.lines.filter((line) => !this.isRepeated(line)).map(({ text }) => text);
-  }
-
-  savedAs(name: string): void {
-    if (!this.lines.length) return;
-    this.meal = name;
-    this._host.requestUpdate();
-  }
-
   /** Tick a line, or untick it. It stays, so that it is easy to change back. */
   toggle(line: PastedLine): void {
     this.lines = this.lines.map((other) =>

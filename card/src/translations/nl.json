@@ -25,8 +25,6 @@
   "added_count": "Aan de lijst toegevoegd: {count}",
   "meals": "Maaltijden",
   "add_meal": "{meal} toevoegen?",
-  "save_as_meal": "Opslaan als maaltijd",
-  "meal_saved": "‘{meal}’ is opgeslagen als maaltijd",
   "menu_for": "Menu voor ‘{item}’",
   "rename": "Hernoemen",
   "add_note": "Notitie toevoegen",

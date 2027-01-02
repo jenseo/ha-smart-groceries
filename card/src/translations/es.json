@@ -25,8 +25,6 @@
   "added_count": "Añadido a la lista: {count}",
   "meals": "Comidas",
   "add_meal": "¿Añadir {meal}?",
-  "save_as_meal": "Guardar como comida",
-  "meal_saved": "«{meal}» se ha guardado como comida",
   "menu_for": "Menú de «{item}»",
   "rename": "Cambiar nombre",
   "add_note": "Añadir nota",

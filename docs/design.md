@@ -93,6 +93,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - A meal is a name and the items to buy, as they were written, at most 50. It is not a recipe, so it has no instructions, portions or pictures, and no day.
 - Meals are shared by all lists, as stores are. Anyone who may change the list shown can save one.
 - Two meals cannot have the same name, regardless of capitals.
+- Pasted lines cannot be saved as a meal where they are shown. The checkboxes there say what to buy this time, and it would not be clear whether an unticked item is part of the meal.
 
 **Checked off and duplicates**
 
@@ -145,8 +146,7 @@ Sort the to-do list you already have in the order you walk through a store.
 - Among pasted lines, one that is on the list already with the same amount is dimmed, says so and cannot be ticked. It is still shown, so that nothing seems to be lost. One with another amount or note names what is there and is added beside it, unless it is unticked. There is no Replace, and no question for each. A line that says the same as one above it is dimmed too and cannot be ticked. It is added once, if the first one is ticked.
 - At most 50 pasted lines are included, and the card says if there were more. If some cannot be added, the card says why, and those lines stay to be tried again. If there is no answer, all stay, and those that were added after all are not added twice. While they are added, the field cannot be used, so that no more are pasted among them.
 - After lines are added, a message says how many, with Undo for all of them.
-- "Save as meal" among pasted lines asks for a name and saves them, with what is unticked or on the list already, since that is still part of the meal. Lines that say the same are saved once. The lines stay, to be added too.
-- While typing in the field for adding, up to two meals are offered above the checked-off items, with an icon of their own and how many items they have: those whose name starts with the text first, then those that have it anywhere. Choosing one adds nothing yet. It shows the items as pasted lines are shown, all ticked, so that what is already at home can be unticked. If lines are shown already, the meal's come after them, and all can be saved as a new meal.
+- While typing in the field for adding, up to two meals are offered above the checked-off items, with an icon of their own and how many items they have: those whose name starts with the text first, then those that have it anywhere. Choosing one adds nothing yet. It shows the items as pasted lines are shown, all ticked, so that what is already at home can be unticked. If lines are shown already, the meal's come after them.
 - Whether a suggested spelling is the same product is asked under the field for adding, with Same and Not the same, until it is answered. Every card asks the same, and the list can be used meanwhile. It waits while the card asks about adding.
 
 ## Words we use

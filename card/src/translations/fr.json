@@ -25,8 +25,6 @@
   "added_count": "Ajouté à la liste : {count}",
   "meals": "Repas",
   "add_meal": "Ajouter {meal} ?",
-  "save_as_meal": "Enregistrer comme repas",
-  "meal_saved": "« {meal} » est enregistré comme repas",
   "menu_for": "Menu pour « {item} »",
   "rename": "Renommer",
   "add_note": "Ajouter une note",

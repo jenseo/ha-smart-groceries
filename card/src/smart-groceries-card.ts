@@ -618,19 +618,6 @@ export class SmartGroceriesCard extends LitElement {
       <ul ?inert=${adding}>
         ${lines.map((line) => this._renderPastedLine(line))}
       </ul>
-      ${
-        meal === undefined && !adding
-          ? html`<ha-button
-              class="save-meal"
-              appearance="plain"
-              size="s"
-              @click=${() => this._saveMeal()}
-            >
-              <ha-svg-icon slot="start" .path=${mdiSilverwareForkKnife}></ha-svg-icon>
-              ${this._texts.save_as_meal}
-            </ha-button>`
-          : nothing
-      }
       <div class="answers">
         ${
           adding
@@ -1498,32 +1485,6 @@ export class SmartGroceriesCard extends LitElement {
         entity_id,
         undo,
       });
-    } catch (error) {
-      await this._explain(error as HomeAssistantError);
-    }
-  }
-
-  /** Save the lines that are shown under a name, for all lists. They can still be added. */
-  private async _saveMeal(): Promise<void> {
-    const items = this._pasting.itemsOfMeal;
-    const helpers = await window.loadCardHelpers();
-    const typed = await helpers.showPromptDialog(this, {
-      title: this._texts.save_as_meal,
-      inputLabel: this._texts.name_label,
-      confirmText: this._texts.save,
-      dismissText: this._texts.cancel,
-    });
-    const name = typed?.trim();
-    if (!name) return;
-    try {
-      await this.hass!.callWS({
-        type: "smart_groceries/meal/save",
-        entity_id: this._config!.entity,
-        name,
-        items,
-      });
-      this._pasting.savedAs(name);
-      this._notify({ message: fill(this._texts.meal_saved, { meal: name }) });
     } catch (error) {
       await this._explain(error as HomeAssistantError);
     }
@@ -2526,12 +2487,6 @@ export class SmartGroceriesCard extends LitElement {
       display: flex;
       gap: var(--ha-space-2, 8px);
       justify-content: flex-end;
-    }
-
-    /* On a row of its own, since three buttons do not fit beside each other on a phone. */
-    .save-meal {
-      margin-inline-start: calc(-1 * var(--ha-space-3, 12px));
-      margin-top: var(--ha-space-1, 4px);
     }
   `;
 }
