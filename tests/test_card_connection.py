@@ -155,6 +155,31 @@ class Card:
             }
         )
 
+    async def add_all(
+        self, *items: str, store_id: str | None = "corner-shop"
+    ) -> dict[str, Any]:
+        """Add several items at once, as after pasting them."""
+        return await self.ask(
+            {
+                "type": "smart_groceries/list/add_items",
+                "entity_id": LIST,
+                "items": list(items),
+                **({"store": store_id} if store_id else {}),
+            }
+        )
+
+    async def check(self, *items: str) -> list[dict[str, Any]]:
+        """Ask what is on the list already of several items, before adding them."""
+        answer = await self.ask(
+            {
+                "type": "smart_groceries/list/check_items",
+                "entity_id": LIST,
+                "items": list(items),
+            }
+        )
+        assert answer["success"], answer
+        return answer["result"]["items"]
+
     async def link(self, item: str, same_as: str) -> dict[str, Any]:
         """Choose "Same as" in the menu of an item, and another item."""
         return await self.ask(
@@ -1325,6 +1350,164 @@ async def test_without_stores_items_are_just_added_in_the_card(
     assert (await card.add("bread", None))["result"]["result"] == "added"
     assert (await card.add("Milk", None))["result"]["result"] == "already_there"
     assert await items(hass) == ["milk", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_several_items_are_added_at_once_and_then_sorted_once(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sorting after each would be slow on lists that are kept somewhere else."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    done = []
+    for name in ("async_create_todo_item", "async_move_todo_item"):
+        original = getattr(LocalTodoListEntity, name)
+
+        async def noted(
+            *args: Any, name: str = name, original: Any = original, **kwargs: Any
+        ) -> None:
+            done.append(name)
+            await original(*args, **kwargs)
+
+        monkeypatch.setattr(LocalTodoListEntity, name, noted)
+
+    answer = await card.add_all("bread", "2 apples", "cheese")
+
+    assert answer["result"] == {"done": 3, "error": None}
+    assert await items(hass) == ["2 apples", "bread", "milk", "cheese"]
+    assert done[:3] == ["async_create_todo_item"] * 3
+    assert set(done[3:]) == {"async_move_todo_item"}
+
+
+@pytest.mark.usefixtures("stores")
+async def test_of_several_items_the_same_thing_is_not_added_again(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Neither if it is on the list nor if it is there twice. Other amounts are."""
+    await add(hass, "milk 2 l", "bread")
+    await check_off(hass, "bread")
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.add_all("2L Milk", "milk 1 l", "Bread", "salt", "Salt")
+
+    assert answer["result"] == {"done": 5, "error": None}
+    assert sorted(await items(hass)) == ["Bread", "milk 1 l", "milk 2 l", "salt"]
+    assert await items(hass, "completed") == []
+
+
+@pytest.mark.usefixtures("stores")
+@pytest.mark.parametrize("error", [HomeAssistantError("It is full"), OSError("Gone")])
+async def test_adding_several_items_stops_at_the_first_that_fails(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+) -> None:
+    """The card is told how many were done. Those are sorted, and the rest can wait."""
+    await add(hass, "milk")
+    card = await show(hass, hass_ws_client)
+    create = LocalTodoListEntity.async_create_todo_item
+
+    async def create_all_but_cheese(entity: LocalTodoListEntity, item: Any) -> None:
+        if item.summary == "cheese":
+            raise error
+        await create(entity, item)
+
+    monkeypatch.setattr(
+        LocalTodoListEntity, "async_create_todo_item", create_all_but_cheese
+    )
+
+    answer = (await card.add_all("bread", "cheese", "apples"))["result"]
+
+    assert answer["done"] == 1
+    assert answer["error"]["message"] == str(error)
+    assert await items(hass) == ["bread", "milk"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_so_many_items_can_be_added_at_once(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Such as when a whole document is pasted by mistake."""
+    card = await show(hass, hass_ws_client)
+
+    answer = await card.add_all(*(f"thing {index}" for index in range(51)))
+
+    assert answer["error"]["code"] == "invalid_format"
+    assert await items(hass) == []
+
+
+async def test_without_stores_several_items_are_just_added(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, stores: ConfigEntry
+) -> None:
+    """In the order they were given."""
+    for store_id in ("corner-shop", "market"):
+        hass.config_entries.async_remove_subentry(stores, store_id)
+    card = await show(hass, hass_ws_client)
+
+    await card.add_all("milk", "bread", store_id=None)
+
+    assert await items(hass) == ["milk", "bread"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_only_those_who_may_change_the_list_can_add_several_items(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    """As with one item."""
+    card = await show(hass, hass_ws_client)
+    hass_admin_user.groups = []
+    hass_admin_user.mock_policy({"entities": {"entity_ids": {LIST: {"read": True}}}})
+
+    answer = await card.add_all("bread", "milk")
+
+    assert answer["error"]["code"] == "unauthorized"
+    assert await items(hass) == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_what_is_on_the_list_already_is_told_before_adding_several(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The same thing would not be added. Another amount or note would."""
+    await add(hass, "milk 2 l", "milk x3", "bread", "eggs")
+    await add_with_note(hass, "cheese", "mild")
+    await check_off(hass, "eggs")
+    card = await show(hass, hass_ws_client)
+
+    checked = await card.check("2L Milk", "milk 1 l", "cheese", "eggs", "salt")
+
+    assert [
+        (item["result"], [similar["summary"] for similar in item["similar"]])
+        for item in checked
+    ] == [
+        ("already_there", ["milk 2 l", "milk x3"]),
+        ("similar", ["milk 2 l", "milk x3"]),
+        ("similar", ["cheese"]),
+        ("added", []),
+        ("added", []),
+    ]
+    assert checked[2]["similar"][0]["note"] == "mild"
+    assert await items(hass) == ["milk 2 l", "milk x3", "bread", "cheese"]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_items_that_say_the_same_are_told_before_adding_several(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Only one of them would be added. Each tells the place of the first like it."""
+    await link(hass, "zucchini", "courgette")
+    card = await show(hass, hass_ws_client)
+
+    checked = await card.check(
+        "salt", "courgette", "Salt", "salt 1 kg", "zucchini", "salt"
+    )
+
+    assert [item["same_as"] for item in checked] == [0, 1, 0, 3, 1, 0]
 
 
 @pytest.mark.usefixtures("stores")

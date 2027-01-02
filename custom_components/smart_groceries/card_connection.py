@@ -46,8 +46,10 @@ from .sections import (
 from .services import (
     NOT_EMPTY,
     async_add_item,
+    async_add_items,
     async_link,
     async_unlink,
+    check_items,
     item_refs,
     note_view,
 )
@@ -89,6 +91,13 @@ ATTR_WITH_CHECKED_OFF = "with_checked_off"
 ATTR_TEXT = "text"
 """What is typed in the field for adding."""
 
+ATTR_ITEMS = "items"
+
+ADDED_AT_ONCE = 50
+"""Items that can be added together at most, such as the lines of a recipe."""
+
+SEVERAL_ITEMS = probatio.All([NOT_EMPTY], probatio.Length(min=1, max=ADDED_AT_ONCE))
+
 OFFERED_WHILE_TYPING = 5
 """Checked-off items offered at most, so that they fit above a phone's keyboard."""
 
@@ -104,6 +113,8 @@ def async_setup_card_connection(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _async_undo_add_section)
     websocket_api.async_register_command(hass, _async_move_section)
     websocket_api.async_register_command(hass, _async_add_item)
+    websocket_api.async_register_command(hass, _async_add_items)
+    websocket_api.async_register_command(hass, _async_check_items)
     websocket_api.async_register_command(hass, _async_find_checked_off)
     websocket_api.async_register_command(hass, _async_suggest_sections)
     websocket_api.async_register_command(hass, _async_link_item)
@@ -369,6 +380,80 @@ async def _async_add_item(
     connection.send_result(
         msg[CONF_ID],
         {"result": result, "similar": item_refs(similar)},
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/check_items",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
+    }
+)
+@callback
+def _async_check_items(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Tell what is left to buy already of several items, before they are added."""
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    connection.send_result(
+        msg[CONF_ID],
+        {
+            "items": [
+                {
+                    "result": result,
+                    "similar": item_refs(similar),
+                    # The place of the first that says the same, or its own.
+                    ATTR_SAME_AS: first,
+                }
+                for result, similar, first in check_items(hass, entity, msg[ATTR_ITEMS])
+            ]
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required(CONF_TYPE): f"{DOMAIN}/list/add_items",
+        probatio.Required(CONF_ENTITY_ID): cv.entity_domain(TODO_DOMAIN),
+        # The store that is shown. None without stores.
+        probatio.Optional(ATTR_STORE): cv.string,
+        probatio.Required(ATTR_ITEMS): SEVERAL_ITEMS,
+    }
+)
+@websocket_api.async_response
+async def _async_add_items(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Add several items and sort the list once, or tell how far it got."""
+    _check_may_change(connection, msg)
+    entity = find_list(hass, msg[CONF_ENTITY_ID])
+    shown = _find_store(hass, msg[ATTR_STORE]) if ATTR_STORE in msg else None
+    done, error = await async_add_items(
+        hass,
+        entity,
+        msg[ATTR_ITEMS],
+        get_current_store(hass, entity) or shown,
+        connection.context(msg),
+    )
+    connection.send_result(
+        msg[CONF_ID],
+        {
+            # From the first, so that the card knows which are left.
+            "done": done,
+            # In the form of an error that Home Assistant sends.
+            "error": error
+            and {
+                "message": str(error),
+                "translation_domain": error.translation_domain,
+                "translation_key": error.translation_key,
+                "translation_placeholders": error.translation_placeholders,
+            },
+        },
     )
 
 
