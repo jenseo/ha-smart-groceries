@@ -14,7 +14,7 @@
   "replace": "Byt ut",
   "replace_item": "Byt ut {item}",
   "add_too": "Lägg till också",
-  "add_pasted": "Lägga till de här varorna?",
+  "add_pasted": "Vill du lägga till de här varorna?",
   "add_count": "Lägg till {count}",
   "remove_line": "Ta bort {item}",
   "on_the_list": "Finns redan på listan",
