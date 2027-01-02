@@ -7,7 +7,7 @@ import nl from "./translations/nl.json";
 import pl from "./translations/pl.json";
 import sv from "./translations/sv.json";
 
-type Texts = typeof en;
+export type Texts = typeof en;
 
 /** The languages the card is in. The files are built into it. */
 const LANGUAGES: Record<string, Texts> = { de, en, es, fr, it, nl, pl, sv };

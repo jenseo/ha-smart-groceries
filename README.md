@@ -187,6 +187,22 @@ checked off stays), and a checked-off item of a product that is already on the
 list. Two items with different amounts or notes are kept, since that is what
 **Add too** makes.
 
+### Meals
+
+Save what you usually buy for a meal, such as "Taco night", and add all of it to
+the list at once. Press the fork and knife at the top of the card, then **New
+meal**. Give it a name, and type or paste its items.
+
+To add meals, tick one or several, such as those for this week, and press
+**Add…**. The card shows their items first, so that you can untick what you
+already have at home. You can also start to type a meal's name in the field for
+adding items, and choose it there.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/meal.gif" alt="Opening the meals, ticking Taco night, unticking the salsa and adding the rest" width="280">
+
+Meals are shared by all your lists. Anyone who can change the list can also make,
+change and delete meals.
+
 ### Notes
 
 An item's note, its description in Home Assistant, is shown under its name, with

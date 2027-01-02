@@ -191,12 +191,27 @@ class Card:
             }
         )
 
-    async def save_meal(self, name: str, *items: str) -> dict[str, Any]:
-        """Save items as a meal."""
+    async def meals(self) -> list[dict[str, Any]]:
+        """Open the Meals view."""
+        answer = await self.ask({"type": "smart_groceries/meal/list"})
+        assert answer["success"], answer
+        return answer["result"]["meals"]
+
+    async def delete_meal(self, meal_id: str) -> dict[str, Any]:
+        """Delete a meal in the Meals view."""
+        return await self.ask(
+            {"type": "smart_groceries/meal/delete", "entity_id": LIST, "meal": meal_id}
+        )
+
+    async def save_meal(
+        self, name: str, *items: str, meal_id: str | None = None
+    ) -> dict[str, Any]:
+        """Save a new meal, or change one."""
         return await self.ask(
             {
                 "type": "smart_groceries/meal/save",
                 "entity_id": LIST,
+                **({"meal": meal_id} if meal_id else {}),
                 "name": name,
                 "items": list(items),
             }
@@ -1588,6 +1603,8 @@ async def test_only_those_who_may_change_the_list_can_undo_or_save_meals(
     assert (await card.undo_add_all(added))["error"]["code"] == "unauthorized"
     answer = await card.save_meal("Taco night", "tortillas")
     assert answer["error"]["code"] == "unauthorized"
+    answer = await card.delete_meal("some-meal")
+    assert answer["error"]["code"] == "unauthorized"
     assert await items(hass) == ["bread", "milk"]
     assert await card.offered_meals("taco") == []
 
@@ -1626,6 +1643,48 @@ async def test_only_two_meals_are_offered_those_that_start_with_the_text_first(
     assert await names("creme") == ["Crème soup"]
     assert await names("pizza") == []
     assert await names(" ") == []
+
+
+@pytest.mark.usefixtures("stores")
+async def test_meals_are_listed_alphabetically_and_can_be_changed(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """A meal keeps its own name when only its items change."""
+    card = await show(hass, hass_ws_client)
+    assert await card.meals() == []
+    await card.save_meal("tacos", "tortillas")
+    await card.save_meal("Carbonara", "pasta")
+
+    carbonara, tacos = await card.meals()
+    assert (carbonara["name"], tacos["name"]) == ("Carbonara", "tacos")
+
+    assert (await card.save_meal("Tacos", "salsa", "beans", meal_id=tacos["id"]))[
+        "success"
+    ]
+    answer = await card.save_meal("carbonara", "salsa", meal_id=tacos["id"])
+    assert answer["error"]["translation_key"] == "meal_exists"
+    assert await card.meals() == [
+        carbonara,
+        {"id": tacos["id"], "name": "Tacos", "items": ["salsa", "beans"]},
+    ]
+
+
+@pytest.mark.usefixtures("stores")
+async def test_a_deleted_meal_is_gone_until_it_is_undone(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Undo saves it again, as the same meal. Deleting it twice does no harm."""
+    card = await show(hass, hass_ws_client)
+    await card.save_meal("Tacos", "tortillas")
+    (tacos,) = await card.meals()
+
+    assert (await card.delete_meal(tacos["id"]))["success"]
+    assert (await card.delete_meal(tacos["id"]))["success"]
+    assert await card.meals() == []
+    assert await card.offered_meals("taco") == []
+
+    await card.save_meal(tacos["name"], *tacos["items"], meal_id=tacos["id"])
+    assert await card.meals() == [tacos]
 
 
 @pytest.mark.usefixtures("stores")
