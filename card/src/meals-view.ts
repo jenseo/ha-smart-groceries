@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { mdiClose, mdiDotsVertical, mdiPlus, mdiSilverwareForkKnife } from "@mdi/js";
+import { mdiChevronDown, mdiClose, mdiPlus, mdiSilverwareForkKnife } from "@mdi/js";
 import type { HomeAssistant, HomeAssistantError, Notification } from "./home-assistant";
 import type { Meal } from "./list-view";
 import { itemsInLines } from "./pasting";
@@ -45,6 +45,9 @@ export class SmartGroceriesMeals extends LitElement {
   @state() private _meals?: Meal[];
 
   @state() private _ticked: ReadonlySet<string> = new Set();
+
+  /** The id of the meal whose items are shown. */
+  @state() private _opened?: string;
 
   @state() private _draft?: Draft;
 
@@ -113,36 +116,38 @@ export class SmartGroceriesMeals extends LitElement {
   }
 
   private _renderMeal(meal: Meal) {
-    return html`<li
-      class="choice"
-      @click=${(event: Event) => {
-        // The checkbox and the menu take care of taps on themselves.
-        if (!(event.target as Element).closest("ha-checkbox, ha-dropdown")) this._tick(meal);
-      }}
-    >
-      <ha-checkbox
-        .checked=${live(this._ticked.has(meal.id))}
-        .accessibleLabel=${meal.name}
-        @change=${() => this._tick(meal)}
-      ></ha-checkbox>
-      <span>${meal.name} <small>(${meal.items.length})</small></span>
-      <ha-dropdown
-        placement="bottom-end"
-        @wa-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
-          if (event.detail.item.dataset.action === "delete") this._delete(meal);
-          else this._edit(meal);
-        }}
-      >
-        <ha-icon-button
-          slot="trigger"
-          .label=${fill(this.texts.menu_for, { item: meal.name })}
-          .path=${mdiDotsVertical}
-        ></ha-icon-button>
-        <ha-dropdown-item data-action="edit">${this.texts.edit}</ha-dropdown-item>
-        <ha-dropdown-item data-action="delete" variant="danger">
-          ${this.texts.delete}
-        </ha-dropdown-item>
-      </ha-dropdown>
+    const opened = this._opened === meal.id;
+    return html`<li>
+      <div class="row">
+        <ha-checkbox
+          .checked=${live(this._ticked.has(meal.id))}
+          .accessibleLabel=${meal.name}
+          @change=${() => this._tick(meal)}
+        ></ha-checkbox>
+        <button
+          class="name"
+          aria-expanded=${opened ? "true" : "false"}
+          @click=${() => (this._opened = opened ? undefined : meal.id)}
+        >
+          <span>${meal.name} <small>(${meal.items.length})</small></span>
+          <ha-svg-icon .path=${mdiChevronDown}></ha-svg-icon>
+        </button>
+      </div>
+      ${
+        opened
+          ? html`<div class="opened">
+              <ul aria-label=${this.texts.items}>
+                ${meal.items.map((item) => html`<li>${item}</li>`)}
+              </ul>
+              <ha-button appearance="plain" @click=${() => this._edit(meal)}>
+                ${this.texts.edit}
+              </ha-button>
+              <ha-button appearance="plain" variant="danger" @click=${() => this._delete(meal)}>
+                ${this.texts.delete}
+              </ha-button>
+            </div>`
+          : nothing
+      }
     </li>`;
   }
 
@@ -159,29 +164,34 @@ export class SmartGroceriesMeals extends LitElement {
       ></ha-input>
       <ul aria-label=${this.texts.items}>
         ${draft.items.map(
-          (item) => html`<li>
-            <span>${item}</span>
+          (item, place) => html`<li class="row">
+            <input
+              aria-label=${`${this.texts.items} ${place + 1}`}
+              enterkeyhint="next"
+              .value=${live(item)}
+              @input=${(event: Event) => {
+                const { value } = event.currentTarget as HTMLInputElement;
+                this._draft = { ...draft, items: draft.items.with(place, value) };
+              }}
+              @keydown=${(event: KeyboardEvent) => {
+                if (event.key === "Enter" && !event.isComposing) this._newItem.focus();
+              }}
+            />
             <ha-icon-button
               .label=${fill(this.texts.remove_line, { item })}
               .path=${mdiClose}
               @click=${() => {
                 this._tooMany = false;
-                this._draft = { ...draft, items: draft.items.filter((other) => other !== item) };
+                this._draft = { ...draft, items: draft.items.toSpliced(place, 1) };
               }}
             ></ha-icon-button>
           </li>`,
         )}
       </ul>
-      ${
-        this._tooMany
-          ? html`<small class="too-many">
-              ${fill(this.texts.only_first_lines, { count: String(ITEMS_IN_MEAL) })}
-            </small>`
-          : nothing
-      }
       <ha-input
+        class="new"
         .placeholder=${this.texts.add_item}
-        enterkeyhint="done"
+        enterkeyhint="next"
         .value=${live(this._typed)}
         @input=${(event: Event) => {
           this._typed = (event.currentTarget as Field).value;
@@ -195,14 +205,28 @@ export class SmartGroceriesMeals extends LitElement {
           slot="end"
           .label=${this.texts.add_item}
           .path=${mdiPlus}
-          @click=${this._addTyped}
+          @mousedown=${(event: Event) => {
+            // The field keeps the focus, so that the keyboard stays for the next one.
+            event.preventDefault();
+          }}
+          @click=${() => {
+            this._addTyped();
+            this._newItem.focus();
+          }}
         ></ha-icon-button>
       </ha-input>
+      ${
+        this._tooMany
+          ? html`<small class="too-many">
+              ${fill(this.texts.only_first_lines, { count: String(ITEMS_IN_MEAL) })}
+            </small>`
+          : nothing
+      }
       <div class="answers">
         <ha-button appearance="plain" @click=${this._closeDraft}>${this.texts.cancel}</ha-button>
         <ha-button
           appearance="filled"
-          .disabled=${!draft.name.trim() || !(draft.items.length || this._typed.trim())}
+          .disabled=${!draft.name.trim() || ![...draft.items, this._typed].some((item) => item.trim())}
           @click=${this._save}
         >
           ${this.texts.save}
@@ -238,9 +262,9 @@ export class SmartGroceriesMeals extends LitElement {
   }
 
   private _addTyped(): void {
-    const item = this._typed.trim();
+    const item = this._typed;
     this._typed = "";
-    if (item) this._addItems([item]);
+    this._addItems([item]);
   }
 
   /** Several lines are added at once. All else is pasted as usual. */
@@ -251,11 +275,19 @@ export class SmartGroceriesMeals extends LitElement {
     this._addItems(items);
   }
 
-  /** What is written the same as another is left out. */
+  /** The field for a new item, below the others. */
+  private get _newItem(): Field {
+    return this.renderRoot.querySelector(".new")!;
+  }
+
+  /** What is written the same as another is left out, and so is what has no text. */
   private _addItems(added: string[]): void {
-    const items = [...new Set([...this._draft!.items, ...added])];
+    const all = [...this._draft!.items, ...added].map((item) => item.trim());
+    const items = [...new Set(all.filter(Boolean))];
     this._tooMany = items.length > ITEMS_IN_MEAL;
     this._draft = { ...this._draft!, items: items.slice(0, ITEMS_IN_MEAL) };
+    // It moves down for each item, and is to stay above the buttons.
+    this.updateComplete.then(() => this._draft && this._newItem.scrollIntoView({ block: "nearest" }));
   }
 
   private async _save(): Promise<void> {
@@ -313,13 +345,16 @@ export class SmartGroceriesMeals extends LitElement {
     }
 
     li {
+      position: relative;
+    }
+
+    .row {
       align-items: center;
       display: flex;
       font-size: var(--ha-font-size-l, 16px);
       gap: var(--ha-space-3, 12px);
       min-height: 56px;
       padding-inline: var(--ha-space-4, 16px) var(--ha-space-1, 4px);
-      position: relative;
     }
 
     li + li::before {
@@ -330,14 +365,79 @@ export class SmartGroceriesMeals extends LitElement {
       top: 0;
     }
 
-    .choice {
-      cursor: pointer;
+    .opened li::before {
+      content: none;
     }
 
-    li span {
+    button.name {
+      align-items: center;
+      align-self: stretch;
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-grow: 1;
+      font: inherit;
+      gap: var(--ha-space-2, 8px);
+      min-width: 0;
+      padding: 0;
+      padding-inline-end: var(--ha-space-3, 12px);
+      text-align: start;
+    }
+
+    button.name span {
       flex-grow: 1;
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+
+    button.name ha-svg-icon {
+      color: var(--secondary-text-color);
+      flex-shrink: 0;
+    }
+
+    [aria-expanded="true"] ha-svg-icon {
+      transform: rotate(180deg);
+    }
+
+    /* In line with the name. */
+    .opened {
+      padding-block-end: var(--ha-space-2, 8px);
+      padding-inline: calc(var(--ha-space-4, 16px) + 40px) var(--ha-space-4, 16px);
+    }
+
+    .opened li {
+      color: var(--secondary-text-color);
+      overflow-wrap: anywhere;
+      padding-block: var(--ha-space-1, 4px);
+    }
+
+    /* So that the text of the first button is in line with the items. */
+    .opened ha-button:first-of-type {
+      margin-inline-start: calc(-1 * var(--ha-space-4, 16px));
+    }
+
+    /* Not smaller, since iPhones then zoom in on it. */
+    .draft .row input {
+      background: none;
+      border: none;
+      color: inherit;
+      flex-grow: 1;
+      font: inherit;
+      font-size: max(16px, 1em);
+      min-height: 48px;
+      min-width: 0;
+      outline: none;
+      padding: 0;
+    }
+
+    .draft .row:focus-within {
+      background: var(--secondary-background-color);
+    }
+
+    .new {
+      scroll-margin-bottom: 72px;
     }
 
     small {
@@ -349,7 +449,7 @@ export class SmartGroceriesMeals extends LitElement {
       color: var(--secondary-text-color);
     }
 
-    .draft li {
+    .draft .row {
       min-height: 48px;
     }
 
