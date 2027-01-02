@@ -11,13 +11,13 @@ through the store.
 
 - **Follows your store.** Items are sorted by section, in the order you pass them.
 - **Learns from you.** Move an item once, and it is remembered for that store.
+- **AI if you want it.** One press places all new items the store does not know
+  yet, so you do not have to move them yourself. It is only asked when you press.
 - **No duplicates.** Milk is not added twice, and "tomato" and "tomatoes" can
   count as the same item.
 - **Meals.** Save what you buy for taco night, and add all of it at once.
 - **Made for one hand in the store.** You can check items off also where reception
   is poor.
-- **AI if you want it.** It can place new items for you, and is only asked when
-  you press the button.
 - **Your list stays where it is,** in Home Assistant, also if you remove Smart
   Groceries. Voice and automations work as before.
 - **Private.** There is no account or cloud service, and nothing leaves your home
@@ -141,6 +141,49 @@ screens.
 many items it hides, and stays collapsed in that browser, for that list and store.
 
 <img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/collapse.gif" alt="Tapping Fruit and vegetables and Bakery collapses them, showing 2 and 1 items hidden, then tapping Fruit and vegetables opens it again" width="280">
+
+</details>
+
+### Suggesting sections with AI (optional)
+
+Common groceries, such as milk and tomatoes, are known from the start. Other new
+items start under "Other" until you move them once. With AI, you can press **Sort
+with AI** to have those placed for you.
+
+<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Bananas and milk are in their sections from the start, and four items are under Other. After pressing Sort with AI, those move to their sections too" width="280">
+
+To turn it on:
+
+1. Add an AI provider to Home Assistant, with an
+   [AI Task](https://www.home-assistant.io/integrations/ai_task/). Anthropic,
+   OpenAI, Google and a local Ollama are examples.
+2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
+
+**What is sent:** the store's name, its sections, and the text of the items the
+store does not know. The AI never changes your list, and your own choices always win
+over the AI's.
+
+<details>
+<summary>More about AI</summary>
+
+<br>
+
+| | Without AI | With AI |
+| ------------------------------ | --- | --- |
+| Items you have placed before | Sorted automatically | Sorted automatically |
+| Common groceries | Sorted automatically | Sorted automatically |
+| Other new items | You place them once | AI suggests a section |
+| Capitals, spaces, hyphens and amounts | Handled | Handled |
+| Different spellings, such as tomato and tomatoes | You link them once | AI recognises those that look alike, for sorting |
+
+Common groceries are known in all languages that Smart Groceries is in. This works
+in sections that still have the name they were suggested with, such as "Dairy".
+
+The AI is only asked when someone presses **Sort with AI**, or uses the
+`smart_groceries.suggest_sections` action. The button is only shown while the list
+has products that the store does not know and that the AI has not been asked about.
+The answers are remembered, so each product is normally only asked about once per
+store. The AI only chooses among the store's sections.
 
 </details>
 
@@ -318,49 +361,6 @@ seconds. Once the list is sorted, few items need to move. This is
 Mealie can also shorten what you add, such as "minced beef" to "beef". To keep items
 as written, turn off "Recognize food in new items" in the Mealie integration's
 options.
-
-</details>
-
-## Suggesting sections with AI (optional)
-
-Common groceries, such as milk and tomatoes, are known from the start. Other new
-items start under "Other" until you move them once. With AI, you can press **Sort
-with AI** to have those placed for you.
-
-<img src="https://raw.githubusercontent.com/jenseo/ha-smart-groceries/main/docs/images/ai.gif" alt="Bananas and milk are in their sections from the start, and four items are under Other. After pressing Sort with AI, those move to their sections too" width="280">
-
-To turn it on:
-
-1. Add an AI provider to Home Assistant, with an
-   [AI Task](https://www.home-assistant.io/integrations/ai_task/). Anthropic,
-   OpenAI, Google and a local Ollama are examples.
-2. Open Smart Groceries, choose **Configure**, and choose that AI Task.
-
-**What is sent:** the store's name, its sections, and the text of the items the
-store does not know. The AI never changes your list, and your own choices always win
-over the AI's.
-
-<details>
-<summary>More about AI</summary>
-
-<br>
-
-| | Without AI | With AI |
-| ------------------------------ | --- | --- |
-| Items you have placed before | Sorted automatically | Sorted automatically |
-| Common groceries | Sorted automatically | Sorted automatically |
-| Other new items | You place them once | AI suggests a section |
-| Capitals, spaces, hyphens and amounts | Handled | Handled |
-| Different spellings, such as tomato and tomatoes | You link them once | AI recognises those that look alike, for sorting |
-
-Common groceries are known in all languages that Smart Groceries is in. This works
-in sections that still have the name they were suggested with, such as "Dairy".
-
-The AI is only asked when someone presses **Sort with AI**, or uses the
-`smart_groceries.suggest_sections` action. The button is only shown while the list
-has products that the store does not know and that the AI has not been asked about.
-The answers are remembered, so each product is normally only asked about once per
-store. The AI only chooses among the store's sections.
 
 </details>
 
