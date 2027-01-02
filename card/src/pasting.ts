@@ -8,6 +8,8 @@ export interface PastedLine {
   /** Its own, also if another line has the same text. */
   id: number;
   text: string;
+  /** Whether the user wants it. What is there already is not added anyway. */
+  ticked: boolean;
   /** What is left to buy of the same product already. */
   similar: ItemRef[];
   /** Whether that includes the same amount, so that the line would not be added. */
@@ -84,7 +86,7 @@ export class Pasting<Failure> {
       ...this.lines,
       ...items.map((item) => {
         const id = ++this._lastId;
-        return { id, text: item, similar: [], alreadyThere: false, sameAs: id };
+        return { id, text: item, ticked: true, similar: [], alreadyThere: false, sameAs: id };
       }),
     ];
     this.lines = all.slice(0, LINES_AT_ONCE);
@@ -95,9 +97,11 @@ export class Pasting<Failure> {
     return true;
   }
 
-  remove(line: PastedLine): void {
-    this.lines = this.lines.filter(({ id }) => id !== line.id);
-    if (!this.lines.length) this.cancel();
+  /** Tick a line, or untick it. It stays, so that it is easy to change back. */
+  toggle(line: PastedLine): void {
+    this.lines = this.lines.map((other) =>
+      other.id === line.id ? { ...other, ticked: !other.ticked } : other,
+    );
     this._host.requestUpdate();
   }
 
@@ -113,9 +117,14 @@ export class Pasting<Failure> {
     return this.lines.find(({ sameAs }) => sameAs === line.sameAs) !== line;
   }
 
-  /** The lines that are not on the list already, each once. */
+  /** Whether it can be added, since it is not on the list or among the lines already. */
+  isNew(line: PastedLine): boolean {
+    return !line.alreadyThere && !this.isRepeated(line);
+  }
+
+  /** The ticked lines that are not on the list already, each once. */
   get toAdd(): PastedLine[] {
-    return this.lines.filter((line) => !line.alreadyThere && !this.isRepeated(line));
+    return this.lines.filter((line) => line.ticked && this.isNew(line));
   }
 
   /** Not before it is known what is on the list, so that the user has seen it. */
@@ -134,7 +143,7 @@ export class Pasting<Failure> {
         "add_items",
         sent.map(({ text }) => text),
       );
-      // Nothing can be pasted or removed meanwhile, but the card can show another list.
+      // Nothing can be pasted or unticked meanwhile, but the card can show another list.
       if (this.lines === lines) {
         this.lines = error ? sent.slice(done) : [];
         this.failed = !!error;
@@ -164,7 +173,7 @@ export class Pasting<Failure> {
       );
       if (check !== this._checks) return;
       const checked = new Map(lines.map(({ id }, place) => [id, items[place]]));
-      // Some can have been removed meanwhile.
+      // Some can have been unticked meanwhile.
       this.lines = this.lines.map((line) => {
         const { result, similar, same_as } = checked.get(line.id)!;
         return {
